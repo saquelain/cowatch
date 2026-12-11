@@ -28,6 +28,9 @@ collect sunflower seeds and spend them on upgrades so every launch goes farther.
   *Free seeds* in the shop (rewarded, 90-second cooldown), and a midgame ad between launches
   (CrazyGames only, at most once every 3 minutes).
 - Synthesised sound effects, autosave, stats screen and progress reset.
+- **Art:** a flat cartoon look with dark ink outlines, all drawn in code on the canvas (no image files):
+  layered mountains and hills, textured soil, grass tufts, outlined props, cannon and hamster.
+  The menus use cream panels with the same outlines, real fonts and SVG icons instead of emoji.
 
 Balance (simulated with a player who buys the cheapest upgrade after every launch): the desert after about 10 launches,
 the Moon after about 55, the final world after about 75. All the numbers are in `js/data.js`.
@@ -36,7 +39,9 @@ the Moon after about 55, the final world after about 75. All the numbers are in 
 
 ```
 index.html       page, HUD and menu buttons
+assets/fonts/    Fredoka and Lilita One (woff2) with their licences
 css/game.css     game styles (shared base styles come from ../shared/kit.css)
+js/icons.js      SVG icons (game-icons.net) and the seed icon
 js/data.js       upgrades, balls, worlds, goals, missions, default save
 js/world.js      terrain shape, world colours, course generation
 js/run.js        one launch: aim, power, flight physics, pickups
@@ -47,3 +52,13 @@ js/main.js       save data, economy, input, boot
 ```
 
 Run it and build it as described in [`../README.md`](../README.md).
+
+## Credits
+
+- Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Credited in the game's settings screen.
+  Taken from the `@iconify-json/game-icons` npm package and stored in `js/icons.js`.
+- Fonts: [Fredoka](https://fonts.google.com/specimen/Fredoka) and
+  [Lilita One](https://fonts.google.com/specimen/Lilita+One), SIL Open Font License 1.1
+  (licence texts in `assets/fonts/`). Taken from the `@fontsource` npm packages.
+- The seed icon, all canvas art and all sounds were made for this game.

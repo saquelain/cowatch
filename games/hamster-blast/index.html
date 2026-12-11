@@ -14,23 +14,23 @@
 
     <div id="hud">
       <div id="hud-left">
-        <div class="chip big">🌻 <b id="seed-count">0</b></div>
-        <div class="chip">🏁 Best <b id="best">0 m</b></div>
+        <div class="chip big"><span id="hud-seed"></span><b id="seed-count">0</b></div>
+        <div class="chip"><span data-icon="podium"></span>Best <b id="best">0 m</b></div>
       </div>
       <div id="hud-center" class="hidden">
         <div id="dist">0 m</div>
-        <div id="sub">↑ 0 m · 0 m/s</div>
-        <div id="run-seeds">🌻 +0</div>
+        <div id="sub">0 m high · 0 m/s</div>
+        <div id="run-seeds">+0</div>
       </div>
       <div id="hud-right">
-        <button id="btn-sound" class="round" title="Sound">🔊</button>
-        <button id="btn-settings" class="round" title="Settings">⚙️</button>
+        <button id="btn-sound" class="round" title="Sound" aria-label="Sound"></button>
+        <button id="btn-settings" class="round" title="Settings" aria-label="Settings"><span data-icon="cog"></span></button>
       </div>
     </div>
 
     <div id="goal" class="chip"></div>
-    <div id="fuel" class="hidden"><span>🚀</span><div class="fuel-bar"><i></i></div></div>
-    <div id="hold-hint" class="hidden">Hold the screen to fire your rocket! 🚀</div>
+    <div id="fuel" class="hidden"><span data-icon="rocket-thruster"></span><div class="fuel-bar"><i></i></div></div>
+    <div id="hold-hint" class="hidden">Hold the screen to fire your rocket!</div>
     <div id="prompt">Tap to aim!</div>
 
     <div id="power-meter" class="hidden">
@@ -38,19 +38,19 @@
       <div class="pm-bar"><div class="pm-perfect">PERFECT</div><div id="pm-needle"></div></div>
     </div>
 
-    <button id="btn-super" class="pill ad" title="Watch a short ad for a stronger launch">🎬 <span id="super-text">Super Launch</span></button>
+    <button id="btn-super" class="pill ad" title="Watch a short ad for a stronger launch"><span data-icon="film-strip"></span><span id="super-text">Super Launch</span></button>
 
     <div id="menu">
-      <button id="btn-shop" class="menu-btn"><i>🛠️</i><span>Upgrades</span><em class="badge"></em></button>
-      <button id="btn-missions" class="menu-btn"><i>📋</i><span>Missions</span></button>
-      <button id="btn-skins" class="menu-btn"><i>🎨</i><span>Balls</span></button>
+      <button id="btn-shop" class="menu-btn"><i data-icon="spanner"></i><span>Upgrades</span><em class="badge"></em></button>
+      <button id="btn-missions" class="menu-btn"><i data-icon="scroll-unfurled"></i><span>Missions</span></button>
+      <button id="btn-skins" class="menu-btn"><i data-icon="palette"></i><span>Balls</span></button>
     </div>
 
     <div id="banner"></div>
   </div>
 
   <div id="loading">
-    <div class="load-ball">🐹</div>
+    <canvas class="load-ball" width="110" height="110"></canvas>
     <div class="load-title">Hamster Blast</div>
     <div class="load-sub">Loading the cannon…</div>
   </div>
@@ -61,6 +61,7 @@
   <script src="../shared/synth.js"></script>
   <script src="../shared/kit.js"></script>
   <!-- game -->
+  <script src="js/icons.js"></script>
   <script src="js/data.js"></script>
   <script src="js/world.js"></script>
   <script src="js/run.js"></script>

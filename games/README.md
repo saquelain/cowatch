@@ -69,6 +69,8 @@ Upload that zip in the CrazyGames Developer Portal. On Windows, use `python` ins
 - [ ] No console errors; tested in the CrazyGames preview
 - [ ] Original idea, art and name (no copies of existing games)
 - [ ] Good thumbnail and cover art
+- [ ] No emoji as icons: use real fonts and SVG icons (see `hamster-blast/js/icons.js` and `assets/fonts/`),
+      and credit them in the game's settings screen (game-icons.net is CC BY 3.0, fonts are OFL)
 
 ## Tracking
 

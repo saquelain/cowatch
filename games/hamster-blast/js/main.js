@@ -52,7 +52,7 @@ const Game = (() => {
         const m = { id, lvl, text: MISSION[id].text(missionTarget(id, lvl)), reward: missionReward(lvl) };
         runMissions.push(m);
         Synth.play('mission');
-        Kit.toast('📋', 'Mission complete!', `${m.text} · +${Fmt.num(m.reward)} 🌻`, 'gold');
+        Kit.toast(icon('scroll-unfurled'), 'Mission complete!', `${m.text} · +${Fmt.num(m.reward)} ${SEED_SVG}`, 'gold');
       }
     }
   }
@@ -72,7 +72,7 @@ const Game = (() => {
       runGoals.push(g);
       S.goals++;
       Synth.play('goal');
-      Kit.toast('🏁', `${Fmt.num(g.d)} m reached!`, `Goal reward +${Fmt.num(g.reward)} 🌻`, 'gold');
+      Kit.toast(icon('checkered-flag'), `${Fmt.num(g.d)} m reached!`, `Goal reward +${Fmt.num(g.reward)} ${SEED_SVG}`, 'gold');
     }
   }
 
@@ -197,8 +197,8 @@ const Game = (() => {
     };
     H.biome = b => {
       Synth.play('biome');
-      UI.banner(`${b.icon} ${b.name}`);
-      if (b.gravity < 1) Kit.toast('🪐', 'Low gravity!', 'You fall much slower here.');
+      UI.banner(`${icon(b.icon)} ${b.name}`);
+      if (b.gravity < 1) Kit.toast(icon('moon'), 'Low gravity!', 'You fall much slower here.');
     };
     H.end = endRun;
   }
@@ -252,6 +252,8 @@ const Game = (() => {
   }
 
   // ---- boot ----------------------------------------------------------------
+  const loadBall = document.querySelector('#loading .load-ball');
+  if (loadBall) Render.drawBallPreview(loadBall, SKINS[0]);
   Kit.boot({
     saveKey: SAVE_KEY,
     init() {
