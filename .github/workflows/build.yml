@@ -2,7 +2,12 @@ name: Build APK
 
 on:
   push:
+    # The HTML5 web games don't affect the Android app.
+    paths-ignore:
+      - 'games/**'
   pull_request:
+    paths-ignore:
+      - 'games/**'
   workflow_dispatch:
 
 concurrency:
@@ -22,6 +27,15 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # Robolectric downloads its Android runtime jars from Maven at test time;
+      # caching them avoids failures when that download is flaky.
+      - name: Cache Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/build.gradle.kts') }}
+          restore-keys: robolectric-
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
