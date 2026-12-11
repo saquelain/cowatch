@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Hamster Blast</title>
+  <meta name="description" content="Hamster Blast – fire a hamster ball from a cannon, bounce across six worlds and upgrade for longer flights.">
+  <link rel="stylesheet" href="../shared/kit.css">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="game">
+    <canvas id="cv" aria-label="Tap to launch the hamster"></canvas>
+
+    <div id="hud">
+      <div id="hud-left">
+        <div class="chip big">🌻 <b id="seed-count">0</b></div>
+        <div class="chip">🏁 Best <b id="best">0 m</b></div>
+      </div>
+      <div id="hud-center" class="hidden">
+        <div id="dist">0 m</div>
+        <div id="sub">↑ 0 m · 0 m/s</div>
+        <div id="run-seeds">🌻 +0</div>
+      </div>
+      <div id="hud-right">
+        <button id="btn-sound" class="round" title="Sound">🔊</button>
+        <button id="btn-settings" class="round" title="Settings">⚙️</button>
+      </div>
+    </div>
+
+    <div id="goal" class="chip"></div>
+    <div id="fuel" class="hidden"><span>🚀</span><div class="fuel-bar"><i></i></div></div>
+    <div id="hold-hint" class="hidden">Hold the screen to fire your rocket! 🚀</div>
+    <div id="prompt">Tap to aim!</div>
+
+    <div id="power-meter" class="hidden">
+      <div class="pm-label">POWER</div>
+      <div class="pm-bar"><div class="pm-perfect">PERFECT</div><div id="pm-needle"></div></div>
+    </div>
+
+    <button id="btn-super" class="pill ad" title="Watch a short ad for a stronger launch">🎬 <span id="super-text">Super Launch</span></button>
+
+    <div id="menu">
+      <button id="btn-shop" class="menu-btn"><i>🛠️</i><span>Upgrades</span><em class="badge"></em></button>
+      <button id="btn-missions" class="menu-btn"><i>📋</i><span>Missions</span></button>
+      <button id="btn-skins" class="menu-btn"><i>🎨</i><span>Balls</span></button>
+    </div>
+
+    <div id="banner"></div>
+  </div>
+
+  <div id="loading">
+    <div class="load-ball">🐹</div>
+    <div class="load-title">Hamster Blast</div>
+    <div class="load-sub">Loading the cannon…</div>
+  </div>
+
+  <!-- shared kit (copied into the zip by tools/build.py) -->
+  <script src="../shared/format.js"></script>
+  <script src="../shared/platform.js"></script>
+  <script src="../shared/synth.js"></script>
+  <script src="../shared/kit.js"></script>
+  <!-- game -->
+  <script src="js/data.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/run.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/sounds.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+/* Shared base styles for all games: reset, buttons, toasts, modals, loading screen. */
+:root {
+  --kit-bg: #0b0f2a;
+  --kit-panel: #161c4a;
+  --kit-line: rgba(255, 255, 255, 0.14);
+  --kit-text: #f2f4ff;
+  --kit-muted: #9aa0cf;
+  --kit-accent: #ffb020;
+  --kit-accent-2: #ff6a3d;
+  --kit-ok: #3ccf7e;
+  --kit-danger: #ff5f7e;
+  --kit-ad-1: #3b7bff;
+  --kit-ad-2: #8d4dff;
+  --kit-radius: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: var(--kit-bg); color: var(--kit-text);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: default; }
+.hidden { display: none !important; }
+.muted { color: var(--kit-muted); }
+
+.kit-btn {
+  padding: 11px 18px; border-radius: 12px; font-weight: 800; font-size: 15px; color: #fff;
+  background: linear-gradient(135deg, var(--kit-accent), var(--kit-accent-2));
+  border: 1px solid rgba(255, 255, 255, 0.25); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.08s, filter 0.15s;
+}
+.kit-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.kit-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.kit-btn:disabled { opacity: 0.45; }
+.kit-btn.ghost { background: rgba(255, 255, 255, 0.1); }
+.kit-btn.ad { background: linear-gradient(135deg, var(--kit-ad-1), var(--kit-ad-2)); }
+.kit-btn.ok { background: linear-gradient(135deg, #2fbf71, #1e9b8a); }
+.kit-btn.danger { background: linear-gradient(135deg, #d93b5c, #a12a7a); }
+
+/* toasts */
+#kit-toasts {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 900;
+  display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(380px, 92vw);
+}
+.kit-toast {
+  display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; width: 100%;
+  background: rgba(16, 20, 60, 0.94); border: 1px solid var(--kit-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 13px; animation: kitToastIn 0.25s ease-out; transition: opacity 0.45s, transform 0.45s;
+}
+.kit-toast.out { opacity: 0; transform: translateY(-10px); }
+.kit-toast.gold { border-color: rgba(255, 200, 80, 0.6); }
+.kit-t-icon { font-size: 22px; }
+.kit-t-body div { color: var(--kit-muted); font-size: 12px; margin-top: 1px; }
+
+/* modal */
+#kit-modal-back {
+  position: fixed; inset: 0; z-index: 800; display: grid; place-items: center; padding: 14px;
+  background: rgba(4, 6, 20, 0.65); backdrop-filter: blur(3px);
+}
+.kit-modal {
+  position: relative; width: min(420px, 100%); max-height: 92vh; overflow-y: auto;
+  background: linear-gradient(180deg, #1c2360, #11163e); border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px; padding: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); animation: kitPop 0.22s ease-out;
+}
+.kit-modal.wide { width: min(640px, 100%); }
+.kit-modal h2 { margin: 0 0 10px; font-size: 22px; padding-right: 30px; }
+.kit-modal-body { font-size: 14px; line-height: 1.45; color: #dfe2ff; }
+.kit-modal-body p { margin: 8px 0; }
+.kit-modal-buttons { display: flex; gap: 8px; margin-top: 16px; }
+.kit-modal-buttons .kit-btn { flex: 1; }
+.kit-x {
+  position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1); font-size: 16px;
+}
+.kit-x:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* loading */
+#loading {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; background: var(--kit-bg); transition: opacity 0.6s;
+}
+#loading.gone { opacity: 0; pointer-events: none; }
+#loading .load-title { font-size: 30px; font-weight: 900; }
+#loading .load-sub { color: var(--kit-muted); font-size: 14px; }
+
+.kit-shake { animation: kitShake 0.3s; }
+@keyframes kitShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes kitToastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes kitPop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }

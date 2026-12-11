@@ -1,0 +1,80 @@
+# HTML5 games studio
+
+The web games we publish on CrazyGames (and other HTML5 portals). Plain HTML, CSS and JavaScript:
+no frameworks, no build step during development, no image or sound files needed.
+
+| Game | Genre | Folder |
+|---|---|---|
+| Stardust Forge | Idle / incremental (space) | [`stardust-forge/`](stardust-forge/) |
+| Hamster Blast | Launch & upgrade (physics) | [`hamster-blast/`](hamster-blast/) |
+
+## Folder layout
+
+```
+games/
+  shared/            the starter kit every game uses
+    platform.js      CrazyGames SDK v3: ads, gameplay events, cloud saves (+ standalone fallback)
+    synth.js         synthesised sound effects (Web Audio)
+    kit.js / kit.css boot + game loop, saves, toasts, modals, loading screen, buttons
+    format.js        1.23M / 4h 5m number and time formatting
+  _template/         copy this to start a new game
+  tools/build.py     makes the upload-ready zip
+  <game>/            one folder per game
+  dist/              build output (not committed)
+```
+
+## Run a game locally
+
+Serve the **games** folder, so the `../shared/` links work:
+
+```bash
+cd games
+python3 -m http.server 8000
+# open http://localhost:8000/hamster-blast/
+```
+
+Without the CrazyGames SDK, rewarded ads are replaced by a 2-second placeholder so every reward can be tested.
+
+## Build for CrazyGames
+
+```bash
+cd games
+python3 tools/build.py hamster-blast     # or: python3 tools/build.py --all
+```
+
+This writes `dist/hamster-blast.zip`, with `index.html` at the root and the shared kit copied inside.
+Upload that zip in the CrazyGames Developer Portal. On Windows, use `python` instead of `python3`.
+
+## Start a new game
+
+1. Copy `_template/` to a new folder, for example `games/my-new-game/`.
+2. Change the `<title>`, the loading screen text and `SAVE_KEY` (every game needs its own).
+3. Replace `js/game.js` with the game. Use `Kit.boot({ init, frame, save, saveKey })` for the loop and saves,
+   `Synth.define` / `Synth.play` for sounds, `Kit.toast` / `Kit.modal` for UI,
+   and `Platform.rewarded()` / `Platform.midgame()` for ads.
+4. Add the game to the table above and give it a README.
+
+## Weekly routine (2–3 games a week)
+
+| Step | What |
+|---|---|
+| Day 1 | Pick a genre, write a one-paragraph design, build the core loop and make it fun |
+| Day 2 | Content, polish, ads, test on a phone, cover art, build the zip, upload |
+
+**Quality checklist before uploading**
+- [ ] Fun in the first 10 seconds, with no long menus before playing
+- [ ] Works with mouse, touch and keyboard; layout works in landscape and portrait
+- [ ] Loads fast, has a sound on/off button, saves progress
+- [ ] Rewarded ads give something players actually want; at most one midgame ad every 3 minutes
+- [ ] No console errors; tested in the CrazyGames preview
+- [ ] Original idea, art and name (no copies of existing games)
+- [ ] Good thumbnail and cover art
+
+## Tracking
+
+Fill in after each release and check weekly. Put more work into the games that players come back to.
+
+| Game | Released | Genre | Avg. playtime | Full launch? | Revenue / month | Notes |
+|---|---|---|---|---|---|---|
+| Stardust Forge | | Idle | | | | |
+| Hamster Blast | | Launch & upgrade | | | | |

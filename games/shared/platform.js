@@ -115,7 +115,18 @@ const Platform = (() => {
   }
 
   /** Placeholder "ad" used when the SDK is not present, so reward flows can be tested. */
+  const DEMO_AD_CSS = '#demo-ad{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:grid;' +
+    'place-items:center;color:#fff;font:800 16px system-ui,sans-serif}' +
+    '.demo-ad-inner{text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}' +
+    '.demo-ad-inner small{opacity:.7;font-weight:500}.demo-ad-tv{font-size:48px}.demo-ad-count{font-size:32px;color:#ffd36b}';
+
   function demoAd() {
+    if (!document.getElementById('demo-ad-style')) {
+      const st = document.createElement('style');
+      st.id = 'demo-ad-style';
+      st.textContent = DEMO_AD_CSS;
+      document.head.appendChild(st);
+    }
     return new Promise(resolve => {
       const box = document.createElement('div');
       box.id = 'demo-ad';

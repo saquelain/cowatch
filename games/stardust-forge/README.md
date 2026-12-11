@@ -29,23 +29,22 @@ Made to be published on **CrazyGames** (SDK v3 built in), and it also runs anywh
 
 ## Run it locally
 
-Any static web server works, for example:
+Serve the parent `games/` folder, because the game loads the shared kit from `../shared/`:
 
 ```bash
-cd stardust-forge
+cd games
 python3 -m http.server 8000
-# open http://localhost:8000
+# open http://localhost:8000/stardust-forge/
 ```
 
-Opening `index.html` directly also works. Without the CrazyGames SDK the ads are replaced by a
-2-second placeholder, so you can test every reward flow.
+Without the CrazyGames SDK the ads are replaced by a 2-second placeholder, so you can test every reward flow.
 
 ## Publish on CrazyGames
 
 1. Create a developer account at the CrazyGames Developer Portal and choose **Add game → HTML5**.
-2. Zip the **contents** of this folder (so that `index.html` is at the root of the zip):
+2. Build the upload zip (it copies the shared kit inside and puts `index.html` at the root):
    ```bash
-   cd stardust-forge && zip -r ../stardust-forge.zip . -x "README.md"
+   cd games && python3 tools/build.py stardust-forge   # -> games/dist/stardust-forge.zip
    ```
 3. Upload the zip and test it in the portal's preview. The SDK detects the CrazyGames environment
    automatically: real ads, `gameplayStart/Stop`, `loadingStart/Stop`, `happytime` and cloud saves
@@ -66,21 +65,21 @@ check that nothing in them changed.
 | Saving | `data.setItem / getItem` (falls back to `localStorage`) |
 | Platform mute setting | `game.addSettingsChangeListener` |
 
-All of this lives in `js/platform.js`. To publish on another portal, swap the calls there.
+All of this lives in the shared `../shared/platform.js`. To publish on another portal, swap the calls there.
 
 ## Code layout
 
 ```
 index.html        page structure
 css/style.css     all styling (desktop side panel, mobile stacked layout)
-js/format.js      number and time formatting (1.23M, 4h 5m)
 js/data.js        all content: machines, upgrades, stages, perks, awards
-js/platform.js    CrazyGames SDK wrapper (ads, events, saves) with offline fallback
-js/audio.js       Web Audio sound effects
+js/audio.js       sound effects (defined on the shared Synth engine)
 js/game.js        game state and rules (no DOM)
 js/fx.js          canvas scene and effects
 js/ui.js          panel, HUD, modals, toasts
 js/main.js        boot and main loop
+
+../shared/        format.js (number formatting), platform.js (CrazyGames SDK), synth.js (sound engine)
 ```
 
 To change the balance, edit the numbers in `js/data.js`: machine `cost` and `prod`, upgrade costs, perk prices.
