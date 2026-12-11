@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Stardust Forge</title>
+  <meta name="description" content="Stardust Forge – an idle space game. Tap a living star, build cosmic machines and go Supernova.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ============ Left: the star ============ -->
+    <section id="stage">
+      <canvas id="fx" aria-label="Tap the star to gather stardust"></canvas>
+
+      <div id="hud">
+        <div id="dust" class="gold">0</div>
+        <div id="dust-label">Stardust</div>
+        <div id="dps">0 per second</div>
+        <div id="boosts"></div>
+      </div>
+
+      <div id="stage-buttons">
+        <button id="btn-sound" class="round" title="Sound on/off">🔊</button>
+      </div>
+
+      <button id="btn-warp" class="pill ad" title="Watch a short ad for double production">
+        <span class="ad-ico">🎬</span><span id="warp-text">Warp Boost ×2</span>
+      </button>
+
+      <button id="nova-chip" class="pill nova hidden">💥 Supernova ready <b id="nova-chip-dm"></b></button>
+
+      <div id="tap-hint">👆 Tap the star!</div>
+
+      <div id="star-info">
+        <span id="stage-name">Protostar</span>
+        <span class="dot">•</span>
+        <span>✦ <b id="click-power">1</b> per tap</span>
+      </div>
+    </section>
+
+    <!-- ============ Right: the panel ============ -->
+    <aside id="panel">
+      <nav id="tabs">
+        <button data-tab="gens" class="active"><i>🛠️</i><span>Forge</span><em class="badge"></em></button>
+        <button data-tab="upgrades"><i>⬆️</i><span>Upgrades</span><em class="badge"></em></button>
+        <button data-tab="cosmos"><i>💥</i><span>Cosmos</span><em class="badge"></em></button>
+        <button data-tab="ach"><i>🏆</i><span>Awards</span><em class="badge"></em></button>
+        <button data-tab="stats"><i>📊</i><span>Stats</span><em class="badge"></em></button>
+        <button data-tab="settings"><i>⚙️</i><span>Options</span><em class="badge"></em></button>
+      </nav>
+
+      <div id="tab-gens" class="tab active">
+        <div class="tab-head">
+          <h2>Cosmic Forge</h2>
+          <div id="buy-modes" class="seg">
+            <button data-mode="1" class="active">×1</button>
+            <button data-mode="10">×10</button>
+            <button data-mode="100">×100</button>
+            <button data-mode="max">Max</button>
+          </div>
+        </div>
+        <div id="gen-list"></div>
+      </div>
+
+      <div id="tab-upgrades" class="tab">
+        <div class="tab-head">
+          <h2>Upgrades</h2>
+          <button id="btn-buy-all" class="btn small">Buy all affordable</button>
+        </div>
+        <div id="upg-list" class="upg-list"></div>
+        <h3 class="sub">Coming up</h3>
+        <div id="upg-upcoming" class="upg-list"></div>
+        <h3 class="sub">Purchased <span id="upg-bought-count"></span></h3>
+        <div id="upg-bought" class="icon-grid"></div>
+      </div>
+
+      <div id="tab-cosmos" class="tab">
+        <div class="nova-card">
+          <div class="nova-title">💥 Supernova</div>
+          <p>Collapse your star to start over with <b class="dm">Dark Matter</b>.
+            You lose Stardust, machines and upgrades. You keep Dark Matter, perks and awards.</p>
+          <div class="nova-grid">
+            <div><small>Dark Matter</small><b class="dm" id="dm-total">0</b></div>
+            <div><small>Production bonus</small><b id="dm-bonus">+0%</b></div>
+            <div><small>Gain on Supernova</small><b class="dm" id="dm-pending">+0</b></div>
+          </div>
+          <div id="dm-next" class="muted"></div>
+          <button id="btn-nova" class="btn nova-btn">Go Supernova</button>
+        </div>
+        <div class="tab-head">
+          <h2>Dark Perks</h2>
+          <div class="dm-avail">Unspent: <b class="dm" id="dm-avail">0</b> ◆</div>
+        </div>
+        <p class="muted small-text">Spending Dark Matter on perks does <b>not</b> reduce its production bonus.</p>
+        <div id="perk-list"></div>
+      </div>
+
+      <div id="tab-ach" class="tab">
+        <div class="tab-head">
+          <h2>Awards</h2>
+          <div id="ach-count" class="muted"></div>
+        </div>
+        <p class="muted small-text">Every award permanently adds +1% to all production.</p>
+        <div id="ach-grid" class="ach-grid"></div>
+      </div>
+
+      <div id="tab-stats" class="tab">
+        <div class="tab-head"><h2>Statistics</h2></div>
+        <div id="stats-list" class="stats"></div>
+      </div>
+
+      <div id="tab-settings" class="tab">
+        <div class="tab-head"><h2>Options</h2></div>
+        <div id="settings-list" class="settings"></div>
+        <p class="credits">Stardust Forge · made with ✦ and a lot of tapping</p>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toasts"></div>
+  <div id="modal-back" class="hidden"><div id="modal" role="dialog"></div></div>
+
+  <div id="loading">
+    <div class="load-star"></div>
+    <div class="load-title">Stardust Forge</div>
+    <div class="load-sub">Igniting the star…</div>
+  </div>
+
+  <script src="js/format.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/platform.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
