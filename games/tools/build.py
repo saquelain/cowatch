@@ -6,7 +6,7 @@ Build a game into an upload-ready zip for CrazyGames (or any HTML5 portal).
     python tools/build.py --all                 # every game
 
 What it does:
-  1. Copies games/<game>/ into dist/<game>/ (skipping README.md and dot-files).
+  1. Copies games/<game>/ into dist/<game>/ (skipping README.md, marketing/ and dot-files).
   2. Copies the shared kit files the game uses into dist/<game>/shared/
      and rewrites "../shared/" to "shared/" in .html/.css/.js files.
   3. Checks that every local <script src> and <link href> in index.html exists.
@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../games
 SHARED = os.path.join(ROOT, 'shared')
 DIST = os.path.join(ROOT, 'dist')
 SKIP_DIRS = {'shared', 'tools', 'dist', '_template'}
+GAME_SKIP_DIRS = {'marketing'}
 SKIP_FILES = {'README.md', '.DS_Store', 'Thumbs.db'}
 TEXT_EXT = {'.html', '.css', '.js', '.json'}
 
@@ -44,7 +45,8 @@ def build(game):
 
     used_shared = set()
     for dirpath, dirnames, filenames in os.walk(src):
-        dirnames[:] = [d for d in dirnames if not d.startswith('.')]
+        # marketing/ holds store covers and videos: never part of the game build
+        dirnames[:] = [d for d in dirnames if not d.startswith('.') and not (dirpath == src and d in GAME_SKIP_DIRS)]
         rel_dir = os.path.relpath(dirpath, src)
         for name in filenames:
             if name in SKIP_FILES or name.startswith('.'):
