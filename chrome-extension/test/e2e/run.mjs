@@ -112,7 +112,8 @@ async function engineDevTools(p) {
     const r = await send('Runtime.callFunctionOn', { objectId: all.objects.objectId, functionDeclaration: fn.toString(), returnByValue: true, awaitPromise: true });
     return r.result.value;
   };
-  return { onTracks: (fn) => onAll('MediaStreamTrack', fn), onAll, close: () => ws.close() };
+  const evaluate = (expression) => send('Runtime.evaluate', { expression, returnByValue: true });
+  return { onTracks: (fn) => onAll('MediaStreamTrack', fn), onAll, evaluate, close: () => ws.close() };
 }
 
 async function openPanel(p) {
@@ -330,6 +331,23 @@ async function main() {
         return (await frames()) > a + 5;
       }, "Sam's picture of Alex is moving again", 15000);
       ok(!(await alexPanel.isVisible('#mediaNote')), 'no "camera stopped" warning once it works again');
+
+      // Another browser holds the camera: turning it back on fails, and says why.
+      await engine.evaluate(`window.__gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Could not start video source', 'NotReadableError'));`);
+      await alexPanel.click('#camBtn'); // off
+      await waitFor(async () => (await alexPanel.textContent('#camBtn .lbl')) === 'Camera off', 'Alex turns the camera off');
+      await alexPanel.click('#camBtn'); // on: fails
+      await waitFor(async () => /another app or browser is probably using it/.test(await alexPanel.textContent('#messages')), 'a camera that can’t be opened says why');
+      ok((await alexPanel.textContent('#camBtn .lbl')) === 'Camera off', 'the button stays "Camera off"');
+      await engine.evaluate('navigator.mediaDevices.getUserMedia = window.__gum;');
+      await alexPanel.click('#camBtn');
+      await waitFor(async () => (await alexPanel.textContent('#camBtn .lbl')) === 'Camera on', 'once the camera is free, the button turns it on');
+      await waitFor(async () => {
+        const a = await frames();
+        await samPanel.waitForTimeout(1000);
+        return (await frames()) > a + 5;
+      }, 'and Sam sees Alex again', 15000);
       engine.close();
     }
 

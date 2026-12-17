@@ -153,8 +153,10 @@ export class Call {
       this.videoTrack = s.getVideoTracks()[0];
       await this.videoSender.replaceTrack(this.videoTrack);
       this.events.localVideo?.(this.videoTrack);
+      this.cameraError = null;
       return true;
-    } catch {
+    } catch (e) {
+      this.cameraError = e?.name || String(e);
       return false;
     }
   }

@@ -586,6 +586,7 @@ async function toggleCam() {
   if (!call?.hasCamera) return;
   const next = !S.camOn;
   if (await call.setCamera(next)) S.camOn = next;
+  else if (next) cameraFailed(call.cameraError);
   camWatch.restarts = 0;
   S.camStuck = false;
   sendMediaState();
@@ -684,6 +685,7 @@ async function checkCamera() {
     if (call === c && !ok) {
       S.camOn = false;
       sendMediaState();
+      cameraFailed(c.cameraError);
     }
   } finally {
     camWatch.busy = false;
@@ -692,6 +694,17 @@ async function checkCamera() {
 }
 
 setInterval(() => { checkCamera().catch(() => {}); }, 2000);
+
+/** Opening the camera failed: say why, in the chat (shown in the panel and the sidebar). */
+function cameraFailed(error) {
+  const text = /NotAllowed|Permission|Security/i.test(error || '')
+    ? 'Couldn’t turn on your camera: it’s blocked for CoWatch. Allow it in the browser’s site settings for the extension.'
+    : /NotFound|Overconstrained/i.test(error || '')
+      ? 'Couldn’t turn on your camera: no camera found.'
+      : 'Couldn’t turn on your camera: another app or browser is probably using it. Turn the camera off there, then try again.';
+  addSys(text);
+  broadcastEvent({ type: 'snack', text });
+}
 
 // ==================================================================== windows showing the call
 
