@@ -50,6 +50,7 @@ let connectionId = newConnectionId();
 let sessionTimer = null;
 let lastLocalTitleId = null;
 let lastSentTitle = '';
+let loadSentForId = null;
 let lastStateSentAt = 0;
 let lastUserActionAt = 0;
 let announcedTitleId = null;
@@ -199,12 +200,13 @@ function onLocalStatus(s) {
     } else if (live && !id && prev) {
       send(msg.unload());
     }
-  } else if (live && id && id === S.sharedTitleId && s.title && s.title !== lastSentTitle) {
+  } else if (live && id && id === loadSentForId && s.title && s.title !== lastSentTitle) {
     sendLoad(s, id); // the title's name showed up after the player loaded
   }
 }
 
 function sendLoad(s, id) {
+  loadSentForId = id; // only whoever opened the title sends its name again
   lastSentTitle = s.title || '';
   send(msg.load(s.title || UNNAMED_TITLE, netflixWatchUrl(id)));
 }
@@ -615,6 +617,7 @@ function teardown() {
   connectionId = newConnectionId();
   lastLocalTitleId = null;
   lastSentTitle = '';
+  loadSentForId = null;
   announcedTitleId = null;
   remoteAudio.srcObject = null;
   const wasConnected = S.phase === 'connected';

@@ -144,6 +144,9 @@ async function main() {
     await waitFor(() => /\/watch\/1001/.test(samTab.url()), 'Sam’s Netflix tab opened /watch/1001');
     await waitFor(async () => (await alexPanel.textContent('#nowLabel')) === 'Watching together', 'Alex: "Watching together"');
     await waitFor(async () => (await samPanel.textContent('#nowLabel')) === 'Watching together', 'Sam: "Watching together"');
+    await waitFor(async () => /Alex opened “The Long Weekend”/.test(await samPanel.textContent('#messages')), 'Sam is told by name what Alex opened');
+    await alexPanel.waitForTimeout(1500); // Sam's player has shown its title name by now
+    ok(!/Sam opened/.test(await alexPanel.textContent('#messages')), 'following a title isn’t announced as Sam opening it');
 
     step('Call sidebar next to the movie');
     for (const [who, tab] of [['Alex', alexTab], ['Sam', samTab]]) {
