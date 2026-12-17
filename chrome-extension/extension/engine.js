@@ -35,6 +35,7 @@ function freshState() {
     hasMic: false,
     hasCam: false,
     mediaError: null,
+    camStuck: false, // the camera stopped delivering frames and reopening it didn't help
     reconnecting: false,
     sharedTitleId: null, // the title both of you are meant to be watching
     partnerTitle: null,
@@ -585,6 +586,8 @@ async function toggleCam() {
   if (!call?.hasCamera) return;
   const next = !S.camOn;
   if (await call.setCamera(next)) S.camOn = next;
+  camWatch.restarts = 0;
+  S.camStuck = false;
   sendMediaState();
   refreshVideo();
 }
@@ -625,6 +628,70 @@ function teardown() {
   refreshVideo();
   if (wasConnected) pushSession();
 }
+
+// ==================================================================== camera watchdog
+
+// A camera can stop delivering frames mid-call, e.g. when another app or browser on the same
+// laptop opens it. The partner then sees a frozen picture. Reopen the camera when that happens;
+// if it keeps happening, say so instead of fighting the other app for it.
+const CAM_STALL_MS = 4000;
+const CAM_MAX_RESTARTS = 3;
+const camWatch = { track: null, frames: null, movedAt: 0, restarts: 0, lastRestartAt: 0, busy: false };
+
+async function checkCamera() {
+  const c = call;
+  const track = c?.videoTrack;
+  if (camWatch.busy || !c || S.phase !== 'connected' || !S.camOn || !track) {
+    camWatch.track = null;
+    return;
+  }
+  const now = Date.now();
+  if (track !== camWatch.track) {
+    Object.assign(camWatch, { track, frames: null, movedAt: now });
+  }
+  const ended = track.readyState === 'ended';
+  const frames = ended ? null : await c.cameraFrames();
+  if (call !== c || c.videoTrack !== track) return;
+  if (!ended) {
+    if (frames === null) return; // the browser doesn't report frames: can't tell
+    if (frames !== camWatch.frames) {
+      camWatch.frames = frames;
+      camWatch.movedAt = now;
+      // Working again for a while: forget earlier restarts.
+      if (now - camWatch.lastRestartAt > 30000) camWatch.restarts = 0;
+      if (S.camStuck) {
+        S.camStuck = false;
+        broadcast();
+      }
+      return;
+    }
+    if (now - camWatch.movedAt < CAM_STALL_MS) return;
+  }
+  if (camWatch.restarts >= CAM_MAX_RESTARTS) {
+    if (!S.camStuck) {
+      S.camStuck = true;
+      addSys('Your camera stopped sending video, so your partner sees a frozen picture. Another app or browser may be using it.');
+      broadcast();
+    }
+    return;
+  }
+  camWatch.restarts++;
+  camWatch.lastRestartAt = now;
+  camWatch.busy = true;
+  try {
+    await c.setCamera(false);
+    const ok = await c.setCamera(true);
+    if (call === c && !ok) {
+      S.camOn = false;
+      sendMediaState();
+    }
+  } finally {
+    camWatch.busy = false;
+  }
+  if (call === c) refreshVideo();
+}
+
+setInterval(() => { checkCamera().catch(() => {}); }, 2000);
 
 // ==================================================================== windows showing the call
 
@@ -712,6 +779,9 @@ function snapshot() {
 }
 
 function mediaNote() {
+  if (S.camStuck) {
+    return { text: 'Your camera stopped sending video (your partner sees a frozen picture). Another app or browser may be using it: close it, then turn your camera off and on.', allow: false };
+  }
   if (!S.mediaError || !(on('videoCall') || on('voiceChat')) || (S.hasCam && S.hasMic)) return null;
   const blocked = /NotAllowed|Permission|Security/i.test(S.mediaError);
   return blocked

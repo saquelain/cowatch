@@ -68,6 +68,7 @@ async function launch(name) {
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
       '--autoplay-policy=no-user-gesture-required',
+      '--remote-debugging-port=0', // to reach the extension's hidden engine page
     ],
   });
   let sw = ctx.serviceWorkers()[0];
@@ -82,7 +83,36 @@ async function launch(name) {
       if (m.type() === 'error' || (process.env.DEBUG && m.text().startsWith('[cowatch]'))) console.log(`  [${name} console] ${m.text()}`);
     });
   });
-  return { name, ctx, sw, extId };
+  return { name, ctx, sw, extId, dir };
+}
+
+/** A DevTools connection to a browser's CoWatch engine page (an offscreen document). */
+async function engineDevTools(p) {
+  const port = fs.readFileSync(path.join(p.dir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const target = list.find((t) => t.url.includes('/engine.html'));
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let ids = 0;
+  const waiting = new Map();
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    waiting.get(d.id)?.(d.result);
+    waiting.delete(d.id);
+  };
+  const send = (method, params = {}) => new Promise((resolve) => {
+    const id = ++ids;
+    waiting.set(id, resolve);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  /** Runs fn with `this` = every object of a class (e.g. MediaStreamTrack) in the engine page. */
+  const onAll = async (className, fn) => {
+    const proto = await send('Runtime.evaluate', { expression: `${className}.prototype` });
+    const all = await send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId });
+    const r = await send('Runtime.callFunctionOn', { objectId: all.objects.objectId, functionDeclaration: fn.toString(), returnByValue: true, awaitPromise: true });
+    return r.result.value;
+  };
+  return { onTracks: (fn) => onAll('MediaStreamTrack', fn), onAll, close: () => ws.close() };
 }
 
 async function openPanel(p) {
@@ -265,6 +295,42 @@ async function main() {
     if (WRITE_SHOTS) {
       await alexPanel.waitForTimeout(300);
       await alexPanel.screenshot({ path: path.join(shotsDir, 'ext_06_panel_connected.png') });
+    }
+
+    step('A camera that stops sending video is reopened');
+    {
+      const engine = await engineDevTools(alex);
+      // The watchdog notices a stuck camera (on, but no new frames) from the browser's count of
+      // frames the camera delivered.
+      const cameraFrames = () => engine.onAll('RTCRtpSender', async function () {
+        for (const sender of this) {
+          if (sender.track?.kind !== 'video' || !/fake/i.test(sender.track.label)) continue;
+          for (const r of (await sender.getStats()).values()) if (r.type === 'media-source' && typeof r.frames === 'number') return r.frames;
+        }
+        return -1;
+      });
+      const f1 = await cameraFrames();
+      await alexPanel.waitForTimeout(1000);
+      const f2 = await cameraFrames();
+      ok(f1 >= 0 && f2 > f1, `the browser reports camera frames for the watchdog (${f1} → ${f2})`);
+      // What happens when another app takes the camera: the track Alex is sending dies.
+      const stopped = await engine.onTracks(function () {
+        let n = 0;
+        for (const t of this) if (t.kind === 'video' && t.readyState === 'live' && /fake/i.test(t.label)) { t.stop(); n++; }
+        return n;
+      });
+      ok(stopped >= 1, "Alex's camera stops mid-call");
+      await waitFor(() => engine.onTracks(function () {
+        return [...this].some((t) => t.kind === 'video' && t.readyState === 'live' && /fake/i.test(t.label));
+      }), "Alex's camera is opened again", 10000);
+      const frames = () => samPanel.evaluate(() => document.getElementById('remoteVideo').getVideoPlaybackQuality().totalVideoFrames);
+      await waitFor(async () => {
+        const a = await frames();
+        await samPanel.waitForTimeout(1000);
+        return (await frames()) > a + 5;
+      }, "Sam's picture of Alex is moving again", 15000);
+      ok(!(await alexPanel.isVisible('#mediaNote')), 'no "camera stopped" warning once it works again');
+      engine.close();
     }
 
     step('Mic / camera toggles reach the partner');

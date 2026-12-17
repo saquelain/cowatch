@@ -155,6 +155,10 @@ inspected from `chrome://extensions` → CoWatch → *Inspect views: engine.html
 
   If the movie doesn't shrink next to the sidebar, switch to the floating window. Sync doesn't
   depend on the layout.
+- Trying it alone on one laptop (say Brave and Chrome as the two people) works, but both share
+  one camera, mic and speakers. The camera can freeze in one of them (CoWatch reopens it, and
+  says so if that doesn't help), and the two calls echo: turn the mic off on one side or use
+  headphones.
 - Without a TURN server, some strict corporate/university networks can't connect peer-to-peer.
   Add one in Settings.
 - Netflix's ads (on ad-supported plans) play at different times on each laptop. Auto re-sync

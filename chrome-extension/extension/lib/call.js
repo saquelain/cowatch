@@ -2,6 +2,7 @@
 // reactions. The guest makes the offer, the host answers (same as the Android app).
 
 const SYNC_LABEL = 'cowatch';
+const CAMERA = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } };
 
 export class Call {
   /**
@@ -39,7 +40,7 @@ export class Call {
     if (!video && !audio) return { video: false, audio: false, error: null };
     const tryGet = async (constraints) => navigator.mediaDevices.getUserMedia(constraints);
     const audioC = audio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false;
-    const videoC = video ? { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } : false;
+    const videoC = video ? CAMERA : false;
     let stream = null;
     let error = null;
     try {
@@ -148,13 +149,32 @@ export class Call {
       return true;
     }
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } });
+      const s = await navigator.mediaDevices.getUserMedia({ video: CAMERA });
       this.videoTrack = s.getVideoTracks()[0];
       await this.videoSender.replaceTrack(this.videoTrack);
       this.events.localVideo?.(this.videoTrack);
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * How many frames the camera has delivered so far (null if the browser doesn't say).
+   * When this stops going up, the camera is stuck and the partner sees a frozen picture.
+   */
+  async cameraFrames() {
+    if (!this.videoSender || !this.videoTrack) return null;
+    try {
+      let source = null;
+      let encoded = null;
+      (await this.videoSender.getStats()).forEach((r) => {
+        if (r.type === 'media-source' && r.kind === 'video' && typeof r.frames === 'number') source = r.frames;
+        if (r.type === 'outbound-rtp' && r.kind === 'video' && typeof r.framesEncoded === 'number') encoded = r.framesEncoded;
+      });
+      return source ?? encoded;
+    } catch {
+      return null;
     }
   }
 
