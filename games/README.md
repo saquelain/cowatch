@@ -19,6 +19,7 @@ games/
     format.js        1.23M / 4h 5m number and time formatting
   _template/         copy this to start a new game
   tools/build.py     makes the upload-ready zip
+  tools/make_icons.js writes a game's js/icons.js from game-icons.net
   <game>/            one folder per game
   dist/              build output (not committed)
 ```
@@ -52,7 +53,25 @@ Upload that zip in the CrazyGames Developer Portal. On Windows, use `python` ins
 3. Replace `js/game.js` with the game. Use `Kit.boot({ init, frame, save, saveKey })` for the loop and saves,
    `Synth.define` / `Synth.play` for sounds, `Kit.toast` / `Kit.modal` for UI,
    and `Platform.rewarded()` / `Platform.midgame()` for ads.
-4. Add the game to the table above and give it a README.
+4. Pick icons on [game-icons.net](https://game-icons.net) and generate `js/icons.js`, then copy
+   `assets/fonts/` from another game (see *Icons and fonts* below).
+5. Add the game to the table above and give it a README.
+
+## Icons and fonts
+
+Games use SVG icons and real fonts, never emoji, so they look hand-made and render the same on every device.
+
+```bash
+# once: get the icon set (CC BY 3.0)
+mkdir -p /tmp/icons && cd /tmp/icons && npm pack @iconify-json/game-icons && tar xzf iconify-json-game-icons-*.tgz
+# then, from games/: list the icon names the game needs
+node tools/make_icons.js --json /tmp/icons/package/icons.json --out my-game/js/icons.js rocket trophy cog sound-on sound-off
+```
+
+Use them with `icon('rocket')` in HTML strings, or `<span data-icon="rocket"></span>` in index.html.
+Hand-made icons (like a currency) go after the `// ---- custom ----` line in icons.js; the tool keeps them.
+Fonts: Fredoka (text) and Lilita One (titles and numbers), both OFL; copy `assets/fonts/` and the `@font-face` rules.
+Credit both in the game's settings screen (see Hamster Blast or Stardust Forge).
 
 ## Weekly routine (2–3 games a week)
 

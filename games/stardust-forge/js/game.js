@@ -220,11 +220,11 @@ const Game = (() => {
     }
     if (r < 0.8) {
       const secs = Math.round(30 * dur * (1 + 0.25 * perk('orbit')));
-      addBoost('prod', 5, secs, 'Stellar Frenzy', '🔥');
+      addBoost('prod', 5, secs, 'Stellar Frenzy', 'flame');
       return { type: 'frenzy', secs };
     }
     const secs = Math.round(15 * dur * (1 + 0.25 * perk('orbit')));
-    addBoost('click', 12, secs, 'Star Storm', '⚡');
+    addBoost('click', 12, secs, 'Star Storm', 'lightning-storm');
     return { type: 'storm', secs };
   }
 

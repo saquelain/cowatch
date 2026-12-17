@@ -28,13 +28,13 @@
     const r = Game.catchComet();
     if (r.type === 'dust') {
       FX.floatText(x, y - 20, `+${Fmt.num(r.amount)}`, '#fff2b0', 26);
-      UI.toast('☄️', 'Comet caught!', `+✦ ${Fmt.num(r.amount)} Stardust`);
+      UI.toast(icon('comet-spark'), 'Comet caught!', `+${DUST_SVG}${Fmt.num(r.amount)} Stardust`);
     } else if (r.type === 'frenzy') {
       FX.floatText(x, y - 20, 'FRENZY ×5', '#ffb36b', 24);
-      UI.toast('🔥', 'Stellar Frenzy!', `All production ×5 for ${r.secs} seconds.`);
+      UI.toast(icon('flame'), 'Stellar Frenzy!', `All production ×5 for ${r.secs} seconds.`);
     } else {
       FX.floatText(x, y - 20, 'STAR STORM', '#8ff3ff', 24);
-      UI.toast('⚡', 'Star Storm!', `Taps are ×12 stronger for ${r.secs} seconds. Tap fast!`);
+      UI.toast(icon('lightning-storm'), 'Star Storm!', `Taps are ×12 stronger for ${r.secs} seconds. Tap fast!`);
     }
     UI.refresh();
   }
@@ -67,7 +67,7 @@
     if (st > lastStage) {
       Sfx.play('evolve');
       FX.evolve();
-      UI.toast('🌟', `Your star became a ${STAGES[st].name}!`, '+10% production', 'ach');
+      UI.toast(icon('polar-star'), `Your star became a ${STAGES[st].name}!`, '+10% production', 'ach');
     }
     lastStage = st;
 
@@ -78,6 +78,9 @@
     saveAcc += dt;
     if (saveAcc >= 10) { saveAcc = 0; save(); }
   }
+
+  const loadStar = document.querySelector('#loading .load-star');
+  if (loadStar) FX.drawStarPreview(loadStar);
 
   async function boot() {
     await Platform.init();

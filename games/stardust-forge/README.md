@@ -21,8 +21,10 @@ Made to be published on **CrazyGames** (SDK v3 built in), and it also runs anywh
 - **Offline earnings** with a "welcome back" screen (2h cap at 50%, which perks improve).
 - **Rewarded ads**: *Warp Boost* (×2 production for 10+ minutes) and *Collect ×2* on offline earnings.
   **Midgame ad** after a Supernova (at most once every 3 minutes).
-- Animated canvas scene: parallax starfield, nebula, pulsing star with corona, orbiting machines,
-  particles and floating numbers.
+- **Art:** a flat cartoon look with dark ink outlines, all drawn in code. The star is a character with a face
+  that smiles when you tap it, wears a flame ring and changes colour with each stage. Machines orbit it as
+  round icon badges, comets have outlined tails, and the numbers pop in a display font.
+  The panel uses outlined cards and buttons, real fonts and SVG icons instead of emoji.
 - Synthesised sound effects (no audio files), mute button, number notation, low-effects mode.
 - Autosave every 10 seconds plus on close, export and import of save codes, full reset.
 - Works with mouse, touch and keyboard (Space or Enter taps the star). The layout adapts to landscape and portrait.
@@ -71,7 +73,9 @@ All of this lives in the shared `../shared/platform.js`. To publish on another p
 
 ```
 index.html        page structure
+assets/fonts/     Fredoka and Lilita One (woff2) with their licences
 css/style.css     all styling (desktop side panel, mobile stacked layout)
+js/icons.js       SVG icons (game-icons.net) and the Stardust / Dark Matter icons
 js/data.js        all content: machines, upgrades, stages, perks, awards
 js/audio.js       sound effects (defined on the shared Synth engine)
 js/game.js        game state and rules (no DOM)
@@ -83,3 +87,13 @@ js/main.js        boot and main loop
 ```
 
 To change the balance, edit the numbers in `js/data.js`: machine `cost` and `prod`, upgrade costs, perk prices.
+
+## Credits
+
+- Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Credited in the game's Options tab.
+  Generated into `js/icons.js` with `../tools/make_icons.js`.
+- Fonts: [Fredoka](https://fonts.google.com/specimen/Fredoka) and
+  [Lilita One](https://fonts.google.com/specimen/Lilita+One), SIL Open Font License 1.1
+  (licence texts in `assets/fonts/`).
+- The currency icons, all canvas art and all sounds were made for this game.

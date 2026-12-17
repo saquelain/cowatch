@@ -21,33 +21,33 @@
       </div>
 
       <div id="stage-buttons">
-        <button id="btn-sound" class="round" title="Sound on/off">🔊</button>
+        <button id="btn-sound" class="round" title="Sound on/off" aria-label="Sound"></button>
       </div>
 
       <button id="btn-warp" class="pill ad" title="Watch a short ad for double production">
-        <span class="ad-ico">🎬</span><span id="warp-text">Warp Boost ×2</span>
+        <span class="ad-ico" data-icon="film-strip"></span><span id="warp-text">Warp Boost ×2</span>
       </button>
 
-      <button id="nova-chip" class="pill nova hidden">💥 Supernova ready <b id="nova-chip-dm"></b></button>
+      <button id="nova-chip" class="pill nova hidden"><span data-icon="bright-explosion"></span> Supernova ready <b id="nova-chip-dm"></b></button>
 
-      <div id="tap-hint">👆 Tap the star!</div>
+      <div id="tap-hint"><span data-icon="click"></span> Tap the star!</div>
 
       <div id="star-info">
         <span id="stage-name">Protostar</span>
         <span class="dot">•</span>
-        <span>✦ <b id="click-power">1</b> per tap</span>
+        <span><span data-cur="dust"></span><b id="click-power">1</b> per tap</span>
       </div>
     </section>
 
     <!-- ============ Right: the panel ============ -->
     <aside id="panel">
       <nav id="tabs">
-        <button data-tab="gens" class="active"><i>🛠️</i><span>Forge</span><em class="badge"></em></button>
-        <button data-tab="upgrades"><i>⬆️</i><span>Upgrades</span><em class="badge"></em></button>
-        <button data-tab="cosmos"><i>💥</i><span>Cosmos</span><em class="badge"></em></button>
-        <button data-tab="ach"><i>🏆</i><span>Awards</span><em class="badge"></em></button>
-        <button data-tab="stats"><i>📊</i><span>Stats</span><em class="badge"></em></button>
-        <button data-tab="settings"><i>⚙️</i><span>Options</span><em class="badge"></em></button>
+        <button data-tab="gens" class="active"><i data-icon="anvil"></i><span>Forge</span><em class="badge"></em></button>
+        <button data-tab="upgrades"><i data-icon="upgrade"></i><span>Upgrades</span><em class="badge"></em></button>
+        <button data-tab="cosmos"><i data-icon="bright-explosion"></i><span>Cosmos</span><em class="badge"></em></button>
+        <button data-tab="ach"><i data-icon="trophy"></i><span>Awards</span><em class="badge"></em></button>
+        <button data-tab="stats"><i data-icon="chart"></i><span>Stats</span><em class="badge"></em></button>
+        <button data-tab="settings"><i data-icon="cog"></i><span>Options</span><em class="badge"></em></button>
       </nav>
 
       <div id="tab-gens" class="tab active">
@@ -77,7 +77,7 @@
 
       <div id="tab-cosmos" class="tab">
         <div class="nova-card">
-          <div class="nova-title">💥 Supernova</div>
+          <div class="nova-title"><span data-icon="bright-explosion"></span> Supernova</div>
           <p>Collapse your star to start over with <b class="dm">Dark Matter</b>.
             You lose Stardust, machines and upgrades. You keep Dark Matter, perks and awards.</p>
           <div class="nova-grid">
@@ -90,7 +90,7 @@
         </div>
         <div class="tab-head">
           <h2>Dark Perks</h2>
-          <div class="dm-avail">Unspent: <b class="dm" id="dm-avail">0</b> ◆</div>
+          <div class="dm-avail">Unspent: <span data-cur="dm"></span><b class="dm" id="dm-avail">0</b></div>
         </div>
         <p class="muted small-text">Spending Dark Matter on perks does <b>not</b> reduce its production bonus.</p>
         <div id="perk-list"></div>
@@ -113,7 +113,9 @@
       <div id="tab-settings" class="tab">
         <div class="tab-head"><h2>Options</h2></div>
         <div id="settings-list" class="settings"></div>
-        <p class="credits">Stardust Forge · made with ✦ and a lot of tapping</p>
+        <p class="credits">Stardust Forge · made with a lot of tapping<br>
+          Icons by Lorc, Delapouite &amp; contributors from game-icons.net, licensed CC BY 3.0.<br>
+          Fonts: Fredoka and Lilita One, SIL Open Font License 1.1.</p>
       </div>
     </aside>
   </div>
@@ -122,7 +124,7 @@
   <div id="modal-back" class="hidden"><div id="modal" role="dialog"></div></div>
 
   <div id="loading">
-    <div class="load-star"></div>
+    <canvas class="load-star" width="120" height="120"></canvas>
     <div class="load-title">Stardust Forge</div>
     <div class="load-sub">Igniting the star…</div>
   </div>
@@ -132,6 +134,7 @@
   <script src="../shared/platform.js"></script>
   <script src="../shared/synth.js"></script>
   <!-- game -->
+  <script src="js/icons.js"></script>
   <script src="js/data.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/game.js"></script>

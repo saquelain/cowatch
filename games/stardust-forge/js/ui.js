@@ -19,6 +19,9 @@ const UI = (() => {
   const achTiles = [];
   let unseenAch = 0;
   let modalOpen = false;
+  const D = DUST_SVG, DMI = DM_SVG;
+  /** Text-only version of a description (for tooltips). */
+  const plain = h => h.replace(/<svg class="ico cur"[\s\S]*?<\/svg>/g, '✦').replace(/<[^>]+>/g, '');
 
   // ======================================================================
   function init() {
@@ -38,6 +41,8 @@ const UI = (() => {
     $('#btn-warp').addEventListener('click', warp);
     $('#btn-sound').addEventListener('click', () => setSound(!Game.S.settings.sound));
     $('#nova-chip').addEventListener('click', () => switchTab('cosmos'));
+    $$('[data-icon]').forEach(e => { e.innerHTML = icon(e.dataset.icon); });
+    $$('[data-cur]').forEach(e => { e.innerHTML = e.dataset.cur === 'dm' ? DMI : D; });
     updateSoundButton();
     refresh();
   }
@@ -58,7 +63,7 @@ const UI = (() => {
       const row = el('div', 'gen-row');
       row.style.setProperty('--c', g.color);
       row.innerHTML = `
-        <div class="gen-icon"><span>${g.icon}</span></div>
+        <div class="gen-icon"><span></span></div>
         <div class="gen-main">
           <div class="gen-top"><span class="gen-name"></span><span class="gen-owned">0</span></div>
           <div class="gen-desc"></div>
@@ -97,7 +102,7 @@ const UI = (() => {
     FX.machineBought(i);
     if (r.milestone) {
       Sfx.play('milestone');
-      toast(GENERATORS[i].icon, `${Game.S.gens[i]} ${GENERATORS[i].name}s!`, 'Milestone reached: their output is doubled.');
+      toast(icon(GENERATORS[i].icon), `${Game.S.gens[i]} ${GENERATORS[i].name}s!`, 'Milestone reached: their output is doubled.');
     }
     refresh();
   }
@@ -117,7 +122,7 @@ const UI = (() => {
         r.state = state;
         r.row.classList.toggle('hidden', state === 'hidden');
         r.row.classList.toggle('mystery', state === 'mystery');
-        r.icon.textContent = state === 'mystery' ? '❔' : g.icon;
+        r.icon.innerHTML = icon(state === 'mystery' ? 'help' : g.icon);
         r.name.textContent = state === 'mystery' ? '???' : g.name;
         r.desc.textContent = state === 'mystery'
           ? `Buy a ${GENERATORS[i - 1].name} to discover this machine.`
@@ -130,8 +135,8 @@ const UI = (() => {
       const each = Game.genEach(i) * Game.boostMult('prod');
       const tot = Game.genTotal(i);
       r.stats.innerHTML = n > 0
-        ? `✦ ${Fmt.num(each, 2)}/s each · <b>${Fmt.num(tot, 1)}/s</b> total <span class="muted">(${total > 0 ? Fmt.pct(tot / total) : '0%'})</span>`
-        : `Each makes ✦ ${Fmt.num(each, 2)}/s`;
+        ? `${D}${Fmt.num(each, 2)}/s each · <b>${Fmt.num(tot, 1)}/s</b> total <span class="muted">(${total > 0 ? Fmt.pct(tot / total) : '0%'})</span>`
+        : `Each makes ${D}${Fmt.num(each, 2)}/s`;
       const ms = Game.milestoneInfo(n);
       if (ms.next) {
         r.bar.style.width = `${Math.min(100, ((n - ms.prev) / (ms.next - ms.prev)) * 100)}%`;
@@ -142,7 +147,7 @@ const UI = (() => {
       }
       const info = genBuyInfo(i);
       r.amt.textContent = buyMode === 'max' ? `Max ×${info.k}` : `Buy ×${info.k}`;
-      r.cost.textContent = `✦ ${Fmt.num(info.cost)}`;
+      r.cost.innerHTML = `${D}${Fmt.num(info.cost)}`;
       r.btn.classList.toggle('ok', info.ok);
       r.btn.classList.toggle('hint-glow', i === 0 && n === 0 && info.ok && S.stats.supernovas === 0);
     });
@@ -162,9 +167,9 @@ const UI = (() => {
       if (!avail.length) box.appendChild(el('div', 'empty', 'No upgrades available yet. Keep forging!'));
       avail.forEach(u => {
         const c = el('button', `upg-card kind-${u.kind}`);
-        c.innerHTML = `<div class="upg-icon">${u.icon}</div>
+        c.innerHTML = `<div class="upg-icon">${icon(u.icon)}</div>
           <div class="upg-body"><div class="upg-name">${u.name}</div><div class="upg-desc">${u.desc}</div></div>
-          <div class="upg-cost">✦ <b>${Fmt.num(u.cost)}</b></div>`;
+          <div class="upg-cost">${D}<b>${Fmt.num(u.cost)}</b></div>`;
         c.addEventListener('click', () => buyUpgrade(u.id, c));
         box.appendChild(c);
         upgCards.set(u.id, { c, u });
@@ -181,9 +186,9 @@ const UI = (() => {
       box.innerHTML = '';
       if (!upcoming.length) box.appendChild(el('div', 'empty', 'Buy machines to reveal more upgrades.'));
       upcoming.forEach(u => {
-        box.appendChild(el('div', 'upg-card locked', `<div class="upg-icon">🔒</div>
+        box.appendChild(el('div', 'upg-card locked', `<div class="upg-icon">${icon('padlock')}</div>
           <div class="upg-body"><div class="upg-name">${u.name}</div><div class="upg-desc">${u.reqText}</div></div>
-          <div class="upg-cost">✦ <b>${Fmt.num(u.cost)}</b></div>`));
+          <div class="upg-cost">${D}<b>${Fmt.num(u.cost)}</b></div>`));
       });
     }
 
@@ -197,7 +202,7 @@ const UI = (() => {
       bought.forEach(id => {
         const u = UPG_BY_ID[id];
         if (!u) return;
-        grid.appendChild(el('span', 'icon-chip', u.icon)).title = `${u.name}: ${u.desc}`;
+        grid.appendChild(el('span', 'icon-chip', icon(u.icon))).title = `${u.name}: ${plain(u.desc)}`;
       });
     }
   }
@@ -221,7 +226,7 @@ const UI = (() => {
     if (n) {
       Sfx.play('upgrade');
       FX.burst(FX.center.x, FX.center.y, 40, '#ffe08a', 280);
-      toast('⬆️', `Bought ${n} upgrade${n > 1 ? 's' : ''}`);
+      toast(icon('upgrade'), `Bought ${n} upgrade${n > 1 ? 's' : ''}`);
     } else Sfx.play('error');
     refresh();
   }
@@ -232,7 +237,7 @@ const UI = (() => {
     const list = $('#perk-list');
     PERKS.forEach(p => {
       const row = el('div', 'perk-row');
-      row.innerHTML = `<div class="perk-icon">${p.icon}</div>
+      row.innerHTML = `<div class="perk-icon">${icon(p.icon)}</div>
         <div class="perk-main"><div class="perk-top"><b>${p.name}</b><span class="perk-lvl"></span></div>
         <div class="perk-desc">${p.desc}</div><div class="perk-eff"></div></div>
         <button class="buy dm-buy"><span class="buy-amt">Upgrade</span><span class="buy-cost"></span></button>`;
@@ -240,7 +245,7 @@ const UI = (() => {
       btn.addEventListener('click', () => {
         if (Game.buyPerk(p.id)) {
           Sfx.play('upgrade');
-          toast(p.icon, `${p.name} → level ${Game.perk(p.id)}`);
+          toast(icon(p.icon), `${p.name} → level ${Game.perk(p.id)}`);
           refresh();
         } else {
           Sfx.play('error');
@@ -261,26 +266,26 @@ const UI = (() => {
     $('#dm-pending').textContent = `+${Fmt.num(pending)}`;
     $('#dm-avail').textContent = Fmt.num(Game.dmAvailable());
     $('#dm-next').innerHTML = pending < 1
-      ? `Earn ✦ <b>${Fmt.num(Game.dustForNextDM())}</b> this run to make your first Dark Matter (now ✦ ${Fmt.num(S.runEarned)}).`
-      : `Next ◆ at ✦ ${Fmt.num(Game.dustForNextDM())} earned this run.`;
+      ? `Earn ${D}<b>${Fmt.num(Game.dustForNextDM())}</b> this run to make your first Dark Matter (now ${D}${Fmt.num(S.runEarned)}).`
+      : `Next ${DMI} at ${D}${Fmt.num(Game.dustForNextDM())} earned this run.`;
     const nb = $('#btn-nova');
     nb.disabled = pending < 1;
-    nb.textContent = pending < 1 ? 'Not ready yet' : `Go Supernova (+${Fmt.num(pending)} ◆)`;
+    nb.innerHTML = pending < 1 ? 'Not ready yet' : `Go Supernova +${Fmt.num(pending)} ${DMI}`;
 
     const avail = Game.dmAvailable();
     perkRows.forEach(r => {
       const lvl = Game.perk(r.p.id);
       r.lvl.textContent = `Lv ${lvl}/${r.p.max}`;
-      r.eff.textContent = r.p.effect(lvl);
+      r.eff.innerHTML = r.p.effect(lvl);
       if (lvl >= r.p.max) {
         r.amt.textContent = 'Maxed';
-        r.cost.textContent = '★';
+        r.cost.innerHTML = icon('check-mark');
         r.btn.classList.remove('ok');
         r.btn.disabled = true;
       } else {
         const c = Game.perkCost(r.p.id);
         r.amt.textContent = lvl ? 'Upgrade' : 'Unlock';
-        r.cost.textContent = `◆ ${Fmt.num(c)}`;
+        r.cost.innerHTML = `${DMI}${Fmt.num(c)}`;
         r.btn.disabled = false;
         r.btn.classList.toggle('ok', avail >= c);
       }
@@ -293,14 +298,14 @@ const UI = (() => {
     const S = Game.S;
     const newBonus = (S.dmTotal + gain) * Game.dmPer();
     modal({
-      title: '💥 Go Supernova?',
+      title: `${icon('bright-explosion')} Go Supernova?`,
       body: `<p>Your star will explode. You will <b>lose</b> your Stardust, machines and upgrades.</p>
-        <p class="big-gain dm">+${Fmt.num(gain)} ◆ Dark Matter</p>
+        <p class="big-gain dm">+${Fmt.num(gain)} ${DMI} Dark Matter</p>
         <p>Production bonus: <b>+${Fmt.pct(S.dmTotal * Game.dmPer())}</b> → <b class="gold">+${Fmt.pct(newBonus)}</b></p>
-        <p class="muted">Awards, perks and Dark Matter are kept forever.${Game.headStartDust() ? ` You'll start with ✦ ${Fmt.num(Game.headStartDust())}.` : ''}</p>`,
+        <p class="muted">Awards, perks and Dark Matter are kept forever.${Game.headStartDust() ? ` You'll start with ${D}${Fmt.num(Game.headStartDust())}.` : ''}</p>`,
       buttons: [
         { label: 'Not yet', cls: 'ghost' },
-        { label: 'Explode! 💥', cls: 'nova-btn', onClick: doSupernova },
+        { label: `${icon('bright-explosion')} Explode!`, cls: 'nova-btn', onClick: doSupernova },
       ],
     });
   }
@@ -312,7 +317,7 @@ const UI = (() => {
     FX.supernova();
     Platform.happytime();
     upgKey = upcomingKey = boughtKey = null;
-    toast('💥', 'SUPERNOVA!', `+${Fmt.num(gain)} Dark Matter. Spend it on Dark Perks.`, 'dm');
+    toast(icon('bright-explosion'), 'SUPERNOVA!', `+${Fmt.num(gain)} Dark Matter. Spend it on Dark Perks.`, 'dm');
     if (window.Main) window.Main.save();
     refresh();
     // A natural break: show an interstitial (rate-limited; only on CrazyGames).
@@ -324,8 +329,8 @@ const UI = (() => {
   function buildAchievements() {
     const grid = $('#ach-grid');
     ACHIEVEMENTS.forEach(a => {
-      const t = el('div', 'ach', `<div class="ach-icon">${a.icon}</div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div>`);
-      t.title = `${a.name}: ${a.desc}`;
+      const t = el('div', 'ach', `<div class="ach-icon">${icon(a.icon)}</div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div>`);
+      t.title = `${a.name}: ${plain(a.desc)}`;
       grid.appendChild(t);
       achTiles.push({ a, t });
     });
@@ -340,7 +345,7 @@ const UI = (() => {
   function achievementsUnlocked(list) {
     if (!list.length) return;
     Sfx.play('achieve');
-    list.forEach(a => toast(a.icon, `Award: ${a.name}`, `${a.desc} (+1% production)`, 'ach'));
+    list.forEach(a => toast(icon(a.icon), `Award: ${a.name}`, `${a.desc} (+1% production)`, 'ach'));
     if (tab !== 'ach') unseenAch += list.length;
     if (list.length >= 1) Platform.happytime();
   }
@@ -350,18 +355,18 @@ const UI = (() => {
   function renderStats() {
     const S = Game.S;
     const rows = [
-      ['Stardust this run', `✦ ${Fmt.num(S.runEarned)}`],
-      ['Stardust all time', `✦ ${Fmt.num(S.totalEarned)}`],
-      ['Production', `✦ ${Fmt.num(Game.dps(), 1)} / sec`],
-      ['Best production', `✦ ${Fmt.num(S.stats.maxDps, 1)} / sec`],
-      ['Tap power', `✦ ${Fmt.num(Game.clickPower(), 1)}`],
+      ['Stardust this run', `${D}${Fmt.num(S.runEarned)}`],
+      ['Stardust all time', `${D}${Fmt.num(S.totalEarned)}`],
+      ['Production', `${D}${Fmt.num(Game.dps(), 1)} / sec`],
+      ['Best production', `${D}${Fmt.num(S.stats.maxDps, 1)} / sec`],
+      ['Tap power', `${D}${Fmt.num(Game.clickPower(), 1)}`],
       ['Star taps', Fmt.num(S.stats.clicks)],
-      ['Stardust from taps', `✦ ${Fmt.num(S.stats.tapDust)}`],
+      ['Stardust from taps', `${D}${Fmt.num(S.stats.tapDust)}`],
       ['Machines owned', Fmt.num(S.gens.reduce((a, b) => a + b, 0))],
       ['Upgrades bought (all time)', Fmt.num(S.stats.upgrades)],
       ['Comets caught', Fmt.num(S.stats.comets)],
       ['Supernovas', Fmt.num(S.stats.supernovas)],
-      ['Best run', `✦ ${Fmt.num(Math.max(S.stats.bestRun, S.runEarned))}`],
+      ['Best run', `${D}${Fmt.num(Math.max(S.stats.bestRun, S.runEarned))}`],
       ['Star stage', `${STAGES[Game.stageIndex()].name} (+${Game.stageIndex() * 10}%)`],
       ['Total multiplier', `×${Fmt.num(Game.globalMult(), 2)}`],
       ['This run', Fmt.time((Date.now() - S.stats.runStart) / 1000)],
@@ -404,10 +409,10 @@ const UI = (() => {
 
     const actions = el('div', 'set-actions');
     const mk = (label, cls, fn) => { const b = el('button', `btn ${cls}`, label); b.addEventListener('click', fn); actions.appendChild(b); };
-    mk('💾 Save now', '', () => { if (window.Main) window.Main.save(); toast('💾', 'Game saved'); });
-    mk('📤 Export save', '', exportSave);
-    mk('📥 Import save', '', importSave);
-    mk('🗑️ Reset everything', 'danger', confirmReset);
+    mk(`${icon('save')} Save now`, '', () => { if (window.Main) window.Main.save(); toast(icon('save'), 'Game saved'); });
+    mk(`${icon('cloud-upload')} Export save`, '', exportSave);
+    mk(`${icon('cloud-download')} Import save`, '', importSave);
+    mk(`${icon('trash-can')} Reset everything`, 'danger', confirmReset);
     box.appendChild(actions);
     void S;
   }
@@ -422,7 +427,7 @@ const UI = (() => {
     }
     if (v) Sfx.play('ui');
   }
-  function updateSoundButton() { $('#btn-sound').textContent = Game.S.settings.sound ? '🔊' : '🔇'; }
+  function updateSoundButton() { $('#btn-sound').innerHTML = icon(Game.S.settings.sound ? 'sound-on' : 'sound-off'); }
 
   function encodeSave(str) { return btoa(unescape(encodeURIComponent(str))); }
   function decodeSave(str) { return decodeURIComponent(escape(atob(str.trim()))); }
@@ -430,14 +435,14 @@ const UI = (() => {
   function exportSave() {
     const code = encodeSave(Game.serialize());
     modal({
-      title: '📤 Export save',
+      title: `${icon('cloud-upload')} Export save`,
       body: `<p>Copy this code and keep it somewhere safe.</p><textarea id="save-code" readonly>${code}</textarea>`,
       buttons: [
         { label: 'Copy', onClick: () => {
           const ta = $('#save-code');
           ta.select();
           try { navigator.clipboard.writeText(code); } catch (e) { document.execCommand('copy'); }
-          toast('📋', 'Save code copied');
+          toast(icon('check-mark'), 'Save code copied');
           return false;
         } },
         { label: 'Close', cls: 'ghost' },
@@ -447,7 +452,7 @@ const UI = (() => {
 
   function importSave() {
     modal({
-      title: '📥 Import save',
+      title: `${icon('cloud-download')} Import save`,
       body: '<p>Paste a save code. <b>This replaces your current progress.</b></p><textarea id="save-code" placeholder="Paste code here"></textarea>',
       buttons: [
         { label: 'Cancel', cls: 'ghost' },
@@ -457,9 +462,9 @@ const UI = (() => {
             JSON.parse(json);
             Game.load(json);
             afterStateReplaced();
-            toast('📥', 'Save imported');
+            toast(icon('cloud-download'), 'Save imported');
           } catch (e) {
-            toast('⚠️', 'That code is not valid');
+            toast(icon('hazard-sign'), 'That code is not valid');
             return false;
           }
           return true;
@@ -470,14 +475,14 @@ const UI = (() => {
 
   function confirmReset() {
     modal({
-      title: '🗑️ Reset everything?',
+      title: `${icon('trash-can')} Reset everything?`,
       body: '<p>This deletes <b>all</b> progress: Stardust, Dark Matter, perks and awards. It cannot be undone.</p>',
       buttons: [
         { label: 'Cancel', cls: 'ghost' },
         { label: 'Delete my progress', cls: 'danger', onClick: () => {
           Game.resetAll();
           afterStateReplaced();
-          toast('🗑️', 'Progress reset');
+          toast(icon('trash-can'), 'Progress reset');
         } },
       ],
     });
@@ -500,10 +505,10 @@ const UI = (() => {
     if (Platform.adBusy) return;
     Sfx.play('ui');
     Platform.rewarded().then(ok => {
-      if (!ok) { toast('🎬', 'No ad available right now', 'Please try again in a little while.'); return; }
+      if (!ok) { toast(icon('film-strip'), 'No ad available right now', 'Please try again in a little while.'); return; }
       Game.addWarp();
       Sfx.play('evolve');
-      toast('🚀', 'Warp Boost active!', `All production ×2 for ${Game.warpMinutes()} more minutes.`);
+      toast(icon('rocket'), 'Warp Boost active!', `All production ×2 for ${Game.warpMinutes()} more minutes.`);
       refresh();
     });
   }
@@ -512,17 +517,17 @@ const UI = (() => {
     if (info.amount <= 0) return;
     const capNote = info.capped ? `<p class="muted">Offline earnings are capped at ${Fmt.time(info.cap)}. Upgrade <b>Long Sleep</b> in Cosmos for more.</p>` : '';
     modal({
-      title: '🌙 Welcome back!',
+      title: `${icon('moon')} Welcome back!`,
       dismissable: false,
       body: `<p>You were away for <b>${Fmt.time(info.seconds)}</b>. Your machines kept forging at ${Math.round(info.eff * 100)}% speed:</p>
-        <p class="big-gain gold">✦ ${Fmt.num(info.amount)}</p>${capNote}`,
+        <p class="big-gain gold">${D}${Fmt.num(info.amount)}</p>${capNote}`,
       buttons: [
         { label: 'Collect', cls: 'ghost', onClick: () => { Game.addDust(info.amount); Sfx.play('buy'); refresh(); } },
-        { label: '🎬 Collect ×2', cls: 'ad', onClick: () => {
+        { label: `${icon('film-strip')} Collect ×2`, cls: 'ad', onClick: () => {
           Platform.rewarded().then(ok => {
             Game.addDust(info.amount * (ok ? 2 : 1));
             Sfx.play(ok ? 'upgrade' : 'buy');
-            if (!ok) toast('🎬', 'No ad available', 'You still got your normal earnings.');
+            if (!ok) toast(icon('film-strip'), 'No ad available', 'You still got your normal earnings.');
             refresh();
           });
         } },
@@ -539,9 +544,9 @@ const UI = (() => {
     $('#click-power').textContent = Fmt.num(Game.clickPower(), 1);
     $('#stage-name').textContent = STAGES[Game.stageIndex()].name;
 
-    const chips = Game.activeBoosts().map(b => `<span class="boost">${b.icon} ${b.label} ×${b.mult} · ${Fmt.clock(b.left)}</span>`);
+    const chips = Game.activeBoosts().map(b => `<span class="boost ${b.kind}">${icon(b.kind === 'click' ? 'lightning-storm' : 'flame')} ${b.label} ×${b.mult} · ${Fmt.clock(b.left)}</span>`);
     const wl = Game.warpLeft();
-    if (wl > 0) chips.unshift(`<span class="boost warp">🚀 Warp ×2 · ${Fmt.clock(wl)}</span>`);
+    if (wl > 0) chips.unshift(`<span class="boost warp">${icon('rocket')} Warp ×2 · ${Fmt.clock(wl)}</span>`);
     const html = chips.join('');
     const box = $('#boosts');
     if (box.innerHTML !== html) box.innerHTML = html;
@@ -551,7 +556,7 @@ const UI = (() => {
 
     const pending = Game.pendingDM();
     $('#nova-chip').classList.toggle('hidden', pending < 1);
-    $('#nova-chip-dm').textContent = `+${Fmt.num(pending)} ◆`;
+    $('#nova-chip-dm').innerHTML = `+${Fmt.num(pending)} ${DMI}`;
 
     $('#tap-hint').classList.toggle('hidden', S.stats.clicks >= 5);
 
