@@ -32,6 +32,29 @@ async function pingNetflixTabs() {
   return { tabs: list.length, unreachable };
 }
 
+/**
+ * Open a Netflix page, in the Netflix tab that's already open if there is one (its page may
+ * just not have connected to the engine yet), else in a new tab. With keepPage, an open tab
+ * keeps its page and is only reloaded, which connects it.
+ */
+async function openNetflix(url, keepPage) {
+  const open = await chrome.tabs.query({ url: ['https://www.netflix.com/*'] });
+  if (!open.length) {
+    await chrome.tabs.create({ url });
+    return;
+  }
+  const [focused] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const tab = open.find((t) => t.id === focused?.id)
+    || open.find((t) => t.active)
+    || open.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+  if (keepPage) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.tabs.reload(tab.id);
+  } else {
+    await chrome.tabs.update(tab.id, { url, active: true });
+  }
+}
+
 chrome.runtime.onMessage.addListener((m, _sender, reply) => {
   switch (m?.type) {
     case 'cowatch-ensure-engine':
@@ -44,7 +67,7 @@ chrome.runtime.onMessage.addListener((m, _sender, reply) => {
       pingNetflixTabs().then(reply, () => reply({ tabs: 0, unreachable: 0 }));
       return true;
     case 'cowatch-open-tab':
-      if (typeof m.url === 'string' && m.url.startsWith('https://www.netflix.com/')) chrome.tabs.create({ url: m.url });
+      if (typeof m.url === 'string' && m.url.startsWith('https://www.netflix.com/')) openNetflix(m.url, !!m.keepPage).catch(() => {});
       return false;
     default:
       return false;

@@ -143,10 +143,13 @@ inspected from `chrome://extensions` → CoWatch → *Inspect views: engine.html
 
 ## Known limitations
 
-- **Not yet tried against the real netflix.com.** It was built and tested against a stand-in,
-  because Netflix can't be reached from the build environment. Two pieces rely on how Netflix's
-  web player works today and are the most likely to need a tweak:
-  - Seeking uses Netflix's in-page player API, the approach other watch-party extensions use.
+- **Tested on real Netflix in Brave 1.94 (Chromium 152) on macOS, December 2026.** The
+  partner in that test used the stand-in page, so two real Netflix accounts playing at once
+  haven't been tried. Three pieces rely on undocumented parts of Netflix's web player and could
+  break when Netflix changes it:
+  - Seeking, play and pause go through Netflix's in-page player API, the approach other
+    watch-party extensions use.
+  - The title's name is read from the player's metadata.
   - Sidebar mode shrinks the page so Netflix's player lays out in the remaining space, and
     redirects Netflix's full-screen button to full-screen the whole page.
 

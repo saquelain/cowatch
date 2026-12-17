@@ -151,8 +151,8 @@ async function pingNetflixTabs() {
   broadcast();
 }
 
-function openTab(url) {
-  chrome.runtime.sendMessage({ type: 'cowatch-open-tab', url }).catch(() => {});
+function openTab(url, keepPage = false) {
+  chrome.runtime.sendMessage({ type: 'cowatch-open-tab', url, keepPage }).catch(() => {});
 }
 
 function localPos(s) {
@@ -680,7 +680,7 @@ function onCommand(m) {
     case 'cam': toggleCam(); break;
     case 'chat': sendChat(m.text); break;
     case 'react': sendReaction(m.emoji); break;
-    case 'openNetflix': openTab('https://www.netflix.com/browse'); break;
+    case 'openNetflix': openTab('https://www.netflix.com/browse', true); break;
     case 'goPartner': if (S.sharedTitleId) navigateTo(netflixWatchUrl(S.sharedTitleId)); break;
     case 'bringPartner': {
       const a = activeTab();
