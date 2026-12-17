@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CoWatch</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="icons/icon-32.png" alt="" width="22" height="22" /> CoWatch</div>
+    <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings">⚙︎</button>
+  </header>
+
+  <!-- Home: create or join -->
+  <section id="home" class="view">
+    <h1>Watch Netflix together</h1>
+    <p class="muted">Pair your two laptops with a one-time code. Each of you plays Netflix on your own laptop, and CoWatch keeps the two in sync while you see and hear each other.</p>
+
+    <label class="field">
+      <span>Your name</span>
+      <input id="nameInput" maxlength="40" placeholder="e.g. Sam" autocomplete="off" />
+    </label>
+
+    <div id="permCard" class="card warn hidden">
+      <b>Camera &amp; mic</b>
+      <p>Chrome needs your OK before CoWatch can use your camera and microphone.</p>
+      <button class="btn small" id="permBtn">Allow camera &amp; mic</button>
+    </div>
+
+    <button class="btn primary big" id="hostBtn">Create a code</button>
+
+    <div class="or"><span>or join your partner</span></div>
+    <form id="joinForm" class="join">
+      <input id="codeInput" maxlength="9" placeholder="K7P-Q2M" autocomplete="off" spellcheck="false" aria-label="Partner's code" />
+      <button class="btn" type="submit" id="joinBtn">Join</button>
+    </form>
+    <p id="homeError" class="error hidden"></p>
+
+    <ol class="steps muted">
+      <li>Both of you need Netflix open on your own laptop and account.</li>
+      <li>One of you creates a code and sends it to the other.</li>
+      <li>Open a movie: it opens for your partner too, and play, pause and seek stay in sync.</li>
+    </ol>
+  </section>
+
+  <!-- Host waiting for partner -->
+  <section id="hosting" class="view hidden">
+    <h2>Send this code to your partner</h2>
+    <div class="code" id="codeText">———</div>
+    <div class="row center">
+      <button class="btn small" id="copyBtn">Copy code</button>
+    </div>
+    <p class="muted center" id="hostStatus">Waiting for your partner to join…</p>
+    <p class="muted center small" id="expiryText"></p>
+    <button class="btn ghost" id="cancelHostBtn">Cancel</button>
+  </section>
+
+  <!-- Guest / host connecting -->
+  <section id="connecting" class="view hidden">
+    <div class="spinner"></div>
+    <p class="center" id="connectingText">Connecting…</p>
+    <button class="btn ghost" id="cancelJoinBtn">Cancel</button>
+  </section>
+
+  <!-- Connected -->
+  <section id="connected" class="view hidden">
+    <div class="stage" id="stage">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <div class="avatar hidden" id="remoteAvatar"><span id="remoteInitial">?</span><small id="remoteCamOff">Camera off</small></div>
+      <video id="localVideo" autoplay playsinline muted></video>
+      <div class="partner-tag"><span class="dot"></span><span id="partnerNameText">Your partner</span><span id="partnerMicOff" class="hidden" title="Partner's mic is off">🔇</span></div>
+      <div class="floats" id="panelFloats"></div>
+      <button class="icon-btn pip" id="pipBtn" title="Pop out your partner's camera so it floats over Netflix, even in full screen">⧉</button>
+      <p class="reconnecting hidden" id="reconnecting">Reconnecting…</p>
+    </div>
+
+    <div class="controls">
+      <button class="ctl" id="micBtn" title="Mute / unmute"><span class="ico">🎙️</span><span class="lbl">Mic</span></button>
+      <button class="ctl" id="camBtn" title="Camera on / off"><span class="ico">📷</span><span class="lbl">Camera</span></button>
+      <button class="ctl" id="pip2Btn" title="Pop out your partner's camera"><span class="ico">⧉</span><span class="lbl">Pop out</span></button>
+      <button class="ctl danger" id="hangupBtn" title="End the watch party"><span class="ico">✕</span><span class="lbl">End</span></button>
+    </div>
+    <p id="mediaNote" class="note hidden"></p>
+    <p id="dockHint" class="note hint hidden"></p>
+
+    <div class="card now" id="nowCard">
+      <div class="now-title"><span class="label" id="nowLabel">Netflix</span><b id="nowTitle">Open Netflix to start</b></div>
+      <p class="muted small" id="nowDetail"></p>
+      <div class="row">
+        <button class="btn small hidden" id="openNetflixBtn">Open Netflix</button>
+        <button class="btn small hidden" id="goPartnerBtn">Go to their title</button>
+        <button class="btn small hidden" id="bringPartnerBtn">Bring them here</button>
+      </div>
+    </div>
+
+    <div class="reactions" id="reactionsRow"></div>
+
+    <div class="chat" id="chatBox">
+      <div class="messages" id="messages"><p class="muted small center" id="chatEmpty">Say hi 👋 — messages also pop up over the movie.</p></div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" maxlength="500" placeholder="Message…" autocomplete="off" />
+        <button class="btn small" type="submit">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Ended -->
+  <section id="ended" class="view hidden">
+    <h2 id="endedTitle">Watch party ended</h2>
+    <p class="muted" id="endedText"></p>
+    <button class="btn primary" id="endedBtn">Back</button>
+  </section>
+
+  <!-- Settings -->
+  <section id="settings" class="view hidden">
+    <div class="row between"><h2>Settings</h2><button class="btn small" id="settingsDone">Done</button></div>
+    <h3>Video call on Netflix</h3>
+    <div id="layoutList"></div>
+    <div id="featureList"></div>
+    <h3>Connection</h3>
+    <p class="muted small">Pairing uses the free public PeerJS server only to swap the connection offer, then everything goes laptop-to-laptop. Add a TURN server if you can't connect across strict networks.</p>
+    <label class="field"><span>Pairing server</span><input id="sigInput" spellcheck="false" /></label>
+    <label class="field"><span>STUN server</span><input id="stunInput" spellcheck="false" /></label>
+    <label class="field"><span>TURN server</span><input id="turnInput" placeholder="turn:turn.example.com:3478" spellcheck="false" /></label>
+    <div class="row two">
+      <label class="field"><span>TURN user</span><input id="turnUserInput" spellcheck="false" autocomplete="off" /></label>
+      <label class="field"><span>TURN password</span><input id="turnPassInput" type="password" autocomplete="off" /></label>
+    </div>
+    <p class="muted small">Changes apply to your next watch party.</p>
+  </section>
+
+  <div class="snack hidden" id="snack"></div>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

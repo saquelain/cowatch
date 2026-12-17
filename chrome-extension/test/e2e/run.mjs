@@ -1,0 +1,307 @@
+// End-to-end test: two Chromium instances ("Alex" and "Sam") with the extension loaded, a local
+// PeerJS server, and a stand-in for netflix.com. Pairs them with a code and checks the call,
+// the in-page sidebar, title following, play/pause/seek sync, drift correction, chat and
+// hanging up. Saves screenshots to test/e2e/out/.
+//
+//   npm run e2e            (SCREENSHOTS=1 also writes the README screenshots)
+import { chromium } from 'playwright';
+import { PeerServer } from 'peer';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ensureFixtures, startFakeNetflix } from './fake-netflix.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..', '..');
+const extDir = path.join(root, 'extension');
+const out = path.join(here, 'out');
+const shotsDir = path.join(root, 'screenshots');
+const WRITE_SHOTS = !!process.env.SCREENSHOTS;
+const NETFLIX_PORT = 8443;
+const PEER_PORT = 9000;
+
+let failures = 0;
+function step(name) {
+  console.log(`\n▶ ${name}`);
+}
+function ok(cond, what) {
+  if (cond) console.log(`  ✓ ${what}`);
+  else {
+    failures++;
+    console.log(`  ✗ ${what}`);
+  }
+}
+async function waitFor(fn, what, timeout = 15000) {
+  const start = Date.now();
+  let last;
+  while (Date.now() - start < timeout) {
+    try {
+      last = await fn();
+      if (last) {
+        ok(true, what);
+        return last;
+      }
+    } catch (e) {
+      last = e.message;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  ok(false, `${what} (last: ${JSON.stringify(last)})`);
+  return null;
+}
+
+async function launch(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `cowatch-${name}-`));
+  const ctx = await chromium.launchPersistentContext(dir, {
+    channel: 'chromium',
+    headless: true,
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: WRITE_SHOTS ? 2 : 1,
+    args: [
+      `--disable-extensions-except=${extDir}`,
+      `--load-extension=${extDir}`,
+      `--host-resolver-rules=MAP www.netflix.com 127.0.0.1:${NETFLIX_PORT}`,
+      '--ignore-certificate-errors',
+      '--no-proxy-server', // everything in this test is local
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
+  });
+  let sw = ctx.serviceWorkers()[0];
+  if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const extId = new URL(sw.url()).host;
+  await sw.evaluate(async (port) => {
+    await chrome.storage.local.set({ settings: { signalingHost: `ws://127.0.0.1:${port}`, stunUrl: '' } });
+  }, PEER_PORT);
+  ctx.on('page', (p) => {
+    p.on('pageerror', (e) => console.log(`  [${name} page error] ${e.message}`));
+    p.on('console', (m) => {
+      if (m.type() === 'error' || (process.env.DEBUG && m.text().startsWith('[cowatch]'))) console.log(`  [${name} console] ${m.text()}`);
+    });
+  });
+  return { name, ctx, sw, extId };
+}
+
+async function openPanel(p) {
+  const panel = await p.ctx.newPage();
+  await panel.setViewportSize({ width: 380, height: 760 });
+  await panel.goto(`chrome-extension://${p.extId}/panel.html`);
+  return panel;
+}
+
+const dockFrame = (page) => page.frames().find((f) => f.url().includes('/dock.html'));
+const video = (page, expr) => page.evaluate(`(() => { const v = document.querySelector('video'); return ${expr}; })()`);
+
+async function main() {
+  fs.mkdirSync(out, { recursive: true });
+  const fx = ensureFixtures(out);
+  const netflix = await startFakeNetflix({ port: NETFLIX_PORT, ...fx });
+  const peer = PeerServer({ port: PEER_PORT, host: '127.0.0.1', path: '/' });
+  const alex = await launch('alex');
+  const sam = await launch('sam');
+
+  try {
+    step('Open Netflix and the panels');
+    const alexTab = await alex.ctx.newPage();
+    await alexTab.goto('https://www.netflix.com/watch/1001');
+    const samTab = await sam.ctx.newPage();
+    await samTab.goto('https://www.netflix.com/browse');
+    if (process.env.DEBUG) {
+      await alexTab.evaluate(() => localStorage.setItem('cowatchDebug', '1'));
+      await samTab.evaluate(() => localStorage.setItem('cowatchDebug', '1'));
+    }
+    const alexPanel = await openPanel(alex);
+    const samPanel = await openPanel(sam);
+    await waitFor(() => alexPanel.isVisible('#hostBtn'), 'Alex sees "Create a code"');
+    await alexPanel.fill('#nameInput', 'Alex');
+    await samPanel.fill('#nameInput', 'Sam');
+    await alexPanel.waitForTimeout(500);
+    if (WRITE_SHOTS) await alexPanel.screenshot({ path: path.join(shotsDir, 'ext_01_home.png') });
+
+    step('Pair with a one-time code');
+    await alexPanel.click('#hostBtn');
+    const code = await waitFor(async () => {
+      const t = await alexPanel.textContent('#codeText');
+      return /^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(t) ? t : null;
+    }, 'Alex gets a code like K7P-Q2M');
+    await alexPanel.waitForTimeout(300);
+    if (WRITE_SHOTS) await alexPanel.screenshot({ path: path.join(shotsDir, 'ext_02_code.png') });
+    await samPanel.fill('#codeInput', code.toLowerCase().replace('-', ' '));
+    await samPanel.click('#joinBtn');
+    await waitFor(() => alexPanel.isVisible('#connected'), 'Alex is connected', 25000);
+    await waitFor(() => samPanel.isVisible('#connected'), 'Sam is connected', 25000);
+    await waitFor(async () => (await samPanel.textContent('#partnerNameText')) === 'Alex', "Sam sees Alex's name");
+    await waitFor(async () => (await alexPanel.textContent('#partnerNameText')) === 'Sam', "Alex sees Sam's name");
+
+    step('Video call in the panel');
+    await waitFor(() => samPanel.evaluate(() => document.getElementById('remoteVideo').videoWidth > 0), "Sam's panel shows Alex's camera");
+    await waitFor(() => alexPanel.evaluate(() => document.getElementById('remoteVideo').videoWidth > 0), "Alex's panel shows Sam's camera");
+
+    step('Sam follows Alex to the same title');
+    await waitFor(() => /\/watch\/1001/.test(samTab.url()), 'Sam’s Netflix tab opened /watch/1001');
+    await waitFor(async () => (await alexPanel.textContent('#nowLabel')) === 'Watching together', 'Alex: "Watching together"');
+    await waitFor(async () => (await samPanel.textContent('#nowLabel')) === 'Watching together', 'Sam: "Watching together"');
+
+    step('Call sidebar next to the movie');
+    for (const [who, tab] of [['Alex', alexTab], ['Sam', samTab]]) {
+      await waitFor(() => tab.evaluate(() => document.documentElement.classList.contains('cowatch-side')), `${who}: page is in sidebar layout`);
+      const layout = await tab.evaluate(() => {
+        const d = document.getElementById('cowatch-dock').getBoundingClientRect();
+        const v = document.querySelector('video').getBoundingClientRect();
+        return { dockLeft: d.left, dockWidth: d.width, videoRight: v.right, videoLeft: v.left, w: innerWidth };
+      });
+      ok(layout.dockWidth >= 260 && Math.round(layout.dockLeft + layout.dockWidth) === layout.w, `${who}: sidebar on the right (${Math.round(layout.dockWidth)}px)`);
+      ok(layout.videoLeft >= 0 && layout.videoRight <= layout.dockLeft + 1, `${who}: movie fills the space to the left of it`);
+      const frame = await waitFor(() => dockFrame(tab), `${who}: sidebar loaded`);
+      await waitFor(() => frame.evaluate(() => document.getElementById('remoteVideo').videoWidth > 0), `${who}: sidebar shows the partner's camera`);
+    }
+
+    step('Play / pause / seek stay in sync');
+    await alexTab.evaluate(() => document.querySelector('video').play());
+    await samTab.evaluate(() => document.querySelector('video').play());
+    await alexTab.waitForTimeout(1500);
+    await alexTab.evaluate(() => document.querySelector('video').pause());
+    await waitFor(() => video(samTab, 'v.paused'), 'Alex pauses → Sam pauses');
+    await alexTab.evaluate(() => { document.querySelector('video').currentTime = 120; });
+    await waitFor(async () => Math.abs((await video(samTab, 'v.currentTime')) - 120) < 1.5, 'Alex jumps to 2:00 → Sam jumps to 2:00');
+    ok((await samTab.evaluate(() => window.__seeks)).some((ms) => Math.abs(ms - 120000) < 1500), 'Sam’s seek went through the Netflix player API');
+    await samTab.evaluate(() => document.querySelector('video').play());
+    await waitFor(() => video(alexTab, '!v.paused'), 'Sam presses play → Alex plays');
+
+    step('Auto re-sync');
+    await samTab.waitForTimeout(800);
+    // Drift without any user action: play faster until the host's next state pulls Sam back.
+    await samTab.evaluate(() => { window.__seeks.length = 0; document.querySelector('video').playbackRate = 4; });
+    await waitFor(() => samTab.evaluate(() => window.__seeks.length > 0), 'Sam runs ahead and gets a quiet correction', 12000);
+    await samTab.evaluate(() => { document.querySelector('video').playbackRate = 1; });
+    await waitFor(async () => {
+      const [a, s] = [await video(alexTab, 'v.currentTime'), await video(samTab, 'v.currentTime')];
+      return Math.abs(a - s) < 2.5;
+    }, 'Sam is pulled back to Alex’s position', 15000);
+
+    step('Chat and reactions');
+    await alexPanel.fill('#chatInput', 'popcorn ready? 🍿');
+    await alexPanel.press('#chatInput', 'Enter');
+    const samDock = dockFrame(samTab);
+    await waitFor(async () => (await samDock.textContent('#messages')).includes('popcorn ready? 🍿'), 'Sam sees the message in the sidebar');
+    await samDock.fill('#chatInput', 'yes!!');
+    await samDock.press('#chatInput', 'Enter');
+    await waitFor(async () => (await alexPanel.textContent('#messages')).includes('yes!!'), 'Sam replies from the sidebar → Alex sees it');
+    await samDock.click('#reactions button >> nth=0');
+    await waitFor(() => alexTab.evaluate(() => document.getElementById('cowatch-overlay').shadowRoot.querySelectorAll('.float').length > 0), 'Sam’s ❤️ floats over Alex’s movie');
+    await alexTab.waitForTimeout(400);
+    if (WRITE_SHOTS) await samTab.screenshot({ path: path.join(shotsDir, 'ext_03_sidebar_right.png') });
+
+    step('Layouts: left sidebar and floating');
+    const alexDock = dockFrame(alexTab);
+    // Headless Chromium doesn't reliably route real clicks into the sidebar's cross-process
+    // iframe after it moves, so the layout buttons are pressed from inside the frame.
+    const press = (frame, sel) => frame.evaluate((q) => document.querySelector(q).click(), sel);
+    await press(alexDock, '#swapBtn');
+    await waitFor(() => alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().left === 0), 'swap → sidebar on the left');
+    await waitFor(() => alexTab.evaluate(() => document.querySelector('video').getBoundingClientRect().left >= 259), 'movie moves to the right of it');
+    if (WRITE_SHOTS) {
+      await alexTab.waitForTimeout(500);
+      await alexTab.screenshot({ path: path.join(shotsDir, 'ext_04_sidebar_left.png') });
+    }
+    await press(dockFrame(alexTab), '#floatBtn');
+    await waitFor(async () => {
+      const r = await alexTab.evaluate(() => {
+        const d = document.getElementById('cowatch-dock').getBoundingClientRect();
+        return { w: d.width, side: document.documentElement.classList.contains('cowatch-side'), vw: document.querySelector('video').getBoundingClientRect().width };
+      });
+      return r.w === 300 && !r.side && r.vw === 1280;
+    }, 'float → small call window over a full-width movie');
+    const before = await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().left);
+    // Drag the title bar (pointer events sent inside the frame, see above).
+    await dockFrame(alexTab).evaluate(async () => {
+      const bar = document.getElementById('bar');
+      const ev = (type, x, y) => bar.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, screenX: x, screenY: y }));
+      ev('pointerdown', 500, 500);
+      for (let i = 1; i <= 8; i++) { ev('pointermove', 500 - i * 45, 500 - i * 30); await new Promise((r) => setTimeout(r, 16)); }
+      ev('pointerup', 140, 260);
+    });
+    await waitFor(async () => (await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().left)) < before - 200, 'floating window can be dragged');
+    ok(await dockFrame(alexTab).evaluate(() => {
+      const bar = document.getElementById('bar').getBoundingClientRect();
+      return getComputedStyle(document.body).opacity === '1' && Math.round(bar.left) === 6 && Math.round(bar.width) === 288;
+    }), 'floating window is drawn at full size and fully visible');
+    if (WRITE_SHOTS) {
+      await alexTab.waitForTimeout(800);
+      await alexTab.screenshot({ path: path.join(shotsDir, 'ext_05_floating.png') });
+    }
+    await press(dockFrame(alexTab), '#dockBtn');
+    await waitFor(() => alexTab.evaluate(() => document.documentElement.classList.contains('cowatch-side')), 'dock → back to the sidebar');
+
+    step('Full screen keeps the sidebar');
+    await alexTab.bringToFront();
+    await alexTab.mouse.click(400, 300); // focus the movie
+    await alexTab.keyboard.press('f');
+    await waitFor(() => alexTab.evaluate(() => document.fullscreenElement === document.documentElement), '"f" makes the page full screen (not just the player)');
+    ok(await alexTab.evaluate(() => getComputedStyle(document.getElementById('cowatch-dock')).display !== 'none'), 'sidebar still visible in full screen');
+    ok(await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().width >= 260), 'sidebar keeps its width in full screen');
+    await alexTab.keyboard.press('f');
+    await waitFor(() => alexTab.evaluate(() => !document.fullscreenElement), '"f" again leaves full screen');
+    await alexTab.click('[data-uia="control-fullscreen-enter"]');
+    await waitFor(() => alexTab.evaluate(() => document.fullscreenElement === document.documentElement), 'Netflix’s full-screen button is redirected too');
+    await alexTab.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await dockFrame(alexTab).evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })));
+    await waitFor(() => video(alexTab, 'v.paused'), 'space in the sidebar pauses the movie');
+    await waitFor(() => video(samTab, 'v.paused'), '…and Sam’s movie too');
+    await dockFrame(alexTab).evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })));
+    await waitFor(() => video(samTab, '!v.paused'), 'space again plays both');
+
+    step('Sam opens another title → Alex follows');
+    await samTab.goto('https://www.netflix.com/watch/1002');
+    await waitFor(() => /\/watch\/1002/.test(alexTab.url()), 'Alex’s tab opened /watch/1002', 20000);
+    await waitFor(async () => (await alexPanel.textContent('#nowTitle')).includes('Northern Lights'), 'Alex’s panel shows the new title');
+    await waitFor(() => dockFrame(alexTab)?.evaluate(() => document.getElementById('remoteVideo').videoWidth > 0), 'call survives the page change (sidebar back with video)', 20000);
+    if (WRITE_SHOTS) {
+      await alexPanel.waitForTimeout(300);
+      await alexPanel.screenshot({ path: path.join(shotsDir, 'ext_06_panel_connected.png') });
+    }
+
+    step('Mic / camera toggles reach the partner');
+    await alexPanel.click('#camBtn');
+    await waitFor(async () => (await samPanel.textContent('#remoteCamOff')) === 'Camera off', "Sam sees Alex's camera is off");
+    await alexPanel.click('#camBtn');
+    await alexPanel.click('#micBtn');
+    await waitFor(() => samPanel.isVisible('#partnerMicOff'), "Sam sees Alex is muted");
+
+    step('Closing the panel keeps the call going');
+    await samPanel.close();
+    await samTab.waitForTimeout(1500);
+    ok(await samTab.evaluate(() => document.documentElement.classList.contains('cowatch-side')), 'Sam’s sidebar is still there');
+    await alexPanel.fill('#chatInput', 'still here?');
+    await alexPanel.press('#chatInput', 'Enter');
+    await waitFor(async () => (await dockFrame(samTab).textContent('#messages')).includes('still here?'), 'messages still arrive');
+
+    step('Hang up from the sidebar');
+    await press(dockFrame(samTab), '#endBtn');
+    await waitFor(async () => (await alexPanel.isVisible('#ended')) && (await alexPanel.textContent('#endedText')).includes('Sam ended'), 'Alex sees "Sam ended the watch party"');
+    await waitFor(() => samTab.evaluate(() => !document.getElementById('cowatch-dock') && !document.documentElement.classList.contains('cowatch-side')), 'Sam’s page goes back to full width');
+    await waitFor(() => alexTab.evaluate(() => !document.getElementById('cowatch-dock')), 'Alex’s sidebar is gone');
+
+    step('Wrong code');
+    await alexPanel.click('#endedBtn');
+    const samPanel2 = await openPanel(sam);
+    await samPanel2.fill('#codeInput', 'AAA-AAA');
+    await samPanel2.click('#joinBtn');
+    await waitFor(async () => (await samPanel2.isVisible('#ended')) && /No one is waiting/.test(await samPanel2.textContent('#endedText')), 'unknown code → "No one is waiting with that code"', 30000);
+  } finally {
+    await alex.ctx.close().catch(() => {});
+    await sam.ctx.close().catch(() => {});
+    netflix.close();
+    peer.close?.();
+  }
+  console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+  process.exit(failures ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

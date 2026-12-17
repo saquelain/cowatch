@@ -1,0 +1,16 @@
+{
+  "name": "cowatch-chrome-extension",
+  "private": true,
+  "type": "module",
+  "description": "Tests and tooling for the CoWatch Chrome extension (the extension itself is in ./extension).",
+  "scripts": {
+    "test": "node --test test/unit/*.test.mjs",
+    "e2e": "node test/e2e/run.mjs",
+    "icons": "node test/make-icons.mjs",
+    "zip": "cd extension && zip -qr ../cowatch-extension.zip . -x '.*'"
+  },
+  "devDependencies": {
+    "peer": "^1.0.2",
+    "playwright": "1.63.0"
+  }
+}

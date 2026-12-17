@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CoWatch call</title>
+  <link rel="stylesheet" href="dock.css" />
+</head>
+<body>
+  <header class="bar" id="bar">
+    <span class="dot" id="dot"></span>
+    <span class="name" id="partnerName">Your partner</span>
+    <span class="spacer"></span>
+    <button class="tb" id="swapBtn" title="Move the call to the other side">⇄</button>
+    <button class="tb" id="floatBtn" title="Float the call over the movie">⧉</button>
+    <button class="tb" id="dockBtn" title="Dock the call as a sidebar">▥</button>
+    <button class="tb" id="hideBtn" title="Hide the call (you still hear each other)">—</button>
+  </header>
+
+  <div class="stage" id="stage">
+    <video id="remoteVideo" autoplay playsinline muted></video>
+    <div class="avatar hidden" id="avatar"><span id="initial">?</span><small id="camOff">Camera off</small></div>
+    <video id="localVideo" autoplay playsinline muted></video>
+    <span class="micoff hidden" id="partnerMicOff" title="Partner's mic is off">🔇</span>
+    <div class="floats" id="floats"></div>
+    <p class="overlay-msg hidden" id="stageMsg"></p>
+  </div>
+
+  <div class="controls">
+    <button class="ctl" id="micBtn" title="Mute / unmute"><span class="ico">🎙️</span><span class="lbl">Mic</span></button>
+    <button class="ctl" id="camBtn" title="Camera on / off"><span class="ico">📷</span><span class="lbl">Camera</span></button>
+    <button class="ctl" id="pipBtn" title="Pop out your partner's video"><span class="ico">⧉</span><span class="lbl">Pop out</span></button>
+    <button class="ctl danger" id="endBtn" title="End the watch party"><span class="ico">✕</span><span class="lbl">End</span></button>
+  </div>
+
+  <div class="side-only now" id="now"><span class="label" id="nowLabel"></span><span id="nowTitle"></span><small id="nowDetail"></small></div>
+  <div class="side-only reactions" id="reactions"></div>
+  <div class="side-only chat" id="chatBox">
+    <div class="messages" id="messages"></div>
+    <form class="chat-form" id="chatForm">
+      <input id="chatInput" maxlength="500" placeholder="Message…" autocomplete="off" />
+    </form>
+  </div>
+
+  <script type="module" src="dock.js"></script>
+</body>
+</html>

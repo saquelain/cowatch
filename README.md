@@ -8,6 +8,10 @@ on a video call while you watch.
 |---|---|---|---|---|
 | ![](screenshots/01_home.png) | ![](screenshots/03_host_code.png) | ![](screenshots/06_watch_playing.png) | ![](screenshots/07_watch_chat.png) | ![](screenshots/12_settings.png) |
 
+> **On laptops, watching Netflix?** See the **[CoWatch Chrome extension](chrome-extension/README.md)**:
+> the same one-time-code pairing, with Netflix kept in sync on both laptops and your video call in a
+> sidebar next to the movie.
+
 ## How it works
 
 1. **P1** taps *Create a code* and gets a code like `K7P-Q2M` (share sheet, copy, or a `cowatch://join/K7PQ2M` link).
@@ -58,6 +62,7 @@ Screenshots in `screenshots/` are re-rendered and reviewed before each push.
 - Without a TURN server, some strict mobile/corporate networks can't connect peer-to-peer. Add one in Settings.
 - The call runs while the app is open; there's no background/PiP mode yet.
 - Streaming-service apps (Netflix etc.) can't be embedded — use direct video links or local files.
+  On laptops, the [Chrome extension](chrome-extension/README.md) syncs Netflix itself.
 - Movie audio and voice share the phone speaker; headphones give the best experience.
 - Streaming a phone video to your partner needs upload speed above the video's bitrate; on a slow
   connection it will pause to buffer.

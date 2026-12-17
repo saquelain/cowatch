@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CoWatch · camera &amp; mic</title>
+  <link rel="stylesheet" href="panel.css" />
+  <style>
+    body { align-items: center; justify-content: center; min-height: 100vh; }
+    main { max-width: 440px; padding: 24px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+    video { width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; background: #000; transform: scaleX(-1); object-fit: cover; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Camera &amp; mic for CoWatch</h1>
+    <p class="muted" id="text">Chrome will ask once whether CoWatch may use your camera and microphone, so your partner can see and hear you during the movie.</p>
+    <video id="preview" autoplay playsinline muted class="hidden"></video>
+    <button class="btn primary big" id="askBtn">Allow camera &amp; mic</button>
+    <p class="muted small">Video and voice go straight to your partner's laptop. Nothing is recorded.</p>
+  </main>
+  <script src="permission.js"></script>
+</body>
+</html>
