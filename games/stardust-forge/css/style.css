@@ -382,7 +382,7 @@ h3.sub { font-family: var(--display); font-weight: 400; font-size: 15px; text-tr
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
 /* ================= Phones / portrait ================= */
-@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 1/1), (max-width: 760px) and (min-height: 521px) {
   #app { flex-direction: column; }
   #stage { flex: 0 0 46%; }
   #panel { width: auto; max-width: none; flex: 1; border-left: 0; border-top: 4px solid var(--ink); }
@@ -407,7 +407,23 @@ h3.sub { font-family: var(--display); font-weight: 400; font-size: 15px; text-tr
   .t-body b { font-size: 14px; }
   .t-body div { display: none; }
 }
+/* ================= Phones held sideways ================= */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  #dust { font-size: 32px; }
+  #panel { width: 50vw; max-width: 400px; }
+  #tabs { padding: 5px 4px 0; gap: 2px; }
+  #tabs button { padding: 4px 2px; }
+  #tabs button span { font-size: 10px; }
+  #hud { top: 6px; }
+  #dust { font-size: 28px; -webkit-text-stroke-width: 5px; }
+  #tap-hint { font-size: 17px; -webkit-text-stroke-width: 5px; }
+  #star-info { bottom: 6px; font-size: 12px; }
+  #btn-warp, #nova-chip { bottom: 40px; padding: 5px 10px; font-size: 12.5px; }
+  #stage-buttons { top: 6px; right: 6px; }
+  .round { width: 36px; height: 36px; font-size: 17px; }
+  .tab-head h2 { font-size: 20px; }
   .gen-desc { display: none; }
+  .gen-icon { width: 40px; height: 40px; font-size: 24px; }
+  .buy { min-width: 80px; }
+  .toast { padding: 5px 10px; font-size: 12px; }
+  .t-body div { display: none; }
 }

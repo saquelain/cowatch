@@ -9,6 +9,8 @@ const UI = (() => {
     if (html != null) e.innerHTML = html;
     return e;
   }
+  // Only touch the DOM when the markup changes, so buttons aren't rebuilt under a finger mid-tap.
+  function setHTML(e, html) { if (e._html !== html) { e._html = html; e.innerHTML = html; } }
 
   let buyMode = 1;
   let tab = 'gens';
@@ -122,7 +124,7 @@ const UI = (() => {
         r.state = state;
         r.row.classList.toggle('hidden', state === 'hidden');
         r.row.classList.toggle('mystery', state === 'mystery');
-        r.icon.innerHTML = icon(state === 'mystery' ? 'help' : g.icon);
+        setHTML(r.icon, icon(state === 'mystery' ? 'help' : g.icon));
         r.name.textContent = state === 'mystery' ? '???' : g.name;
         r.desc.textContent = state === 'mystery'
           ? `Buy a ${GENERATORS[i - 1].name} to discover this machine.`
@@ -134,9 +136,9 @@ const UI = (() => {
       r.owned.textContent = n > 0 ? Fmt.num(n) : '';
       const each = Game.genEach(i) * Game.boostMult('prod');
       const tot = Game.genTotal(i);
-      r.stats.innerHTML = n > 0
+      setHTML(r.stats, n > 0
         ? `${D}${Fmt.num(each, 2)}/s each · <b>${Fmt.num(tot, 1)}/s</b> total <span class="muted">(${total > 0 ? Fmt.pct(tot / total) : '0%'})</span>`
-        : `Each makes ${D}${Fmt.num(each, 2)}/s`;
+        : `Each makes ${D}${Fmt.num(each, 2)}/s`);
       const ms = Game.milestoneInfo(n);
       if (ms.next) {
         r.bar.style.width = `${Math.min(100, ((n - ms.prev) / (ms.next - ms.prev)) * 100)}%`;
@@ -147,7 +149,7 @@ const UI = (() => {
       }
       const info = genBuyInfo(i);
       r.amt.textContent = buyMode === 'max' ? `Max ×${info.k}` : `Buy ×${info.k}`;
-      r.cost.innerHTML = `${D}${Fmt.num(info.cost)}`;
+      setHTML(r.cost, `${D}${Fmt.num(info.cost)}`);
       r.btn.classList.toggle('ok', info.ok);
       r.btn.classList.toggle('hint-glow', i === 0 && n === 0 && info.ok && S.stats.supernovas === 0);
     });
@@ -265,27 +267,27 @@ const UI = (() => {
     $('#dm-bonus').textContent = `+${Fmt.pct(S.dmTotal * Game.dmPer())}`;
     $('#dm-pending').textContent = `+${Fmt.num(pending)}`;
     $('#dm-avail').textContent = Fmt.num(Game.dmAvailable());
-    $('#dm-next').innerHTML = pending < 1
+    setHTML($('#dm-next'), pending < 1
       ? `Earn ${D}<b>${Fmt.num(Game.dustForNextDM())}</b> this run to make your first Dark Matter (now ${D}${Fmt.num(S.runEarned)}).`
-      : `Next ${DMI} at ${D}${Fmt.num(Game.dustForNextDM())} earned this run.`;
+      : `Next ${DMI} at ${D}${Fmt.num(Game.dustForNextDM())} earned this run.`);
     const nb = $('#btn-nova');
     nb.disabled = pending < 1;
-    nb.innerHTML = pending < 1 ? 'Not ready yet' : `Go Supernova +${Fmt.num(pending)} ${DMI}`;
+    setHTML(nb, pending < 1 ? 'Not ready yet' : `Go Supernova +${Fmt.num(pending)} ${DMI}`);
 
     const avail = Game.dmAvailable();
     perkRows.forEach(r => {
       const lvl = Game.perk(r.p.id);
       r.lvl.textContent = `Lv ${lvl}/${r.p.max}`;
-      r.eff.innerHTML = r.p.effect(lvl);
+      setHTML(r.eff, r.p.effect(lvl));
       if (lvl >= r.p.max) {
         r.amt.textContent = 'Maxed';
-        r.cost.innerHTML = icon('check-mark');
+        setHTML(r.cost, icon('check-mark'));
         r.btn.classList.remove('ok');
         r.btn.disabled = true;
       } else {
         const c = Game.perkCost(r.p.id);
         r.amt.textContent = lvl ? 'Upgrade' : 'Unlock';
-        r.cost.innerHTML = `${DMI}${Fmt.num(c)}`;
+        setHTML(r.cost, `${DMI}${Fmt.num(c)}`);
         r.btn.disabled = false;
         r.btn.classList.toggle('ok', avail >= c);
       }
@@ -556,7 +558,7 @@ const UI = (() => {
 
     const pending = Game.pendingDM();
     $('#nova-chip').classList.toggle('hidden', pending < 1);
-    $('#nova-chip-dm').innerHTML = `+${Fmt.num(pending)} ${DMI}`;
+    setHTML($('#nova-chip-dm'), `+${Fmt.num(pending)} ${DMI}`);
 
     $('#tap-hint').classList.toggle('hidden', S.stats.clicks >= 5);
 
