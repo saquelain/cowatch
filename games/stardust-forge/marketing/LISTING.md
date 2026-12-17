@@ -39,6 +39,6 @@ HTML5 Canvas and plain JavaScript (no game engine), with Claude Code as an AI co
 | Cover, portrait 2:3 | cover-800x1200.png |
 | Cover, square 1:1 | cover-800x800.png |
 | Preview video, landscape | video-landscape-1920x1080.mp4 (20 s) |
-| Preview video, portrait | video-portrait-1080x1920.mp4 (20 s) |
+| Preview video, portrait | video-portrait-1080x1620.mp4 (20 s, 2:3) |
 
 The `marketing/` folder is skipped by `tools/build.py`, so none of this goes into the game zip.
