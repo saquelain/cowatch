@@ -53,6 +53,8 @@ let lastSentTitle = '';
 let lastStateSentAt = 0;
 let lastUserActionAt = 0;
 let announcedTitleId = null;
+/** Sent in `load` while the title's name isn't known yet; a named `load` follows. */
+const UNNAMED_TITLE = 'a Netflix title';
 let unreachableNetflixTabs = 0;
 let msgIds = 0;
 
@@ -204,7 +206,7 @@ function onLocalStatus(s) {
 
 function sendLoad(s, id) {
   lastSentTitle = s.title || '';
-  send(msg.load(s.title || 'a Netflix title', netflixWatchUrl(id)));
+  send(msg.load(s.title || UNNAMED_TITLE, netflixWatchUrl(id)));
 }
 
 /** The user pressed play / pause / seeked on their own Netflix player. */
@@ -470,17 +472,17 @@ function onPeerMessage(m) {
       if (!id) break;
       const changed = id !== S.sharedTitleId;
       S.sharedTitleId = id;
-      S.partnerTitle = m.title;
-      // The same title is sent again once its name shows up: only announce it once.
-      const announce = id !== announcedTitleId;
-      announcedTitleId = id;
-      if (localId !== id && on('followTitles')) {
-        navigateTo(netflixWatchUrl(id));
-        if (announce) {
-          addSys(`${partner} opened “${m.title}”`);
-          tabToast(`${partner} opened “${m.title}”`);
-        }
-      } else if (changed && localId !== id) {
+      const named = m.title && m.title !== UNNAMED_TITLE;
+      if (named || changed) S.partnerTitle = named ? m.title : '';
+      // The same title is sent again once its name shows up: announce it once, by name.
+      const announce = named && id !== announcedTitleId;
+      if (announce) announcedTitleId = id;
+      const follow = on('followTitles');
+      if (localId !== id && follow) navigateTo(netflixWatchUrl(id));
+      if (announce && follow) {
+        addSys(`${partner} opened “${m.title}”`);
+        tabToast(`${partner} opened “${m.title}”`);
+      } else if (announce && localId !== id) {
         addSys(`${partner} is watching “${m.title}”`);
       }
       broadcast();

@@ -16,6 +16,40 @@
     }
   }
 
+  // The title's name, from the player's metadata: the on-screen title only exists while
+  // Netflix's controls are showing. Undocumented, so every step is optional.
+  function netflixTitle() {
+    try {
+      const id = (location.pathname.match(/\/watch\/(\d+)/) || [])[1];
+      if (!id) return null;
+      const md = window.netflix.appContext.state.playerApp.getState().videoPlayer.videoMetadata[id];
+      const v = md && md.getVideo && md.getVideo();
+      if (!v) return null;
+      const show = String(v.getTitle() || '').trim();
+      if (!show) return null;
+      let episode = '';
+      try {
+        if (v.isEpisodic && v.isEpisodic()) {
+          const n = v.getEpisodeNumber && v.getEpisodeNumber();
+          const t = v.getEpisodeTitle && String(v.getEpisodeTitle() || '').trim();
+          episode = [n ? `E${n}` : '', t ? `“${t}”` : ''].filter(Boolean).join(' ');
+        }
+      } catch { /* show name only */ }
+      return { id, title: (episode ? `${show} · ${episode}` : show).slice(0, 200) };
+    } catch {
+      return null;
+    }
+  }
+
+  let lastMeta = '';
+  setInterval(() => {
+    const meta = netflixTitle();
+    const key = meta ? meta.id + '|' + meta.title : '';
+    if (!meta || key === lastMeta) return;
+    lastMeta = key;
+    window.postMessage({ cowatch: 'meta', ...meta }, '*');
+  }, 1000);
+
   window.addEventListener('message', (e) => {
     if (e.source !== window || !e.data || e.data.cowatch !== 'cmd') return;
     const { action, positionMs } = e.data;

@@ -79,11 +79,30 @@
 
   // ------------------------------------------------------------------ player watching
 
+  // The on-screen title only exists while Netflix's controls show, so remember the last name
+  // seen for this title, and take the player metadata's name (from page-bridge.js) meanwhile.
+  const knownTitles = { dom: { id: null, title: '' }, meta: { id: null, title: '' } };
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || e.data?.cowatch !== 'meta' || typeof e.data.title !== 'string') return;
+    knownTitles.meta = { id: String(e.data.id), title: e.data.title.slice(0, 200) };
+  });
+
+  function watchId() {
+    return (location.pathname.match(/\/watch\/(\d+)/) || [])[1] || null;
+  }
+
   function readTitle() {
+    const id = watchId();
+    if (!id) return '';
     const el = document.querySelector('[data-uia="video-title"]');
-    if (!el) return '';
-    const parts = [...el.querySelectorAll('h4, span')].map((n) => n.textContent.trim()).filter(Boolean);
-    return (parts.length ? parts.join(' · ') : el.textContent.trim()).slice(0, 200);
+    if (el) {
+      const parts = [...el.querySelectorAll('h4, span')].map((n) => n.textContent.trim()).filter(Boolean);
+      const t = (parts.length ? parts.join(' · ') : el.textContent.trim()).slice(0, 200);
+      if (t) knownTitles.dom = { id, title: t };
+    }
+    if (knownTitles.dom.id === id) return knownTitles.dom.title;
+    if (knownTitles.meta.id === id) return knownTitles.meta.title;
+    return '';
   }
 
   function positionMs() {
