@@ -697,11 +697,12 @@ setInterval(() => { checkCamera().catch(() => {}); }, 2000);
 
 /** Opening the camera failed: say why, in the chat (shown in the panel and the sidebar). */
 function cameraFailed(error) {
-  const text = /NotAllowed|Permission|Security/i.test(error || '')
-    ? 'Couldn’t turn on your camera: it’s blocked for CoWatch. Allow it in the browser’s site settings for the extension.'
+  const why = /NotAllowed|Permission|Security/i.test(error || '')
+    ? 'Couldn’t turn on your camera: it’s blocked. On a Mac, check System Settings › Privacy & Security › Camera allows this browser (then quit and reopen it). Also check the browser allows the camera for CoWatch.'
     : /NotFound|Overconstrained/i.test(error || '')
       ? 'Couldn’t turn on your camera: no camera found.'
-      : 'Couldn’t turn on your camera: another app or browser is probably using it. Turn the camera off there, then try again.';
+      : 'Couldn’t turn on your camera: another app or browser is probably using it, or this browser isn’t allowed to use the camera (on a Mac: System Settings › Privacy & Security › Camera). Fix that, then try again.';
+  const text = error ? `${why} (${error})` : why;
   addSys(text);
   broadcastEvent({ type: 'snack', text });
 }
