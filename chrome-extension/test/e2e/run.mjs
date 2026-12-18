@@ -270,6 +270,29 @@ async function main() {
     await press(dockFrame(alexTab), '#dockBtn');
     await waitFor(() => alexTab.evaluate(() => document.documentElement.classList.contains('cowatch-side')), 'dock → back to the sidebar');
 
+    step('Both cameras one above the other');
+    const stacked = () => {
+      const r = document.getElementById('remoteVideo').getBoundingClientRect();
+      const m = document.getElementById('localVideo').getBoundingClientRect();
+      return document.body.classList.contains('videos-stacked') && m.width > 200
+        && Math.abs(m.top - r.bottom) <= 2 && Math.abs(m.left - r.left) <= 1
+        && Math.abs(m.width - r.width) <= 1 && Math.abs(m.height - r.height) <= 3;
+    };
+    await press(dockFrame(alexTab), '#stackBtn');
+    await waitFor(() => dockFrame(alexTab).evaluate(stacked), 'sidebar: partner on top, you below, the same size');
+    await waitFor(() => alexPanel.evaluate(stacked), 'the panel follows the same setting');
+    if (WRITE_SHOTS) {
+      await alexTab.waitForTimeout(800);
+      await alexTab.screenshot({ path: path.join(shotsDir, 'ext_07_stacked.png') });
+    }
+    await press(dockFrame(alexTab), '#floatBtn');
+    await waitFor(async () => Math.round(await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().height)) === 420, 'the floating window grows to fit both cameras');
+    await waitFor(() => dockFrame(alexTab).evaluate(stacked), 'floating: both cameras stacked');
+    await press(dockFrame(alexTab), '#dockBtn');
+    await waitFor(() => alexTab.evaluate(() => document.documentElement.classList.contains('cowatch-side')), 'back to the sidebar');
+    await press(dockFrame(alexTab), '#stackBtn');
+    await waitFor(() => dockFrame(alexTab).evaluate(() => !document.body.classList.contains('videos-stacked')), '⇅ again: my camera back in the corner');
+
     step('Full screen keeps the sidebar');
     await alexTab.bringToFront();
     await alexTab.mouse.click(400, 300); // focus the movie

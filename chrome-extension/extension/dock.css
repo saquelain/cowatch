@@ -26,6 +26,14 @@ body.mode-float .bar:active { cursor: grabbing; }
 
 .stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; flex-shrink: 0; }
 body.mode-float .stage { flex: 1; aspect-ratio: auto; min-height: 0; }
+/* Both cameras, one above the other: partner on top, you below. */
+body.videos-stacked:not(.mode-float) .stage { aspect-ratio: 4 / 5; }
+body.videos-stacked #remoteVideo { height: 50%; }
+body.videos-stacked .avatar { bottom: 50%; }
+body.videos-stacked #localVideo { left: 0; right: 0; bottom: 0; width: 100%; height: 50%; aspect-ratio: auto; border: 0; border-top: 2px solid var(--night); border-radius: 0; }
+.me-tag { display: none; position: absolute; left: 6px; top: calc(50% + 6px); background: rgba(20,15,31,.75); border-radius: 999px; padding: 2px 8px; font-size: 11.5px; }
+body.videos-stacked .me-tag { display: block; }
+body.videos-stacked #stackBtn { color: #fff; background: var(--s2); }
 #remoteVideo { width: 100%; height: 100%; object-fit: cover; display: block; }
 #localVideo { position: absolute; right: 6px; bottom: 6px; width: 32%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 2px solid rgba(255,255,255,.7); transform: scaleX(-1); background: #111; }
 .avatar { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 50% 40%, var(--s2), var(--night)); }

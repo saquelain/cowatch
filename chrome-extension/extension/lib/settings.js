@@ -33,10 +33,17 @@ export const DOCK_LAYOUTS = [
   { id: 'hidden', title: 'Hidden', description: 'Only in this panel (you still hear each other).' },
 ];
 
+/** How the two cameras are arranged, in the sidebar, the floating window and the panel. */
+export const VIDEO_LAYOUTS = [
+  { id: 'corner', title: 'My camera in the corner', description: 'Your partner fills the video; you’re a small picture in the corner.' },
+  { id: 'stacked', title: 'Both cameras, one above the other', description: 'Your partner on top and you below, the same size.' },
+];
+
 export function defaultSettings() {
   return {
     features: Object.fromEntries(FEATURES.map((f) => [f.id, f.defaultOn])),
     dockLayout: 'right',
+    videoLayout: 'corner',
     displayName: '',
     signalingHost: DEFAULT_SIGNALING_HOST,
     stunUrl: DEFAULT_STUN,
@@ -52,6 +59,7 @@ export function withDefaults(stored) {
   const s = { ...d, ...(stored || {}) };
   s.features = { ...d.features, ...(stored?.features || {}) };
   if (!DOCK_LAYOUTS.some((l) => l.id === s.dockLayout)) s.dockLayout = d.dockLayout;
+  if (!VIDEO_LAYOUTS.some((l) => l.id === s.videoLayout)) s.videoLayout = d.videoLayout;
   return s;
 }
 

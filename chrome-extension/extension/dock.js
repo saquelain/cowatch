@@ -37,7 +37,10 @@ function render() {
   $('avatar').classList.toggle('hidden', !showAvatar);
   $('camOff').textContent = S.partnerCam ? (S.partnerVideo ? '' : 'No camera') : 'Camera off';
   $('partnerMicOff').classList.toggle('hidden', S.partnerMic);
-  $('localVideo').classList.toggle('hidden', !(on('selfPreview') && S.camOn && S.hasCam));
+  const showMe = on('selfPreview') && S.camOn && S.hasCam;
+  $('localVideo').classList.toggle('hidden', !showMe);
+  document.body.classList.toggle('videos-stacked', settings.videoLayout === 'stacked' && showMe);
+  $('stackBtn').title = settings.videoLayout === 'stacked' ? 'Show my camera small in the corner' : 'Show both cameras one above the other';
   $('stageMsg').textContent = S.reconnecting ? 'Reconnecting…' : connected ? '' : 'Call ended';
   $('stageMsg').classList.toggle('hidden', !S.reconnecting && connected);
 
@@ -76,6 +79,7 @@ $('pipBtn').onclick = async () => {
     else await $('remoteVideo').requestPictureInPicture();
   } catch { /* not allowed here */ }
 };
+$('stackBtn').onclick = () => saveSettingsPatch({ videoLayout: settings.videoLayout === 'stacked' ? 'corner' : 'stacked' });
 $('swapBtn').onclick = () => saveSettingsPatch({ dockLayout: settings.dockLayout === 'left' ? 'right' : 'left' });
 $('floatBtn').onclick = () => saveSettingsPatch({ dockLayout: 'float' });
 $('dockBtn').onclick = () => saveSettingsPatch({ dockLayout: 'right' });

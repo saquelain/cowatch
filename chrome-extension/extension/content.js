@@ -405,7 +405,9 @@
 
   const DOCK_URL = chrome.runtime.getURL('dock.html');
   const FLOAT_W = 300;
-  const FLOAT_H = 262;
+  let videosStacked = false;
+  // Both cameras one above the other need a taller floating window.
+  const floatH = () => (videosStacked ? 420 : 262);
   let dockLayout = 'right'; // from settings: right | left | float | hidden
   let floatPos = null; // {x, y} of the floating window
   let currentMode = 'none'; // what is on screen: left | right | float | none
@@ -481,8 +483,8 @@
     if (isSide(mode)) {
       dock.style.cssText = `${base}top:0;bottom:0;${mode}:0;width:var(--cowatch-w);height:100vh;`;
     } else {
-      const p = clampFloat(floatPos || { x: window.innerWidth - FLOAT_W - 24, y: window.innerHeight - FLOAT_H - 110 });
-      dock.style.cssText = `${base}left:${p.x}px;top:${p.y}px;width:${FLOAT_W}px;height:${FLOAT_H}px;border-radius:16px;` +
+      const p = clampFloat(floatPos || { x: window.innerWidth - FLOAT_W - 24, y: window.innerHeight - floatH() - 110 });
+      dock.style.cssText = `${base}left:${p.x}px;top:${p.y}px;width:${FLOAT_W}px;height:${floatH()}px;border-radius:16px;` +
         'box-shadow:0 10px 40px rgba(0,0,0,.55);background:transparent;';
     }
   }
@@ -490,7 +492,7 @@
   function clampFloat(p) {
     return {
       x: Math.round(Math.min(Math.max(8, p.x), window.innerWidth - FLOAT_W - 8)),
-      y: Math.round(Math.min(Math.max(8, p.y), window.innerHeight - FLOAT_H - 8)),
+      y: Math.round(Math.min(Math.max(8, p.y), window.innerHeight - floatH() - 8)),
     };
   }
 
@@ -543,6 +545,7 @@
   function readLayout(settings) {
     const l = settings?.dockLayout;
     dockLayout = ['right', 'left', 'float', 'hidden'].includes(l) ? l : 'right';
+    videosStacked = settings?.videoLayout === 'stacked';
   }
   chrome.storage.local.get(['settings', 'dockFloat']).then((r) => {
     readLayout(r.settings);

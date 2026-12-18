@@ -69,6 +69,7 @@
       <video id="remoteVideo" autoplay playsinline></video>
       <div class="avatar hidden" id="remoteAvatar"><span id="remoteInitial">?</span><small id="remoteCamOff">Camera off</small></div>
       <video id="localVideo" autoplay playsinline muted></video>
+      <span class="me-tag">You</span>
       <div class="partner-tag"><span class="dot"></span><span id="partnerNameText">Your partner</span><span id="partnerMicOff" class="hidden" title="Partner's mic is off">🔇</span></div>
       <div class="floats" id="panelFloats"></div>
       <button class="icon-btn pip" id="pipBtn" title="Pop out your partner's camera so it floats over Netflix, even in full screen">⧉</button>
@@ -117,6 +118,8 @@
     <div class="row between"><h2>Settings</h2><button class="btn small" id="settingsDone">Done</button></div>
     <h3>Video call on Netflix</h3>
     <div id="layoutList"></div>
+    <h3>Cameras</h3>
+    <div id="videoLayoutList"></div>
     <div id="featureList"></div>
     <h3>Connection</h3>
     <p class="muted small">Pairing uses the free public PeerJS server only to swap the connection offer, then everything goes laptop-to-laptop. Add a TURN server if you can't connect across strict networks.</p>

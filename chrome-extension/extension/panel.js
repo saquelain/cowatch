@@ -3,7 +3,7 @@
 // Netflix page keeps showing your partner.
 import { normalizeCode, formatCode } from './lib/pairing.js';
 import { formatTime } from './lib/protocol.js';
-import { FEATURES, SECTIONS, DOCK_LAYOUTS, withDefaults, enabled, isOn } from './lib/settings.js';
+import { FEATURES, SECTIONS, DOCK_LAYOUTS, VIDEO_LAYOUTS, withDefaults, enabled, isOn } from './lib/settings.js';
 import { connectToEngine, showStream, EMOJIS, floatEmoji, renderChat, chime, saveSettingsPatch } from './lib/ui-client.js';
 
 const $ = (id) => document.getElementById(id);
@@ -92,7 +92,9 @@ function renderStage() {
   $('remoteAvatar').classList.toggle('hidden', !showAvatar);
   $('remoteCamOff').textContent = S.partnerCam ? (S.partnerVideo ? '' : 'No camera') : 'Camera off';
   $('partnerMicOff').classList.toggle('hidden', S.partnerMic);
-  $('localVideo').classList.toggle('hidden', !(on('selfPreview') && S.camOn && S.hasCam));
+  const showMe = on('selfPreview') && S.camOn && S.hasCam;
+  $('localVideo').classList.toggle('hidden', !showMe);
+  document.body.classList.toggle('videos-stacked', settings.videoLayout === 'stacked' && showMe);
   $('reconnecting').classList.toggle('hidden', !S.reconnecting);
 
   const mic = $('micBtn');
@@ -160,21 +162,25 @@ async function popOut() {
 
 // ==================================================================== settings view
 
-function renderSettings() {
-  const layouts = $('layoutList');
-  layouts.replaceChildren();
-  for (const l of DOCK_LAYOUTS) {
+function radioList(el, key, options) {
+  el.replaceChildren();
+  for (const l of options) {
     const row = document.createElement('label');
     row.className = 'toggle';
-    row.innerHTML = '<span class="txt"><b></b><small></small></span><input type="radio" name="dockLayout" />';
+    row.innerHTML = `<span class="txt"><b></b><small></small></span><input type="radio" name="${key}" />`;
     row.querySelector('b').textContent = l.title;
     row.querySelector('small').textContent = l.description;
     const input = row.querySelector('input');
     input.value = l.id;
-    input.checked = settings.dockLayout === l.id;
-    input.addEventListener('change', () => { if (input.checked) saveSettingsPatch({ dockLayout: l.id }); });
-    layouts.appendChild(row);
+    input.checked = settings[key] === l.id;
+    input.addEventListener('change', () => { if (input.checked) saveSettingsPatch({ [key]: l.id }); });
+    el.appendChild(row);
   }
+}
+
+function renderSettings() {
+  radioList($('layoutList'), 'dockLayout', DOCK_LAYOUTS);
+  radioList($('videoLayoutList'), 'videoLayout', VIDEO_LAYOUTS);
 
   const list = $('featureList');
   list.replaceChildren();
