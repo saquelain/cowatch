@@ -70,9 +70,10 @@ function render() {
     $('chatBox').classList.toggle('hidden', !on('textChat'));
     const docked = settings.dockLayout !== 'hidden';
     $('dockHint').classList.toggle('hidden', !docked || !S.now || S.now.openNetflix);
-    $('dockHint').textContent = settings.dockLayout === 'float'
-      ? 'Your call also floats over Netflix. You can close this panel: the call keeps going.'
-      : `Your call also shows in a sidebar on the ${settings.dockLayout} of Netflix. You can close this panel: the call keeps going.`;
+    const where = settings.dockLayout === 'float' ? 'Your call also floats over Netflix.'
+      : settings.dockLayout === 'bars' ? 'Your cameras also show above the movie on Netflix.'
+      : `Your call also shows in a sidebar on the ${settings.dockLayout} of Netflix.`;
+    $('dockHint').textContent = `${where} You can close this panel: the call keeps going.`;
   }
 }
 

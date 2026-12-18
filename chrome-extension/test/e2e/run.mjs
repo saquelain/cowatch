@@ -261,8 +261,10 @@ async function main() {
     await waitFor(async () => (await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().left)) < before - 200, 'floating window can be dragged');
     ok(await dockFrame(alexTab).evaluate(() => {
       const bar = document.getElementById('bar').getBoundingClientRect();
-      return getComputedStyle(document.body).opacity === '1' && Math.round(bar.left) === 6 && Math.round(bar.width) === 288;
-    }), 'floating window is drawn at full size and fully visible');
+      const stage = document.getElementById('stage').getBoundingClientRect();
+      return getComputedStyle(document.body).opacity === '1' && Math.round(bar.left) === 0 && Math.round(bar.width) === 300
+        && Math.round(stage.width) === 300 && Math.round(stage.height) === 225;
+    }), 'floating window is just the camera (300×225), with the title bar over it');
     if (WRITE_SHOTS) {
       await alexTab.waitForTimeout(800);
       await alexTab.screenshot({ path: path.join(shotsDir, 'ext_05_floating.png') });
@@ -286,8 +288,77 @@ async function main() {
       await alexTab.screenshot({ path: path.join(shotsDir, 'ext_07_stacked.png') });
     }
     await press(dockFrame(alexTab), '#floatBtn');
-    await waitFor(async () => Math.round(await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().height)) === 420, 'the floating window grows to fit both cameras');
+    await waitFor(async () => Math.round(await alexTab.evaluate(() => document.getElementById('cowatch-dock').getBoundingClientRect().height)) === 450, 'the floating window grows to fit both cameras');
     await waitFor(() => dockFrame(alexTab).evaluate(stacked), 'floating: both cameras stacked');
+
+    step('Buttons fade out when the mouse rests');
+    const buttonsShown = (frame) => frame.evaluate(() => ['bar', 'controls'].map((id) => getComputedStyle(document.getElementById(id) || document.querySelector('.' + id)).opacity).join());
+    await alexTab.waitForTimeout(2800);
+    await waitFor(async () => (await buttonsShown(dockFrame(alexTab))) === '0,0', 'after 2 s still: only the cameras show');
+    await alexTab.mouse.move(500, 400);
+    await alexTab.mouse.move(520, 410);
+    await waitFor(async () => (await buttonsShown(dockFrame(alexTab))) === '1,1', 'moving the mouse over the movie brings the buttons back');
+
+    step('Cameras only, above the movie');
+    // A 16:10 laptop screen: a widescreen film leaves a black band of (800 − 1280 / 2.39) / 2 = 132px.
+    await alexTab.setViewportSize({ width: 1280, height: 800 });
+    await press(dockFrame(alexTab), '#barsBtn');
+    const dockRect = () => alexTab.evaluate(() => {
+      const d = document.getElementById('cowatch-dock').getBoundingClientRect();
+      return { x: Math.round(d.left), y: Math.round(d.top), w: Math.round(d.width), h: Math.round(d.height), bottom: Math.round(d.bottom) };
+    });
+    await waitFor(async () => {
+      const r = await dockRect();
+      return r.y === 0 && r.h === 126 && r.w === 338 && r.x === 471;
+    }, 'both cameras in a strip at the top centre, fitting the black band (338×126)');
+    ok(await alexTab.evaluate(() => !document.documentElement.classList.contains('cowatch-side')
+      && document.querySelector('video').getBoundingClientRect().width === 1280), 'the movie keeps the whole screen');
+    await waitFor(() => dockFrame(alexTab).evaluate(() => {
+      const r = document.getElementById('remoteVideo').getBoundingClientRect();
+      const m = document.getElementById('localVideo').getBoundingClientRect();
+      return document.body.classList.contains('mode-bars') && Math.abs(m.left - r.right) <= 2 && Math.abs(m.top - r.top) <= 1
+        && Math.abs(m.width - r.width) <= 2 && Math.abs(m.height - r.height) <= 1;
+    }), 'the two cameras sit side by side, the same size');
+    await alexTab.waitForTimeout(2800);
+    await waitFor(async () => (await buttonsShown(dockFrame(alexTab))) === '0,0', 'its buttons fade out too');
+    if (WRITE_SHOTS) {
+      // Show the stand-in movie the shape of a widescreen film, with its black bands.
+      await alexTab.evaluate(() => { document.querySelector('video').style.clipPath = 'inset(132px 0)'; });
+      await alexTab.waitForTimeout(400);
+      await alexTab.screenshot({ path: path.join(shotsDir, 'ext_08_cameras_strip.png') });
+      await alexTab.evaluate(() => { document.querySelector('video').style.clipPath = ''; });
+    }
+    await alexTab.mouse.move(600, 500);
+    await waitFor(async () => (await buttonsShown(dockFrame(alexTab))) === '1,1', '…and come back with the mouse');
+    const dragGrip = (dy) => dockFrame(alexTab).evaluate(async (d) => {
+      const g = document.getElementById('grip');
+      const ev = (type, y) => g.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, screenX: 300, screenY: y }));
+      ev('pointerdown', 300);
+      for (let i = 1; i <= 4; i++) { ev('pointermove', 300 + (d * i) / 4); await new Promise((r) => setTimeout(r, 16)); }
+      ev('pointerup', 300 + d);
+    }, dy);
+    await dragGrip(40);
+    await waitFor(async () => (await dockRect()).h === 166, 'dragging the handle makes the cameras bigger');
+    await dockFrame(alexTab).evaluate(() => document.getElementById('grip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    await waitFor(async () => (await dockRect()).h === 126, 'double-clicking it fits the black band again');
+    await press(dockFrame(alexTab), '#edgeBtn');
+    await waitFor(async () => {
+      const r = await dockRect();
+      return r.bottom === 800 && r.h === 126;
+    }, '⤓ moves the cameras into the band below the movie');
+    await press(dockFrame(alexTab), '#edgeBtn');
+    await waitFor(async () => (await dockRect()).y === 0, '⤒ moves them back above it');
+    await alexTab.bringToFront();
+    await alexTab.click('[data-uia="control-fullscreen-enter"]');
+    await waitFor(() => alexTab.evaluate(() => {
+      const fs = document.fullscreenElement;
+      const d = document.getElementById('cowatch-dock');
+      return fs && fs !== document.documentElement && d.parentNode === fs && d.getBoundingClientRect().top === 0;
+    }), 'Netflix’s own full screen keeps the cameras at the top');
+    await alexTab.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await waitFor(() => alexTab.evaluate(() => document.getElementById('cowatch-dock')?.parentNode === document.documentElement), 'leaving full screen puts the cameras back');
+    await waitFor(() => dockFrame(alexTab)?.evaluate(() => document.body.classList.contains('mode-bars') && document.getElementById('remoteVideo').videoWidth > 0), '…showing the partner');
+    await alexTab.setViewportSize({ width: 1280, height: 720 });
     await press(dockFrame(alexTab), '#dockBtn');
     await waitFor(() => alexTab.evaluate(() => document.documentElement.classList.contains('cowatch-side')), 'back to the sidebar');
     await press(dockFrame(alexTab), '#stackBtn');

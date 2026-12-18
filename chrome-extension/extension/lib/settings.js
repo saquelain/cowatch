@@ -29,7 +29,8 @@ export const DEFAULT_STUN = 'stun:stun.l.google.com:19302';
 export const DOCK_LAYOUTS = [
   { id: 'right', title: 'Sidebar on the right', description: 'The movie plays in the space next to it.' },
   { id: 'left', title: 'Sidebar on the left', description: 'The movie plays in the space next to it.' },
-  { id: 'float', title: 'Floating window', description: 'A small call window over the movie that you can drag anywhere.' },
+  { id: 'bars', title: 'Cameras only, above the movie', description: 'Just your faces, in the black band above a widescreen movie (or below it). The buttons show when you move the mouse.' },
+  { id: 'float', title: 'Floating window', description: 'A small call window over the movie that you can drag anywhere. The buttons show when you move the mouse.' },
   { id: 'hidden', title: 'Hidden', description: 'Only in this panel (you still hear each other).' },
 ];
 

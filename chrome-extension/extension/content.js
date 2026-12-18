@@ -1,6 +1,7 @@
 // Runs on netflix.com. Watches the Netflix player and reports to the CoWatch engine,
 // applies the partner's play/pause/seek, places the video call next to the movie (a sidebar
-// on the left or right, or a floating window), and draws partner activity over the video.
+// on the left or right, a floating window, or just the cameras in the black band above or
+// below the movie), and draws partner activity over the video.
 (() => {
   if (window.__cowatchContent) return;
   window.__cowatchContent = true;
@@ -404,13 +405,18 @@
   // ------------------------------------------------------------------ the call next to the movie
 
   const DOCK_URL = chrome.runtime.getURL('dock.html');
+  const DOCK_ORIGIN = new URL(DOCK_URL).origin;
   const FLOAT_W = 300;
-  let videosStacked = false;
-  // Both cameras one above the other need a taller floating window.
-  const floatH = () => (videosStacked ? 420 : 262);
-  let dockLayout = 'right'; // from settings: right | left | float | hidden
+  const CAM_RATIO = 4 / 3;
+  let dockTiles = 1; // cameras showing in the call: 2 when both are shown side by side / stacked
+  // The floating window is just the cameras: one 4:3 picture, or two one above the other.
+  const floatH = () => Math.round((FLOAT_W / CAM_RATIO) * dockTiles);
+  let dockLayout = 'right'; // from settings: right | left | bars | float | hidden
   let floatPos = null; // {x, y} of the floating window
-  let currentMode = 'none'; // what is on screen: left | right | float | none
+  // The cameras strip: which edge, and its height if you resized it (null: fit the black band).
+  let strip = { edge: 'top', h: null };
+  const STRIP_MIN = 72;
+  let currentMode = 'none'; // what is on screen: left | right | bars | float | none
   let dock = null;
 
   const isSide = (m) => m === 'left' || m === 'right';
@@ -433,6 +439,7 @@
 
   function wantedMode() {
     if (!session.connected || !port || dockLayout === 'hidden') return 'none';
+    if (dockLayout === 'bars') return onWatchPage() ? 'bars' : 'float';
     const fs = document.fullscreenElement;
     // Netflix went full screen on its own element: the movie can't be shrunk, so float over it.
     if (fs && fs !== document.documentElement) return 'float';
@@ -461,12 +468,12 @@
         dock.id = 'cowatch-dock';
         dock.title = 'CoWatch video call';
         dock.allow = 'autoplay; picture-in-picture';
-        dock.src = `${DOCK_URL}#${mode === 'float' ? 'float' : 'side'}`;
+        dock.src = DOCK_URL + dockHash(mode);
       }
       const fs = document.fullscreenElement;
       const parent = fs && fs !== html ? fs : html; // outside <body>, so it isn't squeezed
       if (dock.parentNode !== parent) parent.appendChild(dock);
-      const hash = `#${mode === 'float' ? 'float' : 'side'}`;
+      const hash = dockHash(mode);
       if (!dock.src.endsWith(hash)) dock.src = DOCK_URL + hash; // only the hash changes: no reload
       styleDock(mode);
     }
@@ -478,10 +485,48 @@
     }
   }
 
+  function dockHash(mode) {
+    if (mode === 'float') return '#float';
+    if (mode === 'bars') return `#bars-${strip.edge}`;
+    return '#side';
+  }
+
+  /** Height of the black band above (or below) the movie picture. */
+  function blackBand(edge) {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    // A widescreen film (2.39:1) leaves this much black above and below it. Netflix usually
+    // puts those bands inside the video itself, so they can't be measured: assume them.
+    let band = (H - W / 2.39) / 2;
+    // The band the player leaves when the video's shape differs from the window's.
+    if (video?.videoWidth && video.videoHeight) {
+      const r = video.getBoundingClientRect();
+      const picH = getComputedStyle(video).objectFit === 'fill' ? r.height : Math.min(r.height, (r.width * video.videoHeight) / video.videoWidth);
+      const top = r.top + (r.height - picH) / 2;
+      band = Math.max(band, edge === 'top' ? top : H - (top + picH));
+    }
+    return band;
+  }
+
+  function stripRect() {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const auto = blackBand(strip.edge) - 6; // a little gap above the picture
+    const h = Math.round(Math.min(Math.max(strip.h ?? auto, STRIP_MIN), H * 0.35));
+    const w = Math.round(Math.min(Math.max(dockTiles * h * CAM_RATIO + (dockTiles - 1) * 2, 200), W - 16));
+    return { x: Math.round((W - w) / 2), y: strip.edge === 'top' ? 0 : H - h, w, h };
+  }
+
   function styleDock(mode) {
     const base = 'position:fixed;border:0;z-index:2147483647;display:block;background:#140f1f;color-scheme:dark;';
+    bar.style.top = '';
     if (isSide(mode)) {
       dock.style.cssText = `${base}top:0;bottom:0;${mode}:0;width:var(--cowatch-w);height:100vh;`;
+    } else if (mode === 'bars') {
+      const r = stripRect();
+      const radius = strip.edge === 'top' ? '0 0 14px 14px' : '14px 14px 0 0';
+      dock.style.cssText = `${base}left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;border-radius:${radius};background:transparent;`;
+      if (strip.edge === 'top') bar.style.top = `${Math.max(76, r.h + 14)}px`; // the chat pill goes below the cameras
     } else {
       const p = clampFloat(floatPos || { x: window.innerWidth - FLOAT_W - 24, y: window.innerHeight - floatH() - 110 });
       dock.style.cssText = `${base}left:${p.x}px;top:${p.y}px;width:${FLOAT_W}px;height:${floatH()}px;border-radius:16px;` +
@@ -499,7 +544,23 @@
   // Dragging the floating window: the iframe reports how far the pointer moved.
   window.addEventListener('message', (e) => {
     if (!dock || e.source !== dock.contentWindow || !e.data) return;
-    if (e.data.cowatch === 'dock-drag' && currentMode === 'float') {
+    if (e.data.cowatch === 'dock-tiles') {
+      dockTiles = e.data.n === 2 ? 2 : 1;
+      if (currentMode === 'float' || currentMode === 'bars') styleDock(currentMode);
+    } else if (e.data.cowatch === 'dock-resize' && currentMode === 'bars') {
+      const r = stripRect();
+      strip.h = Math.max(STRIP_MIN, r.h + (strip.edge === 'top' ? e.data.dy : -e.data.dy));
+      styleDock('bars');
+    } else if (e.data.cowatch === 'dock-resize-end' || e.data.cowatch === 'dock-fit') {
+      if (e.data.cowatch === 'dock-fit') strip.h = null;
+      else strip.h = stripRect().h; // what's on screen, within the limits
+      chrome.storage.local.set({ dockStrip: strip }).catch(() => {});
+      if (currentMode === 'bars') styleDock('bars');
+    } else if (e.data.cowatch === 'dock-edge') {
+      strip = { ...strip, edge: strip.edge === 'top' ? 'bottom' : 'top' };
+      chrome.storage.local.set({ dockStrip: strip }).catch(() => {});
+      applyLayout();
+    } else if (e.data.cowatch === 'dock-drag' && currentMode === 'float') {
       const r = dock.getBoundingClientRect();
       floatPos = clampFloat({ x: r.left + e.data.dx, y: r.top + e.data.dy });
       dock.style.left = `${floatPos.x}px`;
@@ -515,8 +576,18 @@
 
   window.addEventListener('resize', () => {
     document.documentElement.style.setProperty('--cowatch-w', `${sideWidth()}px`);
-    if (dock && currentMode === 'float') styleDock('float');
+    if (dock && (currentMode === 'float' || currentMode === 'bars')) styleDock(currentMode);
   });
+
+  // The call's buttons fade out when the mouse rests; tell it when the mouse moves over the movie.
+  let lastActive = 0;
+  function pageActive() {
+    const now = Date.now();
+    if (!dock?.contentWindow || now - lastActive < 250) return;
+    lastActive = now;
+    dock.contentWindow.postMessage({ cowatch: 'page-active' }, DOCK_ORIGIN);
+  }
+  document.addEventListener('mousemove', pageActive, { passive: true });
 
   // Netflix's own full screen would hide the sidebar. In sidebar mode we make the whole page
   // full screen instead, so the call stays next to the movie.
@@ -544,12 +615,12 @@
 
   function readLayout(settings) {
     const l = settings?.dockLayout;
-    dockLayout = ['right', 'left', 'float', 'hidden'].includes(l) ? l : 'right';
-    videosStacked = settings?.videoLayout === 'stacked';
+    dockLayout = ['right', 'left', 'bars', 'float', 'hidden'].includes(l) ? l : 'right';
   }
-  chrome.storage.local.get(['settings', 'dockFloat']).then((r) => {
+  chrome.storage.local.get(['settings', 'dockFloat', 'dockStrip']).then((r) => {
     readLayout(r.settings);
     if (r.dockFloat) floatPos = r.dockFloat;
+    if (r.dockStrip) strip = { edge: r.dockStrip.edge === 'bottom' ? 'bottom' : 'top', h: Number.isFinite(r.dockStrip.h) ? r.dockStrip.h : null };
     applyLayout();
   }).catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => {

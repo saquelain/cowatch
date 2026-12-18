@@ -54,8 +54,20 @@ Choose in the sidebar's title bar, or in **Settings → Video call on Netflix**:
 |---|---|
 | **Sidebar on the right** (default) | Your partner's camera, your preview, mic/camera/end buttons, reactions and chat in a column on the right. The movie shrinks to fit the rest of the window. |
 | **Sidebar on the left** | The same, on the left (`⇄` swaps sides). |
-| **Floating window** | A small call window over the full-width movie. Drag it by its title bar. |
+| **Cameras only, above the movie** (`⬒`) | Just your two faces in a strip in the black band above a widescreen movie, so nothing covers the picture. `⤓` moves it to the band below. Drag the little handle to make it bigger or smaller; double-click the handle to fit the band again. |
+| **Floating window** | A small window with just the cameras over the full-width movie. Drag it by its title bar. |
 | **Hidden** | No video on the page. You still hear each other, and partner activity still pops up. |
+
+![Cameras only, in the black band above the movie](screenshots/ext_08_cameras_strip.png)
+
+In the floating window and the cameras strip, the title bar and buttons fade out when you
+haven't moved the mouse for 2 seconds, like Netflix's own controls; move the mouse to get them
+back. Chat and reactions are in the bar that appears at the top right when you move the mouse.
+
+The strip assumes a widescreen film (2.39:1), because Netflix usually puts the black bands
+inside the video, where they can't be measured. With a 16:9 show there is little or no band, so
+the strip covers the top of the picture a little: make it smaller with the handle, or switch
+layouts.
 
 It adapts by itself:
 - **Full screen** keeps the sidebar. Netflix's full-screen button, the `f` key and double-click
