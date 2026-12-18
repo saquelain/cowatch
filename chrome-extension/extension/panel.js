@@ -115,7 +115,7 @@ function renderStage() {
       const b = document.createElement('button');
       b.className = 'btn small';
       b.textContent = 'Allow';
-      b.onclick = openPermissionPage;
+      b.onclick = () => openPermissionPage(!!S.camProblem);
       note.appendChild(b);
     }
   }
@@ -217,8 +217,9 @@ function renderSettings() {
 // The engine is a hidden page and can't ask for the camera itself, so the first time we
 // open a normal tab that asks once for the whole extension.
 
-function openPermissionPage() {
-  chrome.tabs.create({ url: chrome.runtime.getURL('permission.html') });
+/** fix: the call is on and its camera was refused, so the tab turns it back on. */
+function openPermissionPage(fix = false) {
+  chrome.tabs.create({ url: chrome.runtime.getURL(fix === true ? 'permission.html?fix=1' : 'permission.html') });
 }
 
 const watched = new Set();

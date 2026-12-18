@@ -26,7 +26,7 @@ export function describeMediaError(error, what = 'camera') {
     return {
       kind: 'browser',
       allow: true,
-      text: `This browser hasn’t allowed CoWatch to use the ${what}. Click Allow in the CoWatch panel and choose “Allow while visiting the site” (not “Allow this time”, which runs out).`,
+      text: `This browser hasn’t allowed CoWatch to use the ${what}, or only allowed it for a while. Click Allow in the CoWatch panel. To stop this happening again, set Camera and Microphone to Allow in CoWatch’s site settings (Extensions › CoWatch › Details › Site settings).`,
     };
   }
   if (/NotFound|Overconstrained/i.test(e)) {

@@ -75,8 +75,14 @@ function applySettings(stored) {
   broadcast();
 }
 
-chrome.runtime.onMessage.addListener((m) => {
+chrome.runtime.onMessage.addListener((m, _sender, reply) => {
   if (m?.type === 'cowatch-settings') applySettings(m.settings);
+  else if (m?.type === 'cowatch-media-allowed') {
+    // From the permission tab, while its permission is active (even an "only this time" one).
+    onMediaAllowed().then(() => reply({ inCall: S.phase === 'connected', cameraOn: S.camOn }), () => reply(null));
+    return true;
+  }
+  return false;
 });
 
 // ==================================================================== Netflix tabs

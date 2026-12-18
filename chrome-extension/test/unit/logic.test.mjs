@@ -133,7 +133,8 @@ test('camera errors say what to do', async () => {
   const browser = describeMediaError('NotAllowedError: Permission denied');
   assert.equal(browser.kind, 'browser');
   assert.equal(browser.allow, true);
-  assert.match(browser.text, /Allow while visiting the site/);
+  assert.match(browser.text, /site settings/);
+  assert.equal(describeMediaError('NotAllowedError: Permission dismissed').kind, 'browser');
   assert.equal(describeMediaError('NotReadableError: Could not start video source').kind, 'busy');
   assert.equal(describeMediaError('NotFoundError: Requested device not found').kind, 'missing');
   assert.equal(mediaErrorString(null), null);

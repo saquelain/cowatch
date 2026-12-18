@@ -354,9 +354,22 @@ async function main() {
       await alexPanel.click('#camBtn');
       await waitFor(async () => /System Settings › Privacy & Security/.test(await alexPanel.textContent('#mediaNote')), 'a camera blocked by macOS points to System Settings');
 
-      await engine.evaluate('navigator.mediaDevices.getUserMedia = window.__gum;');
+      // A short-lived permission ran out: the hidden call page's request is dismissed.
+      await engine.evaluate(`navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission dismissed', 'NotAllowedError'));`);
       await alexPanel.click('#camBtn');
-      await waitFor(async () => (await alexPanel.textContent('#camBtn .lbl')) === 'Camera on', 'once the camera is free, the button turns it on');
+      await waitFor(() => alexPanel.isVisible('#mediaNote button'), 'a dismissed permission offers "Allow"');
+      // The permission comes back once allowed in the tab.
+      await engine.evaluate('navigator.mediaDevices.getUserMedia = window.__gum;');
+      const permTabP = alex.ctx.waitForEvent('page');
+      await alexPanel.click('#mediaNote button');
+      const permTab = await permTabP;
+      await permTab.waitForLoadState();
+      ok(/permission\.html\?fix=1/.test(permTab.url()), 'Allow opens the permission tab');
+      await permTab.click('#askBtn');
+      await waitFor(async () => (await alexPanel.textContent('#camBtn .lbl')) === 'Camera on', 'once allowed, the call’s camera comes back on by itself');
+      await waitFor(async () => /back on in the call/.test(await permTab.textContent('#text')), 'the tab says the camera is back on');
+      ok(await permTab.isVisible('#siteBtn'), 'and offers CoWatch’s site settings, so it doesn’t happen again');
+      await permTab.close();
       ok(!(await alexPanel.isVisible('#mediaNote')), 'and the camera note goes away');
       await waitFor(async () => {
         const a = await frames();
