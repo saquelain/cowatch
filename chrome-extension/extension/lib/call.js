@@ -1,6 +1,8 @@
 // One peer-to-peer call: audio + video plus a data channel for playback sync, chat and
 // reactions. The guest makes the offer, the host answers (same as the Android app).
 
+import { mediaErrorString } from './media-error.js';
+
 const SYNC_LABEL = 'cowatch';
 const CAMERA = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } };
 
@@ -57,7 +59,7 @@ export class Call {
       this.audioTrack = stream.getAudioTracks()[0] || null;
       this.videoTrack = stream.getVideoTracks()[0] || null;
     }
-    return { video: !!this.videoTrack, audio: !!this.audioTrack, error: error ? error.name || String(error) : null };
+    return { video: !!this.videoTrack, audio: !!this.audioTrack, error: mediaErrorString(error) };
   }
 
   bindChannel(dc) {
@@ -156,7 +158,7 @@ export class Call {
       this.cameraError = null;
       return true;
     } catch (e) {
-      this.cameraError = e?.name || String(e);
+      this.cameraError = mediaErrorString(e) || 'Error';
       return false;
     }
   }

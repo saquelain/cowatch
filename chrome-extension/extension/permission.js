@@ -20,7 +20,9 @@ async function ask() {
     btn.disabled = false;
     text.textContent = e && e.name === 'NotFoundError'
       ? "No camera or microphone was found. You can still watch together, chat and react."
-      : "Chrome blocked the camera or mic. Click the camera icon in the address bar (or chrome://settings/content/camera) to allow it, then try again.";
+      : /by system/i.test(e?.message || '')
+        ? "Your Mac isn't letting this browser use the camera or mic. Open System Settings › Privacy & Security › Camera and Microphone, switch this browser on, quit it (⌘Q), reopen it and try again."
+        : "The browser blocked the camera or mic. Click the camera icon in the address bar to allow it, then try again.";
   }
 }
 btn.addEventListener('click', ask);

@@ -123,3 +123,18 @@ test('settings: defaults, parents and ICE servers', () => {
   assert.deepEqual(iceServers(d), [{ urls: 'stun:stun.l.google.com:19302' }]);
   assert.deepEqual(iceServers({ stunUrl: '', turnUrl: 'turn:t:3478', turnUser: 'u', turnPassword: 'p' }), [{ urls: 'turn:t:3478', username: 'u', credential: 'p' }]);
 });
+
+test('camera errors say what to do', async () => {
+  const { describeMediaError, mediaErrorString } = await import('../../extension/lib/media-error.js');
+  const sys = describeMediaError(mediaErrorString(new DOMException('Permission denied by system', 'NotAllowedError')));
+  assert.equal(sys.kind, 'system');
+  assert.equal(sys.allow, false);
+  assert.match(sys.text, /System Settings › Privacy & Security/);
+  const browser = describeMediaError('NotAllowedError: Permission denied');
+  assert.equal(browser.kind, 'browser');
+  assert.equal(browser.allow, true);
+  assert.match(browser.text, /Allow while visiting the site/);
+  assert.equal(describeMediaError('NotReadableError: Could not start video source').kind, 'busy');
+  assert.equal(describeMediaError('NotFoundError: Requested device not found').kind, 'missing');
+  assert.equal(mediaErrorString(null), null);
+});

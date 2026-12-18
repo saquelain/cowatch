@@ -10,6 +10,7 @@ import { driftCorrection } from './lib/drift.js';
 import { PeerJsSignaling, payloads } from './lib/signaling.js';
 import { FEATURES, withDefaults, enabled, iceServers } from './lib/settings.js';
 import { Call } from './lib/call.js';
+import { describeMediaError } from './lib/media-error.js';
 import { FeedSender } from './lib/feed.js';
 
 const GUEST_TIMEOUT_MS = 25000;
@@ -36,6 +37,7 @@ function freshState() {
     hasCam: false,
     mediaError: null,
     camStuck: false, // the camera stopped delivering frames and reopening it didn't help
+    camProblem: null, // why turning the camera on failed: { kind, text, allow, error }
     reconnecting: false,
     sharedTitleId: null, // the title both of you are meant to be watching
     partnerTitle: null,
@@ -585,8 +587,10 @@ function toggleMic() {
 async function toggleCam() {
   if (!call?.hasCamera) return;
   const next = !S.camOn;
-  if (await call.setCamera(next)) S.camOn = next;
-  else if (next) cameraFailed(call.cameraError);
+  if (await call.setCamera(next)) {
+    S.camOn = next;
+    S.camProblem = null;
+  } else if (next) cameraFailed(call.cameraError);
   camWatch.restarts = 0;
   S.camStuck = false;
   sendMediaState();
@@ -697,14 +701,18 @@ setInterval(() => { checkCamera().catch(() => {}); }, 2000);
 
 /** Opening the camera failed: say why, in the chat (shown in the panel and the sidebar). */
 function cameraFailed(error) {
-  const why = /NotAllowed|Permission|Security/i.test(error || '')
-    ? 'Couldn’t turn on your camera: it’s blocked. On a Mac, check System Settings › Privacy & Security › Camera allows this browser (then quit and reopen it). Also check the browser allows the camera for CoWatch.'
-    : /NotFound|Overconstrained/i.test(error || '')
-      ? 'Couldn’t turn on your camera: no camera found.'
-      : 'Couldn’t turn on your camera: another app or browser is probably using it, or this browser isn’t allowed to use the camera (on a Mac: System Settings › Privacy & Security › Camera). Fix that, then try again.';
-  const text = error ? `${why} (${error})` : why;
+  const d = describeMediaError(error, 'camera');
+  S.camProblem = { ...d, error };
+  const text = `${d.text} (${error})`;
   addSys(text);
-  broadcastEvent({ type: 'snack', text });
+  broadcastEvent({ type: 'snack', text: d.text });
+  broadcast();
+}
+
+/** The person allowed camera/mic in the permission tab: turn the camera back on. */
+async function onMediaAllowed() {
+  if (S.phase !== 'connected' || !call?.hasCamera || S.camOn || S.camProblem?.kind !== 'browser') return;
+  await toggleCam();
 }
 
 // ==================================================================== windows showing the call
@@ -762,6 +770,7 @@ function onCommand(m) {
     case 'hangup': hangUp(); break;
     case 'mic': toggleMic(); break;
     case 'cam': toggleCam(); break;
+    case 'mediaAllowed': onMediaAllowed(); break;
     case 'chat': sendChat(m.text); break;
     case 'react': sendReaction(m.emoji); break;
     case 'openNetflix': openTab('https://www.netflix.com/browse', true); break;
@@ -793,14 +802,16 @@ function snapshot() {
 }
 
 function mediaNote() {
+  if (S.camProblem && !S.camOn) return { text: S.camProblem.text, allow: S.camProblem.allow };
   if (S.camStuck) {
     return { text: 'Your camera stopped sending video (your partner sees a frozen picture). Another app or browser may be using it: close it, then turn your camera off and on.', allow: false };
   }
   if (!S.mediaError || !(on('videoCall') || on('voiceChat')) || (S.hasCam && S.hasMic)) return null;
-  const blocked = /NotAllowed|Permission|Security/i.test(S.mediaError);
-  return blocked
-    ? { text: 'Camera/mic are blocked for CoWatch. Allow them, then start a new watch party to be seen and heard.', allow: true }
-    : { text: 'No camera or mic found. You can still watch, chat and react.', allow: false };
+  const what = !S.hasCam && !S.hasMic ? 'camera and mic' : !S.hasCam ? 'camera' : 'mic';
+  const d = describeMediaError(S.mediaError, what);
+  // The call started without them, so they can only join a new watch party.
+  const again = d.kind === 'missing' ? '' : ' Then start a new watch party to be seen and heard.';
+  return { text: d.text + again, allow: d.allow };
 }
 
 function nowCard() {

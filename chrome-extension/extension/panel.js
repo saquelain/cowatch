@@ -222,6 +222,7 @@ function openPermissionPage() {
 }
 
 const watched = new Set();
+let permNeeded = null;
 async function checkPermissions() {
   const wanted = [];
   if (on('videoCall')) wanted.push('camera');
@@ -238,6 +239,9 @@ async function checkPermissions() {
     } catch { /* unknown permission name */ }
   }
   $('permCard').classList.toggle('hidden', !needs);
+  // Just allowed in the permission tab: the engine turns the camera back on if it had failed.
+  if (permNeeded && !needs) engine.cmd('mediaAllowed');
+  permNeeded = needs;
 }
 
 // ==================================================================== wiring

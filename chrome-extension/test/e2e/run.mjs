@@ -340,9 +340,24 @@ async function main() {
       await alexPanel.click('#camBtn'); // on: fails
       await waitFor(async () => /another app or browser is probably using it/.test(await alexPanel.textContent('#messages')), 'a camera that can’t be opened says why');
       ok((await alexPanel.textContent('#camBtn .lbl')) === 'Camera off', 'the button stays "Camera off"');
+      ok(!(await alexPanel.isVisible('#mediaNote button')), 'no "Allow" button: allowing wouldn’t help');
+
+      // The browser hasn't allowed CoWatch the camera: the panel offers "Allow".
+      await engine.evaluate(`navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));`);
+      await alexPanel.click('#camBtn');
+      await waitFor(async () => /hasn’t allowed CoWatch to use the camera/.test(await alexPanel.textContent('#mediaNote')), 'a camera blocked by the browser says so in the panel');
+      ok(await alexPanel.isVisible('#mediaNote button'), 'with an "Allow" button');
+      ok(/\(NotAllowedError: Permission denied\)/.test(await alexPanel.textContent('#messages')), 'the chat shows the browser’s exact error');
+
+      // Blocked by macOS: point to System Settings instead.
+      await engine.evaluate(`navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied by system', 'NotAllowedError'));`);
+      await alexPanel.click('#camBtn');
+      await waitFor(async () => /System Settings › Privacy & Security/.test(await alexPanel.textContent('#mediaNote')), 'a camera blocked by macOS points to System Settings');
+
       await engine.evaluate('navigator.mediaDevices.getUserMedia = window.__gum;');
       await alexPanel.click('#camBtn');
       await waitFor(async () => (await alexPanel.textContent('#camBtn .lbl')) === 'Camera on', 'once the camera is free, the button turns it on');
+      ok(!(await alexPanel.isVisible('#mediaNote')), 'and the camera note goes away');
       await waitFor(async () => {
         const a = await frames();
         await samPanel.waitForTimeout(1000);
