@@ -623,7 +623,7 @@ export class Game {
       g.seesThief = vis && !statue;
       if (vis && !statue) {
         let rate = 0.62 * (1.75 - 1.15 * d / range); // about 1 s of walking in plain view at 5 m
-        rate *= p.running ? 2.1 : p.moving ? 1.3 : 0.7;
+        rate *= p.running ? 2.1 : p.moving ? 1.3 : 0.5;
         if (wrongPose) rate *= 0.55;
         if (p.carry) rate *= 1.3;
         g.meter = Math.min(1, g.meter + rate * dt);

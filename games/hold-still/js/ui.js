@@ -108,6 +108,7 @@ export class UI {
     const f = $('#flash');
     f.innerHTML = `<b>${title}</b><span>${sub}</span>`;
     f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+    this.toastHint = null; this.flashT = 2.4;
   }
   toast(text, secs) { this.toastHint = text; this.toastT = secs; }
   floatText(pos, text) {
@@ -268,6 +269,7 @@ export class UI {
   hints(g) {
     if (g.state !== 'play') { this.setHint(null); return; }
     const dt = 1 / 60;
+    if (this.flashT > 0) { this.flashT -= dt; return this.setHint(null); }
     if (this.toastHint) {
       this.toastT -= dt;
       if (this.toastT > 0) return this.setHint(this.toastHint);
