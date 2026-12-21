@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Hold Still!</title>
-  <meta name="description" content="Hold Still! – an art heist where you sneak through a museum and freeze into statue poses whenever the guard turns around.">
+  <meta name="description" content="Hold Still! – a 3D night-time art heist: sneak past guards with flashlights, throw stones to distract them, and freeze into statue poses to hide in plain sight.">
   <link rel="stylesheet" href="../shared/kit.css">
   <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
   <div id="app">
-    <canvas id="cv" aria-label="Hold anywhere to sneak"></canvas>
+    <canvas id="cv" aria-label="The museum"></canvas>
     <div id="watched"></div>
     <div id="bubbles"></div>
 
@@ -18,26 +18,30 @@
     <div id="hud" class="hidden">
       <div id="hud-top">
         <div class="chip" id="lvl-chip">Level 1</div>
-        <div id="progress"><div class="track"><i id="prog-fill"></i><span id="prog-thief" data-icon="domino-mask"></span></div><span class="goal" data-icon="trophy"></span></div>
+        <div class="chip" id="objective"></div>
+        <div class="spacer"></div>
         <div class="chip coin"><span data-icon="two-coins"></span><b id="coin-count">0</b></div>
         <button class="round" id="btn-pause" aria-label="Pause"><span data-icon="cog"></span></button>
       </div>
-      <div id="spot-card" class="hidden">
-        <img alt="">
-        <div><small id="spot-when">Next pedestal</small><b id="spot-name">The Thinker</b></div>
-        <span class="ok" data-icon="check-mark"></span>
-      </div>
-      <div id="sus" class="hidden"><span data-icon="eye-target"></span><div class="meter"><i></i></div></div>
+      <canvas id="radar" width="132" height="132"></canvas>
+      <div id="hidden-chip" class="hidden"><span data-icon="greek-temple"></span> Hidden as a statue</div>
       <div id="hint" class="hidden"></div>
-      <div id="poses"></div>
+      <div id="flash"></div>
+      <div id="poses" class="hidden"></div>
+      <div id="stick"><i></i></div>
+      <div id="buttons">
+        <button id="btn-steal" class="act hidden" aria-label="Steal"><span data-icon="swap-bag"></span><small>STEAL</small></button>
+        <button id="btn-throw" class="act" aria-label="Throw a stone"><span data-icon="stone"></span><b id="stone-count">0</b></button>
+        <button id="btn-run" class="act" aria-label="Run"><span data-icon="footprint"></span><small>RUN</small></button>
+      </div>
     </div>
 
-    <div id="banner" class="hidden"><small id="banner-sub">Level 1 · Grand Gallery</small><b id="banner-title">Steal “Duck with a Pearl Earring”</b><span>Tap to start</span></div>
+    <div id="banner" class="hidden"><small id="banner-sub">Level 1 · Grand Gallery</small><b id="banner-title">Steal “Duck with a Pearl Earring”</b><span>Tap to skip</span></div>
 
     <!-- title screen -->
     <div id="menu" class="screen hidden">
       <div class="logo"><span class="l1">Hold</span><span class="l2">Still!</span></div>
-      <p class="tag">Sneak through the museum. When the guard turns around… be a statue.</p>
+      <p class="tag">Sneak through the museum at night. Steal the masterpiece. If a flashlight finds you… be a statue.</p>
       <button class="kit-btn big" id="btn-play"><span data-icon="play-button"></span> <span id="play-label">Play</span></button>
       <div class="row">
         <button class="kit-btn ghost" id="btn-levels"><span data-icon="greek-temple"></span> Levels</button>

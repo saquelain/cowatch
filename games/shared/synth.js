@@ -95,5 +95,8 @@ const Synth = (() => {
     get enabled() { return enabled; },
     /** true when nothing should be heard (sound off, muted by the portal, or paused) */
     get silent() { return !enabled || platformMuted || suspended; },
+    /** the AudioContext (created on first use) and the master gain, for games that build their own long-running nodes */
+    get context() { return ctx(); },
+    get output() { ctx(); return master; },
   };
 })();

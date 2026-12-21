@@ -11,8 +11,8 @@
  *   ch.update(dt)                animate
  *   ch.headWorld(target)         world position above the head (for speech bubbles)
  */
-import * as THREE from './vendor/three.min.js';
-import { BufferGeometryUtils } from './vendor/three.min.js';
+import * as THREE from './three-shim.js';
+import { BufferGeometryUtils } from './three-shim.js';
 
 export const INK = 0x231a33;
 const D2R = Math.PI / 180;
@@ -312,6 +312,15 @@ export class Mannequin {
       const f = part(capsule(0.072, d.fore - 0.06), shirt); f.position.y = -d.fore / 2; fa.add(f);
       const hand = part(sphere(0.092), glove); hand.position.y = -d.fore - 0.02; hand.scale.set(0.95, 1.05, 0.9); fa.add(hand);
       J['hand' + s] = hand;
+      if (kind === 'guard' && s === 'R') {
+        // the night guard's flashlight, pointing along the forearm
+        const torch = part(new THREE.CylinderGeometry(0.06, 0.045, 0.3, 12), toon(0x2a2a33), { outline: 0.012 });
+        torch.position.y = -d.fore - 0.1; fa.add(torch);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.058, 14), new THREE.MeshBasicMaterial({ color: 0xfff6c8 }));
+        lens.rotation.x = Math.PI / 2; lens.position.y = -d.fore - 0.256; fa.add(lens);
+        const tip = new THREE.Object3D(); tip.position.y = -d.fore - 0.27; fa.add(tip);
+        this.torchTip = tip;
+      }
     }
     // legs
     for (const s of ['L', 'R']) {
@@ -467,7 +476,7 @@ export class Mannequin {
     if (instant) { JOINTS.forEach(j => this.cur[j].copy(this.dst[j])); this.curDrop = this.dstDrop; this.apply(); }
     else this.pop = 1;
   }
-  /** mode: 'idle' (breathing), 'walk', 'sneak', 'pose' (hold still) */
+  /** mode: 'idle' (breathing), 'walk', 'sneak', 'run', 'pose' (hold still) */
   setMode(mode, speed = 0) {
     if (mode === 'pose') return;
     this.mode = mode;
@@ -476,10 +485,10 @@ export class Mannequin {
 
   gait(dt) {
     // procedural walk / sneak: ankle targets on an ellipse, the rest of the body bobs along
-    const sneak = this.mode === 'sneak';
+    const sneak = this.mode === 'sneak', run = this.mode === 'run';
     const d = this.dims;
-    const stride = sneak ? 0.42 : 0.5, lift = sneak ? 0.2 : 0.1;
-    this.phase += dt * (sneak ? 6.2 : 5.6) * Math.min(1.2, Math.max(0.6, this.speed / 1.6));
+    const stride = run ? 0.95 : sneak ? 0.42 : 0.55, lift = run ? 0.24 : sneak ? 0.2 : 0.1;
+    this.phase += dt * (run ? 10.5 : sneak ? 6.2 : 6.4) * Math.min(1.3, Math.max(0.6, this.speed / (run ? 5 : 2.2)));
     const P = { legL: {}, legR: {} };
     for (const s of ['L', 'R']) {
       const ph = this.phase + (s === 'L' ? 0 : Math.PI);
@@ -489,7 +498,15 @@ export class Mannequin {
       P['leg' + s] = { foot: [sx * 0.13, d.ankle + up, z], knee: [0, 0, 1] };
     }
     const bob = Math.abs(Math.sin(this.phase)) * 0.04;
-    if (sneak) {
+    if (run) {
+      // arms pumping, leaning into it
+      P.drop = 0.05 - bob;
+      P.spine = [16, Math.sin(this.phase) * 9, 0];
+      P.head = [-10, 0, 0];
+      const sw = Math.sin(this.phase) * 0.8;
+      P.armL = [[0.2, -0.75, -sw], [0.05, 0.35, 1]];
+      P.armR = [[-0.2, -0.75, sw], [-0.05, 0.35, 1]];
+    } else if (sneak) {
       // cartoon tiptoe: hunched, knees up, hands up like little paws
       P.drop = 0.12 - bob;
       P.spine = [24, Math.sin(this.phase) * 6, 0];
@@ -505,7 +522,13 @@ export class Mannequin {
       P.armL = [[0.15, -1, -sw], [0.08, -1, -sw + 0.25]];
       P.armR = [[-0.15, -1, sw], [-0.08, -1, sw + 0.25]];
     }
+    this.armsFor(P);
     this.dstDrop = this.solve(P, this.dst);
+  }
+  /** Things the hands are busy with, whatever the legs are doing. */
+  armsFor(P) {
+    if (this.carry) { P.armL = [[0.35, 0.95, 0.08], [0.12, 1, 0]]; P.armR = [[-0.35, 0.95, 0.08], [-0.12, 1, 0]]; }
+    if (this.torchTip && this.torchOn !== false) P.armR = [[-0.22, -0.5, 0.84], [-0.04, -0.12, 1]];
   }
 
   idle() {
@@ -513,7 +536,8 @@ export class Mannequin {
     const P = this.kind === 'guard' && this.idlePose ? { ...POSES[this.idlePose] } : { ...POSES.stand };
     P.drop = (P.drop || 0) + b * 0.008;
     if (!P.armL) { P.armL = [[0.14, -1, 0.02 + b * 0.02], [0.06, -1, 0.14]]; P.armR = [[-0.14, -1, 0.02 + b * 0.02], [-0.06, -1, 0.14]]; }
-    P.head = [(P.head ? P.head[0] : 0) + b * 1.5, P.head ? P.head[1] : 0, P.head ? P.head[2] : 0];
+    P.head = [(P.head ? P.head[0] : 0) + b * 1.5 + (this.lookPitch || 0), (P.head ? P.head[1] : 0) + (this.lookYaw || 0), P.head ? P.head[2] : 0];
+    this.armsFor(P);
     this.dstDrop = this.solve(P, this.dst);
   }
 
@@ -525,7 +549,7 @@ export class Mannequin {
 
   update(dt) {
     this.t += dt;
-    if (this.mode === 'walk' || this.mode === 'sneak') this.gait(dt);
+    if (this.mode === 'walk' || this.mode === 'sneak' || this.mode === 'run') this.gait(dt);
     else if (this.mode === 'idle') this.idle();
     const k = 1 - Math.exp(-dt * (this.mode === 'pose' ? this.snap : 12));
     JOINTS.forEach(j => this.cur[j].slerp(this.dst[j], k));

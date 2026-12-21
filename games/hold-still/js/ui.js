@@ -1,25 +1,25 @@
 /*
- * Everything on screen that is not 3D: HUD, pose buttons, guard bubbles, tutorial hints,
- * and the modals (results, busted, levels, disguises, settings).
+ * Everything on screen that is not 3D: the HUD (objective, coins, stones, radar), the touch
+ * controls, the pose bar, guard bubbles, tutorial hints, and the modals (results, busted,
+ * levels, disguises, settings).
  */
-import * as THREE from './vendor/three.min.js';
+import * as THREE from './three-shim.js';
 import { POSES, OUTFITS } from './rig.js';
 import { drawMasterpiece } from './art.js';
-import { WINGS, LEVEL_COUNT, INTROS } from './levels.js';
+import { WINGS, LEVEL_COUNT, INTROS, TILE } from './levels.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const fillIcons = root => root.querySelectorAll('[data-icon]').forEach(e => { if (!e.firstChild) e.innerHTML = icon(e.dataset.icon); });
 const v = new THREE.Vector3();
-const isTouch = matchMedia('(pointer: coarse)').matches;
+export const isTouch = matchMedia('(pointer: coarse)').matches;
 
 const BUSTED = {
-  moving: ['“Did that statue just… MOVE?”', 'Never move while someone is looking. Let go before the guard finishes turning.'],
-  floor: ['“Since when do statues stand on the floor?”', 'Only stop on a pedestal. Wait on one until the guard looks away.'],
-  wrong: ['“That is not what the sign says…”', 'Strike the pose shown on the pedestal’s sign, the one at the top of the screen.'],
-  camera: ['“Camera 3 here. One of the statues is… walking?”', 'Cameras only see movement. Let go and freeze while the red beam passes over you.'],
-  nopose: ['“A statue that just stands there? Suspicious.”', 'On a pedestal, tap the matching pose before the guard turns.'],
+  caught: ['“Gotcha! Nobody runs around MY museum at night.”', 'Watch the flashlights. Stand still when a guard looks your way, sneak around behind them, or throw a stone to send them somewhere else.'],
+  statue: ['“Nice try. I SAW you climb up there.”', 'A statue pose only fools guards who didn’t see you move. Get onto the pedestal before they look your way.'],
 };
+
+const RADAR = 132, RADAR_M = 13; // radar size in pixels, and how many metres it shows from the centre
 
 export class UI {
   constructor(app) {
@@ -27,7 +27,9 @@ export class UI {
     this.game = null;
     this.bubbleEls = [];
     this.last = {};
+    this.radar = $('#radar').getContext('2d');
     fillIcons(document);
+    document.body.classList.toggle('touch', isTouch);
   }
 
   // ---- level setup ---------------------------------------------------------
@@ -47,10 +49,11 @@ export class UI {
     $('#banner-title').textContent = `Steal “${level.target.name}”`;
     $('#banner').classList.remove('hidden');
     $('#hud').classList.add('hidden');
+    $('#hud').classList.remove('alarm');
     $('#menu').classList.add('hidden');
     this.last = {};
-    this.hintTimer = 0;
-    this.moved = false;
+    this.hintT = 0; this.toastHint = null; this.moved = false;
+    this.drawMap(level);
     this.clearBubbles();
   }
   showMenu(save) {
@@ -63,6 +66,24 @@ export class UI {
     this.clearBubbles();
   }
 
+  /** the static part of the radar: floor, walls and furniture, one pixel per 10 cm */
+  drawMap(level) {
+    const S = 10, c = document.createElement('canvas');
+    c.width = level.W * TILE * S; c.height = level.H * TILE * S;
+    const x = c.getContext('2d');
+    for (let r = 0; r < level.H; r++) for (let q = 0; q < level.W; q++) {
+      const ch = level.grid[r][q];
+      if (ch === '#') { x.fillStyle = '#e9dcc6'; x.fillRect(q * TILE * S, r * TILE * S, TILE * S, TILE * S); continue; }
+      x.fillStyle = 'rgba(30, 22, 44, 0.78)'; x.fillRect(q * TILE * S, r * TILE * S, TILE * S, TILE * S);
+      const inset = { O: 4, p: 5, C: 3, b: 3, P: 5 }[ch];
+      if (inset != null) {
+        x.fillStyle = ch === 'P' ? '#9a8fb0' : '#6d6280';
+        x.fillRect(q * TILE * S + inset, r * TILE * S + inset, TILE * S - inset * 2, TILE * S - inset * 2);
+      }
+    }
+    this.map = c; this.mapS = S;
+  }
+
   // ---- hooks from the game -------------------------------------------------
   onPlay() {
     $('#banner').classList.add('hidden');
@@ -73,10 +94,22 @@ export class UI {
     for (const k in this.poseBtns) this.poseBtns[k].classList.toggle('active', k === name);
   }
   onBusted() { $('#watched').style.opacity = 0; this.setHint(null); $('#hud').classList.add('ending'); }
-  onWin() { $('#watched').style.opacity = 0; this.setHint(null); $('#sus').classList.add('hidden'); $('#hud').classList.add('ending'); }
+  onWin() { $('#watched').style.opacity = 0; this.setHint(null); $('#hud').classList.add('ending'); }
   showBusted(reason) { this.app.busted(reason); }
   showWin(res) { this.app.won(res); }
-  coinPop(pos) { this.floatText(pos, '+5'); }
+  onAlarm() {
+    $('#hud').classList.add('alarm');
+    this.flash(`${icon('siren')} ALARM!`, 'Now get it out of here. Run to the EXIT!');
+  }
+  onCamera() { this.flash(`${icon('cctv-camera')} Camera!`, 'It saw you. Guards are on their way.'); }
+  onFirstChase() { if (this.app.level.n <= 2) this.flash('RUN!', 'Break their line of sight to lose them.'); }
+  onNoticed() { if (this.app.level.n <= 2) this.toast('A guard noticed something.\nFreeze, or get out of the light!', 3.2); }
+  flash(title, sub) {
+    const f = $('#flash');
+    f.innerHTML = `<b>${title}</b><span>${sub}</span>`;
+    f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+  }
+  toast(text, secs) { this.toastHint = text; this.toastT = secs; }
   floatText(pos, text) {
     const g = this.app.game;
     v.copy(pos).project(g.camera);
@@ -91,102 +124,172 @@ export class UI {
   frame(g) {
     if (g.state === 'menu') return;
     const p = g.player, L = this.last;
-    // progress
-    const f = Math.max(0, Math.min(1, (2.2 - p.z) / (2.2 - g.world.stealZ)));
-    const fp = Math.round(f * 200) / 2;
-    if (L.prog !== fp) { L.prog = fp; $('#prog-fill').style.width = `${fp}%`; $('#prog-thief').style.left = `${fp}%`; }
     if (L.coins !== g.coins) { L.coins = g.coins; $('#coin-count').textContent = g.coins; }
-    // the pedestal card
-    const sp = g.state === 'play' ? g.upcomingSpot() : null;
-    const on = sp && p.spot >= 0;
-    const good = on && p.posing === sp.pose;
-    const key = sp ? `${sp.pose}|${on}|${good}` : '';
-    if (L.card !== key) {
-      L.card = key;
-      const card = $('#spot-card');
-      card.classList.toggle('hidden', !sp);
-      if (sp) {
-        card.querySelector('img').src = this.app.icons.silURL[sp.pose];
-        $('#spot-name').textContent = POSES[sp.pose].label;
-        $('#spot-when').textContent = on ? 'Strike this pose' : 'Next pedestal';
-        card.classList.toggle('on', on && !good);
-        card.classList.toggle('good', !!good);
-      }
+    if (L.stones !== p.stones) { L.stones = p.stones; $('#stone-count').textContent = p.stones; $('#btn-throw').classList.toggle('empty', p.stones <= 0); }
+    // objective
+    const obj = p.carry ? 'escape' : 'steal';
+    if (L.obj !== obj) {
+      L.obj = obj;
+      $('#objective').innerHTML = obj === 'steal'
+        ? `${icon('swap-bag')} <span>Steal “${g.level.target.name}”</span>`
+        : `${icon('exit-door')} <span>Escape through the EXIT!</span>`;
+      $('#objective').classList.toggle('go', obj === 'escape');
     }
-    // suspicion meter and the red "being watched" glow
-    const sus = g.state === 'play' ? g.suspicion : 0;
-    const showSus = sus > 0.02;
-    if (L.showSus !== showSus) { L.showSus = showSus; $('#sus').classList.toggle('hidden', !showSus); }
-    if (showSus) $('#sus .meter i').style.width = `${Math.min(100, sus * 100)}%`;
-    const watched = g.state === 'play' && g.watchers.length > 0;
-    if (L.watched !== watched) { L.watched = watched; $('#watched').style.opacity = watched ? 1 : 0; }
+    // the steal button (and its hold progress)
+    const can = g.canSteal();
+    if (L.can !== can) { L.can = can; $('#btn-steal').classList.toggle('hidden', !can); }
+    if (can) $('#btn-steal').style.setProperty('--k', Math.min(1, g.stealT / 0.9));
+    // pose bar only on a pedestal; the right pose glows
+    const sp = g.state === 'play' && p.spot >= 0 ? g.world.spots[p.spot] : null;
+    const key = sp ? sp.pose : '';
+    if (L.spot !== key) {
+      L.spot = key;
+      $('#poses').classList.toggle('hidden', !sp);
+      for (const k in this.poseBtns) this.poseBtns[k].classList.toggle('glow', k === key);
+    }
+    // statue / danger state
+    const hidden = g.state === 'play' && g.hidden;
+    if (L.hidden !== hidden) { L.hidden = hidden; $('#hidden-chip').classList.toggle('hidden', !hidden); }
+    let danger = 0;
+    if (g.state === 'play') {
+      for (const gd of g.guards) if (gd.seesThief) danger = Math.max(danger, 0.35 + gd.meter * 0.65);
+      for (const c of g.cams) if (c.seesThief) danger = Math.max(danger, 0.5);
+      if (g.guards.some(gd => gd.state === 'chase')) danger = Math.max(danger, 0.7 + Math.sin(g.time * 9) * 0.3);
+    }
+    const dk = Math.round(danger * 20) / 20;
+    if (L.danger !== dk) { L.danger = dk; $('#watched').style.opacity = dk; }
+    // heartbeat pulse on the screen edge, synced loosely to the music's level
+    const lvl = this.app.audio.music.level || 0;
+    $('#hud').style.setProperty('--beat', (0.5 + 0.5 * Math.sin(g.time * (2 * Math.PI) * (56 + lvl * 94) / 60)) * lvl);
+    this.drawRadar(g);
     this.bubbles(g);
     this.hints(g);
   }
 
+  drawRadar(g) {
+    const x = this.radar, R = RADAR / 2, s = R / RADAR_M, p = g.player;
+    const cy = Math.cos(g.cam.yaw), sy = Math.sin(g.cam.yaw);
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const cv = x.canvas;
+    if (cv.width !== RADAR * dpr) { cv.width = cv.height = RADAR * dpr; }
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, RADAR, RADAR);
+    x.save();
+    x.beginPath(); x.arc(R, R, R - 2, 0, Math.PI * 2); x.clip();
+    x.fillStyle = '#e9dcc6'; x.fillRect(0, 0, RADAR, RADAR);
+    // world -> radar: the camera's forward points up
+    const a = cy * s, b = sy * s, c = -sy * s, d = cy * s;
+    x.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, (R - (a * p.x + c * p.z)) * dpr, (R - (b * p.x + d * p.z)) * dpr);
+    x.drawImage(this.map, 0, 0, g.level.W * TILE, g.level.H * TILE);
+    // view cones
+    for (const gd of g.guards) {
+      const pos = gd.fan.geometry.attributes.position;
+      const m = gd.state === 'chase' ? 1 : gd.meter;
+      x.fillStyle = `rgba(255, ${Math.round(236 - m * 180)}, ${Math.round(140 - m * 100)}, ${0.42 + m * 0.3})`;
+      x.beginPath(); x.moveTo(pos.getX(0), pos.getZ(0));
+      for (let i = 1; i < pos.count; i++) x.lineTo(pos.getX(i), pos.getZ(i));
+      x.fill();
+    }
+    for (const cm of g.cams) {
+      const pos = cm.fan.geometry.attributes.position;
+      x.fillStyle = 'rgba(255, 60, 80, 0.45)';
+      x.beginPath(); x.moveTo(pos.getX(0), pos.getZ(0));
+      for (let i = 1; i < pos.count; i++) x.lineTo(pos.getX(i), pos.getZ(i));
+      x.fill();
+    }
+    const dot = (px, pz, r, fill, stroke = '#231a33') => { x.beginPath(); x.arc(px, pz, r, 0, Math.PI * 2); x.fillStyle = fill; x.fill(); x.lineWidth = 0.25; x.strokeStyle = stroke; x.stroke(); };
+    for (const st of g.world.stones) if (!st.taken) dot(st.x, st.z, 0.3, '#bfe6ff');
+    for (const l of g.world.loot) if (!l.taken) dot(l.x, l.z, 0.32, '#ffc93c');
+    const tp = g.world.targetPos, ex = g.world.exitPos;
+    if (!p.carry) { x.fillStyle = '#ffc93c'; x.strokeStyle = '#231a33'; x.lineWidth = 0.3; x.fillRect(tp.x - 0.6, tp.z - 1.6, 1.2, 1.2); x.strokeRect(tp.x - 0.6, tp.z - 1.6, 1.2, 1.2); }
+    dot(ex.x, ex.z, p.carry ? 0.9 + Math.sin(g.time * 6) * 0.2 : 0.6, '#3fbf6a');
+    for (const gd of g.guards) dot(gd.x, gd.z, 0.45, gd.state === 'chase' ? '#e0444f' : '#4a7dff', '#fff');
+    x.restore();
+    // the thief in the middle, facing where they walk
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.save();
+    x.translate(R, R);
+    x.rotate(-(p.yaw - g.cam.yaw) + Math.PI);
+    x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(0, 2.5); x.lineTo(-5, 5); x.closePath();
+    x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#231a33'; x.stroke();
+    x.restore();
+    // where the goal is, when it is off the radar
+    const goal = p.carry ? ex : tp;
+    const gx = goal.x - p.x, gz = goal.z - p.z;
+    const rx = (a * gx + c * gz), ry = (b * gx + d * gz);
+    const dist = Math.hypot(rx, ry);
+    if (dist > R - 12) {
+      const k = (R - 9) / dist;
+      x.save(); x.translate(R + rx * k, R + ry * k); x.rotate(Math.atan2(ry, rx));
+      x.beginPath(); x.moveTo(7, 0); x.lineTo(-4, -6); x.lineTo(-4, 6); x.closePath();
+      x.fillStyle = p.carry ? '#3fbf6a' : '#ffc93c'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#231a33'; x.stroke();
+      x.restore();
+    }
+  }
+
   bubbles(g) {
     const box = $('#bubbles');
+    const W = innerWidth, H = innerHeight;
     g.guards.forEach((gd, i) => {
       let b = this.bubbleEls[i];
-      if (!b) { b = this.bubbleEls[i] = el('div', 'bubble'); box.appendChild(b); }
+      if (!b) { b = this.bubbleEls[i] = el('div', 'bubble', '<b></b><i></i>'); box.appendChild(b); }
       const kind = g.state === 'menu' || g.state === 'intro' ? null : gd.bubble.kind;
       if (!kind) { b.style.display = 'none'; b.dataset.kind = ''; return; }
       gd.ch.headWorld(v);
+      v.y += 0.5;
       v.project(g.camera);
-      if (v.z > 1) { b.style.display = 'none'; return; }
+      let sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H;
+      // behind the camera or off screen: pin it to the edge so you know where the danger is
+      const off = v.z > 1 || sx < 30 || sx > W - 30 || sy < 60 || sy > H - 20;
+      if (v.z > 1) { sx = W - sx; sy = H - 40; }
+      b.classList.toggle('edge', off);
+      sx = Math.max(30, Math.min(W - 30, sx)); sy = Math.max(70, Math.min(H - 20, sy));
       b.style.display = 'grid';
-      b.style.left = `${(v.x + 1) / 2 * innerWidth}px`;
-      b.style.top = `${(1 - v.y) / 2 * innerHeight}px`;
+      b.style.left = `${sx}px`;
+      b.style.top = `${sy}px`;
       if (b.dataset.kind !== kind) {
         b.dataset.kind = kind;
-        b.className = `bubble ${kind}`;
-        b.innerHTML = kind === 'warn' ? '!' : kind === 'alert' ? '!!' : kind === 'huh' ? '?' : icon('eye-target');
+        b.className = `bubble ${kind}${off ? ' edge' : ''}`;
+        b.firstChild.textContent = kind === 'alert' ? '!' : '?';
       }
+      if (kind === 'sus') b.lastChild.style.height = `${Math.round(gd.bubble.fill * 100)}%`;
     });
   }
   clearBubbles() { this.bubbleEls.forEach(b => b.remove()); this.bubbleEls = []; }
 
-  setHint(html, glowPose = null) {
-    if (this.last.hint !== html) {
-      this.last.hint = html;
-      const h = $('#hint');
-      h.classList.toggle('hidden', !html);
-      if (html) h.innerHTML = html;
-    }
-    if (this.last.glow !== glowPose) {
-      this.last.glow = glowPose;
-      for (const k in this.poseBtns) this.poseBtns[k].classList.toggle('glow', k === glowPose);
-    }
+  setHint(html) {
+    if (this.last.hint === html) return;
+    this.last.hint = html;
+    const h = $('#hint');
+    h.classList.toggle('hidden', !html);
+    if (html) h.innerHTML = html;
   }
 
   hints(g) {
     if (g.state !== 'play') { this.setHint(null); return; }
-    const p = g.player, lv = g.level;
-    const hold = isTouch ? `${icon('hand')} Hold anywhere to sneak` : `${icon('hand')} Hold the mouse or Space to sneak`;
-    if (p.moving) this.moved = true;
-    if (lv.tutorial) {
-      const guard = g.guards[0];
-      const sp = g.upcomingSpot();
-      const s = g.tutorialStep;
-      if (s === 0) return this.setHint(hold);
-      if (s === 1) return this.setHint(sp && sp.z < p.z ? 'Let go on the pedestal' : hold);
-      if (s === 2) {
-        if (guard.state === 'away') return this.setHint('Wait for it… the guard is about to turn!');
-        const name = g.currentSpot() ? g.currentSpot().pose : sp && sp.pose;
-        return this.setHint(`He’s turning!\nTap ${POSES[name].label.toUpperCase()}!`, name);
-      }
-      if (s === 3) return this.setHint('Hold still… don’t move!');
-      if (s === 4) {
-        this.hintTimer += 1 / 60;
-        return this.setHint(this.hintTimer < 3.5 ? 'Nice! Sneak on while he’s not looking' : null);
-      }
+    const dt = 1 / 60;
+    if (this.toastHint) {
+      this.toastT -= dt;
+      if (this.toastT > 0) return this.setHint(this.toastHint);
+      this.toastHint = null;
     }
-    if (!this.moved && lv.n <= 2) return this.setHint(hold);
-    // gentle reminder in the first levels: a guard is turning and you are not posed correctly
-    const turning = g.guards.some(gd => gd.state === 'warn');
-    const spot = g.currentSpot();
-    if (lv.n <= 4 && turning && spot && p.posing !== spot.pose) return this.setHint(`Tap ${POSES[spot.pose].label.toUpperCase()}!`, spot.pose);
-    if (lv.n <= 4 && turning && !spot) return this.setHint('Get to a pedestal!');
+    const p = g.player, lv = g.level;
+    if (lv.n > 2) return this.setHint(null);
+    if (!this.moved) {
+      if (p.moving) { this.moved = true; this.hintT = 0; }
+      else return this.setHint(isTouch ? 'Left thumb: sneak\nDrag on the right: look around' : 'WASD: sneak · Shift: run\nDrag the mouse: look around');
+    }
+    if (p.spot >= 0 && !g.hidden) {
+      const pose = POSES[g.world.spots[p.spot].pose].label.toUpperCase();
+      return this.setHint(isTouch ? `Tap ${pose} to become a statue` : `Press ${g.level.poses.indexOf(g.world.spots[p.spot].pose) + 1} (${pose}) to become a statue`);
+    }
+    if (g.hidden) return this.setHint('You are a statue. Don’t move!');
+    if (g.canSteal()) return this.setHint(isTouch ? 'Hold STEAL to grab the painting' : 'Hold E to grab the painting');
+    if (p.carry) return this.setHint(null);
+    if (lv.n === 2 && !g.flags.thrown && p.stones > 0) {
+      const near = g.guards.some(gd => Math.hypot(gd.x - p.x, gd.z - p.z) < 10);
+      if (near) return this.setHint(isTouch ? 'Hold the stone button, aim, let go:\nthe noise pulls guards away' : 'Hold Space, aim with the mouse, let go:\nthe noise pulls guards away');
+    }
     this.setHint(null);
   }
 
@@ -198,11 +301,11 @@ export class UI {
     const m = Kit.modal({
       title: `${icon('trophy')} Stolen!`, dismissable: false, cls: 'results',
       body: `<div class="res-art"><div class="art-slot"></div><div class="res-lines">
-          <p style="margin:0 0 4px">You stole <b>“${level.target.name}”</b>.</p>
+          <p style="margin:0 0 4px">You got away with <b>“${level.target.name}”</b> in ${res.time.toFixed(0)}s.</p>
           <div class="stars">${starRow}</div>
           <div><span>Masterpiece stolen</span><b>+${res.reward}</b></div>
-          <div class="${res.allCoins ? '' : 'miss'}"><span>${res.allCoins ? 'Every coin collected' : 'Coins collected'}</span><b>+${res.coins}</b></div>
-          <div class="${res.fast ? '' : 'miss'}"><span>${res.fast ? 'Speedy thief' : 'Time'} (${res.time.toFixed(1)}s / ${res.par}s)</span><b>${res.fast ? icon('round-star') : '–'}</b></div>
+          <div class="${res.allLoot ? '' : 'miss'}"><span>Gems ${res.loot} / ${res.lootTotal}</span><b>+${res.coins}${res.allLoot ? ` ${icon('round-star')}` : ''}</b></div>
+          <div class="${res.ghost ? '' : 'miss'}"><span>${res.ghost ? 'Ghost: never chased' : 'You were chased'}</span><b>${res.ghost ? icon('round-star') : '–'}</b></div>
         </div></div>
         <div class="total">${icon('two-coins')} ${total}</div>`,
       buttons: [
@@ -220,7 +323,7 @@ export class UI {
   }
 
   busted(reason, canRevive, onRetry, onRevive, onMenu) {
-    const [quote, tip] = BUSTED[reason] || BUSTED.moving;
+    const [quote, tip] = BUSTED[reason] || BUSTED.caught;
     const buttons = [];
     if (canRevive) buttons.push({ label: `${icon('film-strip')} Second chance`, cls: 'ad', onClick: () => { onRevive(); return false; } });
     buttons.push({ label: `${icon('cycle')} Try again`, cls: 'ok', onClick: onRetry });
@@ -237,9 +340,12 @@ export class UI {
 
   intro(n, onGo) {
     const it = INTROS[n];
+    const keys = isTouch
+      ? '<b>Left thumb</b> sneak · <b>drag</b> look · <b>RUN</b> run · <b>stone</b> hold, aim, let go'
+      : '<b>WASD</b> sneak · <b>Shift</b> run · <b>drag mouse</b> look · <b>Space</b> hold to aim a stone · <b>E</b> steal · <b>1–4</b> poses';
     Kit.modal({
       title: `${icon('info')} ${it.title}`, dismissable: false,
-      body: `<div class="intro-card"><span class="big-ico">${icon(n === 8 ? 'cctv-camera' : n === 5 || n === 7 ? 'police-badge' : 'domino-mask')}</span><p>${it.text}</p></div>`,
+      body: `<div class="intro-card"><span class="big-ico">${icon(n === 3 ? 'cctv-camera' : n === 2 ? 'police-badge' : 'domino-mask')}</span><p>${it.text}</p></div>${n <= 2 ? `<p class="keys">${keys}</p>` : ''}`,
       buttons: [{ label: `Let’s go ${icon('play-button')}`, cls: 'ok', onClick: onGo }],
     });
   }

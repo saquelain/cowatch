@@ -49,3 +49,5 @@ function icon(name, cls = '') {
 }
 
 // ---- custom ----
+// a throwing stone (drawn for this game)
+ICON_PATHS.stone = "<path fill='currentColor' d='M196 92c-38 6-80 40-104 86c-24 46-46 100-40 152c6 52 50 88 104 100c54 12 118 14 176 0c58-14 116-50 132-106c16-56-8-128-50-170c-42-42-96-58-138-62c-28-3-52-4-80 0zm-12 54c20-4 30 12 18 26c-14 16-48 26-60 12c-10-12 14-34 42-38z'/>";

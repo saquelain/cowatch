@@ -1,14 +1,14 @@
 /*
  * Hold Still! – boot, saves and the flow between the menu, levels and results.
  */
-import * as THREE from './vendor/three.min.js';
+import * as THREE from './three-shim.js';
 import { Mannequin, OUTFITS, STATUE_POSES, POSES, INK } from './rig.js';
 import { Game } from './game.js';
 import { makeLevel, LEVEL_COUNT, INTROS } from './levels.js';
 import { UI } from './ui.js';
 import { audio } from './audio.js';
 
-const SAVE_KEY = 'hold-still-save-v1';
+const SAVE_KEY = 'hold-still-save-v2';
 const DEFAULTS = { unlocked: 1, stars: {}, coins: 0, outfit: 'classic', owned: ['classic'], sound: true, music: true, seen: {}, plays: 0 };
 
 const app = { audio, icons: null, game: null, ui: null, save: null, level: null, paused: false, revived: false };
@@ -97,21 +97,128 @@ function renderIcons() {
 }
 
 // ---- input -----------------------------------------------------------------------
-const holds = new Set();
-function syncHold() { if (app.game) app.game.setHold(holds.size > 0 && !Kit.modalOpen && !app.paused); }
-canvas.addEventListener('pointerdown', e => { holds.add(e.pointerId); syncHold(); });
-addEventListener('pointerup', e => { holds.delete(e.pointerId); syncHold(); });
-addEventListener('pointercancel', e => { holds.delete(e.pointerId); syncHold(); });
-document.getElementById('banner').addEventListener('pointerdown', () => app.game && app.game.start());
-addEventListener('keydown', e => {
-  if (e.repeat || Kit.modalOpen) return;
-  if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); holds.add(e.code); syncHold(); }
-  const k = parseInt(e.key, 10);
-  if (k >= 1 && k <= 5 && app.level && app.level.poses[k - 1]) app.game.pose(app.level.poses[k - 1]);
-  if (e.code === 'Escape' && app.game && app.game.state === 'play') pause();
+// Keyboard: WASD / arrows to sneak, Shift to run, drag the mouse to look, Space or T to aim and
+// throw a stone, E or F to steal, 1-4 for poses. Touch: a joystick for the left thumb, drag
+// anywhere else to look, and buttons for run, throw and steal.
+const keys = new Set();
+const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
+const looks = new Map(); // pointerId -> last x, y
+let runBtn = false;
+const playing = () => app.game && app.game.state === 'play' && !app.paused && !Kit.modalOpen;
+
+function syncInput() {
+  const g = app.game;
+  if (!g || app.bot) return; // app.bot: a test script drives g.input itself
+  let x = 0, y = 0;
+  if (playing()) {
+    if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
+    if (stick.id !== null) {
+      const R = 46;
+      const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy);
+      const k = Math.min(1, d / R) / (d || 1);
+      x += dx * k; y -= dy * k;
+    }
+  }
+  const run = playing() && (keys.has('ShiftLeft') || keys.has('ShiftRight') || runBtn);
+  g.input.x = Math.max(-1, Math.min(1, x)); g.input.y = Math.max(-1, Math.min(1, y)); g.input.run = run;
+}
+function showStick() {
+  const base = document.getElementById('stick'), nub = base.firstElementChild;
+  base.classList.toggle('on', stick.id !== null);
+  if (stick.id === null) return;
+  base.style.left = `${stick.x0}px`; base.style.top = `${stick.y0}px`;
+  const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy), k = Math.min(1, 46 / (d || 1));
+  nub.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (!app.game) return;
+  if (app.game.state === 'intro') { app.game.start(); return; }
+  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && stick.id === null) {
+    Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+    showStick();
+  } else looks.set(e.pointerId, [e.clientX, e.clientY]);
+  canvas.setPointerCapture?.(e.pointerId);
+  syncInput();
 });
-addEventListener('keyup', e => { if (holds.delete(e.code)) syncHold(); });
-addEventListener('blur', () => { holds.clear(); syncHold(); });
+addEventListener('pointermove', e => {
+  if (e.pointerId === stick.id) { stick.x = e.clientX; stick.y = e.clientY; showStick(); syncInput(); return; }
+  const l = looks.get(e.pointerId);
+  if (!l || !app.game) return;
+  const dx = e.clientX - l[0], dy = e.clientY - l[1];
+  l[0] = e.clientX; l[1] = e.clientY;
+  const k = e.pointerType === 'mouse' ? 0.006 : 0.008;
+  if (app.game.state === 'play' || app.game.state === 'intro') app.game.rotateCam(-dx * k, dy * k * 0.8);
+});
+function release(e) {
+  if (e.pointerId === stick.id) { stick.id = null; showStick(); }
+  looks.delete(e.pointerId);
+  syncInput();
+}
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+canvas.addEventListener('wheel', e => { e.preventDefault(); app.game && app.game.zoomCam(Math.sign(e.deltaY) * 0.08); }, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+document.getElementById('banner').addEventListener('pointerdown', () => app.game && app.game.start());
+
+// on-screen buttons; a finger that starts on the throw button can also drag to aim
+function holdButton(id, on, off, aimDrag = false) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    b.setPointerCapture?.(e.pointerId);
+    b.classList.add('down');
+    if (aimDrag) looks.set(e.pointerId, [e.clientX, e.clientY]);
+    on();
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      b.classList.remove('down');
+      looks.delete(e.pointerId);
+      removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      off();
+    };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+}
+holdButton('btn-run', () => { runBtn = true; syncInput(); }, () => { runBtn = false; syncInput(); });
+holdButton('btn-throw', () => playing() && app.game.aim(true), () => app.game && app.game.aim(false), true);
+holdButton('btn-steal', () => playing() && app.game.action(true), () => app.game && app.game.action(false));
+
+addEventListener('keydown', e => {
+  if (Kit.modalOpen) return;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  const g = app.game;
+  if (g && g.state === 'intro' && ['Space', 'Enter', 'KeyW', 'ArrowUp'].includes(e.code)) g.start();
+  if (playing()) {
+    if (e.code === 'Space' || e.code === 'KeyT') g.aim(true);
+    if (e.code === 'KeyE' || e.code === 'KeyF') g.action(true);
+    if (e.code === 'KeyQ') g.rotateCam(0.5, 0);
+    const k = parseInt(e.key, 10);
+    if (k >= 1 && k <= 5 && app.level && app.level.poses[k - 1]) g.pose(app.level.poses[k - 1]);
+  }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && g && g.state === 'play') pause();
+  syncInput();
+});
+addEventListener('keyup', e => {
+  keys.delete(e.code);
+  const g = app.game;
+  if (g) {
+    if (e.code === 'Space' || e.code === 'KeyT') g.aim(false);
+    if (e.code === 'KeyE' || e.code === 'KeyF') g.action(false);
+  }
+  syncInput();
+});
+function releaseAll() {
+  keys.clear(); looks.clear(); stick.id = null; runBtn = false; showStick();
+  if (app.game) { app.game.action(false); app.game.aiming = false; }
+  syncInput();
+}
+addEventListener('blur', releaseAll);
 
 // ---- flow ----------------------------------------------------------------------------
 function persist() { Kit.save(); }
@@ -131,6 +238,7 @@ function startLevel(n, { skipIntro = false } = {}) {
   Kit.closeModal();
   app.paused = false;
   app.revived = false;
+  releaseAll();
   audio.music.stop();
   const go = () => {
     app.level = makeLevel(n);
@@ -194,7 +302,7 @@ app.won = res => {
 function pause() {
   if (!app.game || app.game.state !== 'play') return;
   app.paused = true;
-  holds.clear(); syncHold();
+  releaseAll();
   audio.music.stop();
   app.ui.settings(app.save, {
     onToggle: toggleSetting,
@@ -207,7 +315,7 @@ function pause() {
   // closing the modal any way resumes the game
   const back = document.getElementById('kit-modal-back');
   const watch = setInterval(() => {
-    if (!Kit.modalOpen) { clearInterval(watch); if (app.game.state === 'play') { app.paused = false; audio.music.resume(); } }
+    if (!Kit.modalOpen) { clearInterval(watch); if (app.game.state === 'play') { app.paused = false; audio.music.start(app.game.tension); } }
   }, 100);
   back.dataset.watch = watch;
 }
@@ -261,6 +369,7 @@ Kit.boot({
   },
   frame(dt) {
     if (!app.game) return;
+    syncInput();
     if (!app.paused) app.game.update(dt);
     app.game.render();
   },
