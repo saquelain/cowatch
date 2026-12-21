@@ -134,20 +134,51 @@ function showStick() {
   nub.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
 }
 
+// Mouse: the first click in the game captures the cursor (pointer lock), then plain mouse
+// movement turns the camera and the left button aims and throws a stone. Esc frees the cursor
+// and pauses. Where pointer lock is not allowed (some embeds), click-and-drag still works.
+const locked = () => document.pointerLockElement === canvas;
+function lockMouse() {
+  if (locked() || !canvas.requestPointerLock) return;
+  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* not allowed here */ }
+}
+document.addEventListener('pointerlockerror', () => { app.noLock = true; });
+document.addEventListener('pointerlockchange', () => {
+  document.body.classList.toggle('mouse-locked', locked());
+  if (locked()) app.everLocked = true;
+  // the browser frees the cursor on Esc: treat that as pause
+  if (!locked() && app.game && app.game.state === 'play' && !app.paused && !Kit.modalOpen) pause();
+});
+canvas.addEventListener('mousedown', e => {
+  if (!locked() || e.button !== 0) return;
+  if (playing()) app.game.aim(true);
+});
+addEventListener('mouseup', e => { if (locked() && e.button === 0 && app.game) app.game.aim(false); });
+addEventListener('mousemove', e => {
+  if (!locked() || !app.game) return;
+  // some browsers report one huge jump right after locking: ignore it
+  if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
+  if (app.game.state === 'play' || app.game.state === 'intro') app.game.rotateCam(-e.movementX * 0.0028, e.movementY * 0.0022);
+});
+
 canvas.addEventListener('pointerdown', e => {
   if (!app.game) return;
-  if (app.game.state === 'intro') { app.game.start(); return; }
+  if (app.game.state === 'intro') { app.game.start(); if (e.pointerType === 'mouse') lockMouse(); return; }
+  if (e.pointerType === 'mouse') {
+    if (locked()) return;
+    if (app.game.state === 'play') lockMouse();
+  }
   if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && stick.id === null) {
     Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
     showStick();
   } else looks.set(e.pointerId, [e.clientX, e.clientY]);
-  canvas.setPointerCapture?.(e.pointerId);
+  try { canvas.setPointerCapture?.(e.pointerId); } catch (err) { /* not while the mouse is locked */ }
   syncInput();
 });
 addEventListener('pointermove', e => {
   if (e.pointerId === stick.id) { stick.x = e.clientX; stick.y = e.clientY; showStick(); syncInput(); return; }
   const l = looks.get(e.pointerId);
-  if (!l || !app.game) return;
+  if (!l || !app.game || locked()) return;
   const dx = e.clientX - l[0], dy = e.clientY - l[1];
   l[0] = e.clientX; l[1] = e.clientY;
   const k = e.pointerType === 'mouse' ? 0.006 : 0.008;
@@ -169,7 +200,7 @@ function holdButton(id, on, off, aimDrag = false) {
   const b = document.getElementById(id);
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
-    b.setPointerCapture?.(e.pointerId);
+    try { b.setPointerCapture?.(e.pointerId); } catch (err) { /* fine */ }
     b.classList.add('down');
     if (aimDrag) looks.set(e.pointerId, [e.clientX, e.clientY]);
     on();
@@ -300,7 +331,7 @@ app.won = res => {
 };
 
 function pause() {
-  if (!app.game || app.game.state !== 'play') return;
+  if (!app.game || app.game.state !== 'play' || app.paused) return;
   app.paused = true;
   releaseAll();
   audio.music.stop();
@@ -370,6 +401,8 @@ Kit.boot({
   frame(dt) {
     if (!app.game) return;
     syncInput();
+    // give the cursor back for menus, results and the busted screen
+    if (locked() && (app.game.state !== 'play' || Kit.modalOpen)) document.exitPointerLock();
     if (!app.paused) app.game.update(dt);
     app.game.render();
   },

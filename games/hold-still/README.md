@@ -10,13 +10,15 @@ Made to be published on **CrazyGames** (SDK v3 built in). It also runs anywhere 
 
 - **Move** with WASD or the arrow keys (touch: a joystick under the left thumb). **Shift** (touch: RUN) runs,
   but running is loud: guards nearby hear your footsteps.
-- **Look around** by dragging the mouse (touch: drag on the right side). Mouse wheel zooms. The radar in the
+- **Look around** with the mouse: click the game once and it captures the cursor, then just move the mouse
+  (Esc frees it and pauses). Where the browser doesn't allow that, click and drag. Touch: drag on the right side.
+  Mouse wheel zooms. The radar in the
   corner shows the rooms, guards, their view cones, cameras and an arrow to your goal.
 - **Guards** see what their flashlight lights up (the cone on the floor; walls, statues and plants block it).
   When they see you, their **"?"** fills up: first they stop and stare, then they walk over to check, then **"!"**
   and they chase you. Get caught and you're **BUSTED!** Distance matters, and so does what you do: running fills
   it fastest, standing still slowest. Break line of sight and a chasing guard loses you after a few seconds.
-- **Stones:** hold Space or T (touch: the stone button), aim with the camera, let go. Guards within earshot walk
+- **Stones:** hold the left mouse button, Space or T (touch: the stone button), aim with the camera, let go. Guards within earshot walk
   over to check the noise. Pick up more from stone piles.
 - **Statue poses:** step onto a pedestal and press 1–4 (or tap the glowing pose) for the pose on its sign. While you
   hold still, guards and cameras see just another statue, unless they watched you climb up.

@@ -270,6 +270,8 @@ export class UI {
     if (g.state !== 'play') { this.setHint(null); return; }
     const dt = 1 / 60;
     if (this.flashT > 0) { this.flashT -= dt; return this.setHint(null); }
+    // desktop: until the mouse is captured, say how (after a pause too)
+    if (!isTouch && !document.pointerLockElement && !this.app.noLock && this.app.game.state === 'play') return this.setHint('Click the game to look around with the mouse');
     if (this.toastHint) {
       this.toastT -= dt;
       if (this.toastT > 0) return this.setHint(this.toastHint);
@@ -279,7 +281,7 @@ export class UI {
     if (lv.n > 2) return this.setHint(null);
     if (!this.moved) {
       if (p.moving) { this.moved = true; this.hintT = 0; }
-      else return this.setHint(isTouch ? 'Left thumb: sneak\nDrag on the right: look around' : 'WASD: sneak · Shift: run\nDrag the mouse: look around');
+      else return this.setHint(isTouch ? 'Left thumb: sneak\nDrag on the right: look around' : (document.pointerLockElement ? 'WASD: sneak · Shift: run\nMove the mouse: look around' : 'Click to look around with the mouse\nWASD: sneak · Shift: run'));
     }
     if (p.spot >= 0 && !g.hidden) {
       const pose = POSES[g.world.spots[p.spot].pose].label.toUpperCase();
@@ -290,7 +292,7 @@ export class UI {
     if (p.carry) return this.setHint(null);
     if (lv.n === 2 && !g.flags.thrown && p.stones > 0) {
       const near = g.guards.some(gd => Math.hypot(gd.x - p.x, gd.z - p.z) < 10);
-      if (near) return this.setHint(isTouch ? 'Hold the stone button, aim, let go:\nthe noise pulls guards away' : 'Hold Space, aim with the mouse, let go:\nthe noise pulls guards away');
+      if (near) return this.setHint(isTouch ? 'Hold the stone button, aim, let go:\nthe noise pulls guards away' : 'Hold the left mouse button (or Space), aim, let go:\nthe noise pulls guards away');
     }
     this.setHint(null);
   }
@@ -344,7 +346,7 @@ export class UI {
     const it = INTROS[n];
     const keys = isTouch
       ? '<b>Left thumb</b> sneak · <b>drag</b> look · <b>RUN</b> run · <b>stone</b> hold, aim, let go'
-      : '<b>WASD</b> sneak · <b>Shift</b> run · <b>drag mouse</b> look · <b>Space</b> hold to aim a stone · <b>E</b> steal · <b>1–4</b> poses';
+      : '<b>WASD</b> sneak · <b>Shift</b> run · <b>mouse</b> look (click first) · <b>hold left click</b> or <b>Space</b> to aim a stone, let go to throw · <b>E</b> steal · <b>1–4</b> poses';
     Kit.modal({
       title: `${icon('info')} ${it.title}`, dismissable: false,
       body: `<div class="intro-card"><span class="big-ico">${icon(n === 3 ? 'cctv-camera' : n === 2 ? 'police-badge' : 'domino-mask')}</span><p>${it.text}</p></div>${n <= 2 ? `<p class="keys">${keys}</p>` : ''}`,
