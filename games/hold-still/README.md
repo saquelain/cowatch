@@ -63,17 +63,25 @@ The maps grow from 30x20 to 38x28 tiles (60x40 to 76x56 metres).
 - **8 disguises** to buy with coins (Gentleman, Pirate, Chef, Road Worker, Party Animal, Viking, Royalty, Banana).
 - **Rewarded ads:** *Second chance* when busted (once per attempt, you go back to your last safe spot) and
   *Collect ×2* on the results. **Midgame ad** between levels (rate-limited by the shared platform code).
-- **The thief is a Mixamo character** (the chubby mafia guy with the yellow hat and cigar) with **50 Mixamo
-  animations**, cel-shaded with an ink outline to match the rest of the art. He tiptoes, crouch-walks, runs
-  (a faster run once the alarm is on), side-steps and back-pedals while aiming a stone, winds up and
-  throws, jumps, hangs from pipes, swings the pan, hops onto pedestals, trips and rolls if he runs into a wall, sits down
+- **The thief is a Mixamo character** (the chubby mafia guy with the yellow hat and cigar) with **63 Mixamo
+  animations**, cel-shaded with an ink outline to match the rest of the art. He tiptoes, crouch-walks, crawls on his
+  belly through vents, runs (a faster run once the alarm is on), side-steps and back-pedals while aiming a stone, winds
+  up and throws, hops, dive-rolls over velvet ropes, does a forward roll if you crouch at a run, jumps up to a pipe,
+  hangs from it and shimmies along hand over hand, drops down, brings the pan down on a guard's head, rummages in
+  jewellery cases, hops onto pedestals, trips if he runs into a wall, sits down
   on benches, yawns and looks around nervously when idle, chuckles when a stone fools a guard,
   pulls the painting off the easel and carries it overhead, limps for a while after a second chance, panics and
   sulks / cries / argues when busted, and dances when he gets away. On the title screen he shows off his moves.
 - **Statue poses are frames of the animations** (The Thinker, Victory, The Flex, Ballerina, The Hero, The Tango,
   Disco, The Pitcher, plus The Salute, The Prayer, The Boss and The Chicken on the decorative statues), so the
   marble statues in the museum are all of him.
-- **Art:** the guards are chunky toon-shaded mannequins with ink outlines, built in code. Paintings, plaques
+- **The guards are a Mixamo Swat officer** with **24 animations**, drawn the same way. They patrol with the
+  flashlight held out, stand about and look around, check their phone, drink, yawn, search, run you down,
+  point and laugh when they catch you, scratch their head when the painting is gone, kneel to shake a friend awake,
+  fall flat when the pan hits, lie there breathing, then get up dizzy, or, without their uniform, embarrassed
+  and then angry. Without his uniform a guard is recoloured by body part: white undershirt, pink boxer
+  shorts, bare arms and shins (helmet and boots stay on).
+- **Art:** paintings, plaques
   and floor tiles are drawn on canvas; jewellery, cases, sofas, pipes and lasers are built in code.
   The pose icons are rendered from the 3D models at startup.
 - Synthesised sound effects and music (no audio files), sound and music toggles.
@@ -96,7 +104,7 @@ In the browser console, `HoldStill.startLevel(4)` jumps to a level.
 ## Build for CrazyGames
 
 ```bash
-cd games && python3 tools/build.py hold-still   # -> games/dist/hold-still.zip (about 1.4 MB)
+cd games && python3 tools/build.py hold-still   # -> games/dist/hold-still.zip (about 2.1 MB)
 ```
 
 Unzip it and drag the files into the CrazyGames upload zone (it does not accept archives).
@@ -112,16 +120,17 @@ js/game.js            gameplay: the map grid (collision, sight, A* paths), thief
 js/levels.js          the 6 level maps (text grids), tile shapes, guard routes, cameras and briefings
 js/world.js           builds the museum from a map (walls, paintings, props, cases, sofas, ropes, vents, pipes,
                       lasers, pans, statues, pedestals, stones, lights, exit)
-js/actor.js           the Mixamo thief: loading, toon materials and outline, outfits, which clip plays when,
+js/actor.js           the Mixamo thief, and loading / toon materials / outline for both characters; outfits, which clip plays when,
                       statue poses (frames of clips) and statues baked into static meshes
-js/rig.js             the mannequin characters (guards, and the thief if the model cannot load), outfits, hats
+js/guard-actor.js     the Mixamo guards: which clip plays when, the flashlight in his hand, the undressed look
+js/rig.js             the mannequin characters (used if a model cannot load), outfits, hats
 js/art.js             canvas art: the masterpieces, filler paintings, pose plaques, floor tiles
 js/ui.js              HUD, radar, touch buttons, hints, guard bubbles and all pop-ups
 js/audio.js           sound effects and the tension score
 js/three-shim.js      re-exports three.js (swap this one file to load three.js from elsewhere)
 js/icons.js           SVG icons (game-icons.net)
 js/vendor/three.min.js three.js r187 + GLTFLoader, SkeletonUtils, BufferGeometryUtils (one ES module)
-assets/models/        thief.glb (model + texture) and thief-clips.bin (the 50 animations), made by tools/
+assets/models/        thief.glb / guard.glb (model + textures) and thief-clips.bin / guard-clips.bin (animations), made by tools/
 mixamo/               the original Mixamo FBX downloads (not part of the build)
 tools/                convert-mixamo.*: turns mixamo/ into assets/models/
 ```
@@ -147,28 +156,38 @@ npm install three@0.187.0 esbuild
 npx esbuild entry.js --bundle --format=esm --minify --outfile=three.min.js
 ```
 
-## The Mixamo thief
+## The Mixamo characters
 
-`mixamo/` holds the downloads: `thief.fbx` (*FBX Binary*, *With Skin*) and 50 animations (*FBX Binary*,
-*Without Skin*, 30 fps, walks *In Place*); `mixamo/list.txt` lists them. The game does not load FBX:
-`tools/convert-mixamo.cjs` turns them into two small files in `assets/models/`:
+`mixamo/` holds the downloads (*FBX Binary*; the character *With Skin* in T-pose, the animations *Without Skin*,
+30 fps, *In Place* where Mixamo offers it):
 
-- `thief.glb`: the 11 meshes merged into one skinned mesh on one clean 68-bone skeleton, a material per part
-  (jacket, pants, shoes, hat, skin, cigar, eyes) so outfits can recolour them, and one 1024 px texture (566 KB).
-- `thief-clips.bin`: all 50 clips, packed (scale and non-root position tracks dropped, the hips pinned in place,
-  long clips trimmed, keys that interpolation can rebuild dropped, 16-bit frames and values): 835 KB.
+- the thief: `thief.fbx` (Mixamo's "The Boss") and 63 animations, listed in `mixamo/list.txt`;
+- the guard: `guard/guard.fbx` (Mixamo's "Swat") and 24 animations, listed in `mixamo/guard/list.txt`.
 
-To add or change animations, put the FBX files in `mixamo/`, then (with three.js 0.187.0 served at `/three/`
-next to `games/`, and Playwright installed):
+The game does not load FBX: `tools/convert-mixamo.cjs` turns each character into two small files in `assets/models/`:
+
+- `thief.glb` / `guard.glb`: the meshes merged into one skinned mesh on one clean skeleton, a material per part
+  (thief: jacket, pants, shoes, hat, skin, cigar, eyes; guard: uniform, helmet, skin) so the game can recolour
+  them, and the textures (thief 1024 px, 566 KB; guard 512 px and simplified with meshoptimizer from 19,450 to
+  about 9,900 triangles, since there are up to eight of him: 596 KB).
+- `thief-clips.bin` / `guard-clips.bin`: the clips, packed (scale and non-root position tracks dropped, the hips
+  pinned in place, long clips trimmed, keys that interpolation can rebuild dropped, 16-bit frames and values):
+  1007 KB and 376 KB.
+
+To add or change animations, put the FBX files in `mixamo/` (thief) or `mixamo/guard/`, then, with three.js
+0.187.0 served at `/three/` and meshoptimizer 1.3.0 at `/meshoptimizer/` on the same server, and Playwright installed:
 
 ```bash
-cd games && python3 -m http.server 8777 &   # plus a link: ln -s <node_modules>/three three
-node hold-still/tools/convert-mixamo.cjs http://localhost:8777/hold-still/
+cd games && python3 -m http.server 8777 &
+ln -s <node_modules>/three three; ln -s <node_modules>/meshoptimizer meshoptimizer   # in games/
+node hold-still/tools/convert-mixamo.cjs http://localhost:8777/hold-still/ guard   # or thief, or leave out for both
 ```
 
-The clip is named after its file. Which clip plays when is decided in `js/actor.js` (`MOVES`, `gait()`,
+A clip is named after its file. Which clip the thief plays when is decided in `js/actor.js` (`MOVES`, `gait()`,
 `think()`, `SHOWCASE`, `busted()`, `celebrate()`); statue poses are `{ clip, t }` frames in `STATUES`.
-Disguises recolour the parts and swap the hat (`DRESS`). The guards stay mannequins.
+Disguises recolour the parts and swap the hat (`DRESS`). The guard's clips are picked in `js/guard-actor.js`
+(`think()`, `enter()`, `FIDGETS`); his undressed colours are `STRIP` there. If a model cannot load, the game
+falls back to the mannequins in `js/rig.js`.
 
 ## Credits
 
@@ -177,6 +196,6 @@ Disguises recolour the parts and swap the hat (`DRESS`). The guards stay mannequ
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Credited in the game's settings.
 - Fonts: [Fredoka](https://fonts.google.com/specimen/Fredoka) and
   [Lilita One](https://fonts.google.com/specimen/Lilita+One), SIL Open Font License 1.1 (`assets/fonts/`).
-- Thief character and animations: [Mixamo](https://www.mixamo.com) (Adobe), used under the Mixamo terms
+- Thief and guard characters and animations: [Mixamo](https://www.mixamo.com) (Adobe), used under the Mixamo terms
   (free for games; the raw files in `mixamo/` are not for redistribution on their own).
-- Guards, paintings, levels, sounds and music were made for this game.
+- Paintings, levels, sounds and music were made for this game.

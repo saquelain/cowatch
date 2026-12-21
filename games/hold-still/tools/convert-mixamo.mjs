@@ -1,48 +1,70 @@
 /*
- * Hold Still! -- Mixamo FBX -> one GLB (runs in a browser page that has three.js 0.187 loaded,
+ * Hold Still! -- Mixamo FBX -> a GLB and a clip file per character (runs in a browser page that has three.js 0.187 loaded,
  * see tools/convert-mixamo.html; tools/convert-mixamo.cjs drives it with Playwright).
  *
- *  - thief.fbx: 11 skinned meshes, each with its own copy of the skeleton -> one clean 68-bone
- *    skeleton and one geometry with a group per part (jacket, pants, shoes, hat, skin, cigar, eyes),
- *    so outfits can recolour or hide parts. Only position/normal/uv/skin attributes are kept.
+ *  - the character (thief.fbx, guard/guard.fbx; see MODELS): its skinned meshes, each with its own
+ *    copy of (part of) the skeleton -> one clean skeleton and one geometry with a group per part
+ *    (thief: jacket, pants, shoes, hat, skin, cigar, eyes; guard: uniform, helmet, skin), so the game
+ *    can recolour or hide parts. Only position/normal/uv/skin attributes are kept; the guard is
+ *    simplified to half its triangles (there are up to eight of him).
  *  - every other FBX: one clip named after the file. Scale tracks and non-root position tracks go,
  *    the hips are pinned in x/z (clips that walk off are played in place), long clips are trimmed,
  *    and keys that interpolation can rebuild within a small tolerance are dropped.
  */
-export async function convert(THREE, FBXLoader, GLTFExporter, BGU, dir, files) {
+/** What each character is made of: mesh (and material) -> part, the part order, texture size, simplification. */
+export const MODELS = {
+  thief: {
+    file: 'thief.fbx', dir: '',
+    part: (mesh) => ({ Jacket: 'jacket', Pants: 'pants', Shoes: 'shoes', Hat: 'hat', Head: 'skin', Arms: 'skin', Teeth_Up: 'skin', Teeth_Down: 'skin', Cigar: 'cigar', R_Eye: 'eyes', L_Eye: 'eyes' })[mesh.replace(/^mixamorig/, '').replace(/_Geo$/, '')],
+    order: ['jacket', 'pants', 'shoes', 'hat', 'skin', 'cigar', 'eyes'],
+    tex: 1024, keep: 1,
+    trim: { 'Angry': 8, 'Hip Hop Dancing': 9, 'Terrified': 8, 'Laughing': 8 },
+  },
+  guard: {
+    // the Swat: a head mesh (helmet + face materials) and a body mesh (the uniform)
+    file: 'guard.fbx', dir: 'guard/',
+    part: (mesh, mat) => mesh === 'Soldier_body' ? 'uniform' : /head/i.test(mat) ? 'skin' : 'helmet',
+    order: ['uniform', 'helmet', 'skin'],
+    tex: 512, keep: 0.5,
+    trim: { 'Texting While Standing': 9, 'Sleeping Idle': 8, 'Angry': 8, 'Laughing': 7 },
+  },
+};
+
+export async function convert(THREE, FBXLoader, GLTFExporter, BGU, Simplifier, base, which, files) {
+  const M = MODELS[which], dir = base + M.dir;
   const L = new FBXLoader();
   const log = [];
-  const g = await L.loadAsync(dir + 'thief.fbx');
+  const g = await L.loadAsync(dir + M.file);
   // embedded textures decode asynchronously
   for (let i = 0; i < 100; i++) {
     let ok = true;
-    g.traverse(o => { if (o.isMesh && o.material.map && !(o.material.map.image && o.material.map.image.width)) ok = false; });
+    g.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (m.map && !(m.map.image && m.map.image.width)) ok = false; }); });
     if (ok) break;
     await new Promise(r => setTimeout(r, 100));
   }
   g.updateMatrixWorld(true);
   const meshes = []; g.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-  const skel0 = meshes[0].skeleton;
-  const names = skel0.bones.map(b => b.name);
-  const index = new Map(names.map((n, i) => [n, i]));
 
-  // clean bone hierarchy with the bind pose as rest pose
+  // one skeleton: every bone any mesh is skinned to (meshes can carry only part of it), parents first
+  const found = new Map();
+  for (const m of meshes) m.skeleton.bones.forEach((b, i) => { if (!found.has(b.name)) found.set(b.name, { b, inv: m.skeleton.boneInverses[i] }); });
+  const names = [];
+  g.traverse(o => { if (o.isBone && found.has(o.name) && !names.includes(o.name)) names.push(o.name); });
+  const index = new Map(names.map((n, i) => [n, i]));
   const bones = names.map(n => { const b = new THREE.Bone(); b.name = n; return b; });
-  const world = skel0.boneInverses.map(m => m.clone().invert());
-  const parentOf = b => { let p = b.parent; while (p && (!p.isBone || p.name === b.name)) p = p.parent; return p && index.has(p.name) ? index.get(p.name) : -1; };
+  const world = names.map(n => found.get(n).inv.clone().invert());
+  const parentOf = b => { let p = b.parent; while (p && (!p.isBone || p.name === b.name || !index.has(p.name))) p = p.parent; return p ? index.get(p.name) : -1; };
   let root = null;
   const inv = new THREE.Matrix4(), local = new THREE.Matrix4();
-  skel0.bones.forEach((b, i) => {
-    const pi = parentOf(b);
-    if (pi < 0) { root = bones[i]; local.copy(world[i]); }
+  names.forEach((n, i) => {
+    const pi = parentOf(found.get(n).b);
+    if (pi < 0) { if (root) throw new Error('two root bones: ' + root.name + ', ' + n); root = bones[i]; local.copy(world[i]); }
     else { bones[pi].add(bones[i]); local.multiplyMatrices(inv.copy(world[pi]).invert(), world[i]); }
     local.decompose(bones[i].position, bones[i].quaternion, bones[i].scale);
   });
 
-  // parts
-  const PART = { Jacket: 'jacket', Pants: 'pants', Shoes: 'shoes', Hat: 'hat', Head: 'skin', Arms: 'skin', Teeth_Up: 'skin', Teeth_Down: 'skin', Cigar: 'cigar', R_Eye: 'eyes', L_Eye: 'eyes' };
-  const ORDER = ['jacket', 'pants', 'shoes', 'hat', 'skin', 'cigar', 'eyes'];
-  const byPart = new Map(ORDER.map(p => [p, []]));
+  // parts: each mesh (and each material group of a mesh) goes to a part
+  const byPart = new Map(M.order.map(p => [p, []]));
   const texOf = {};
   const shrink = (tex, size) => {
     const c = document.createElement('canvas'); c.width = c.height = size;
@@ -52,48 +74,61 @@ export async function convert(THREE, FBXLoader, GLTFExporter, BGU, dir, files) {
     return t;
   };
   for (const m of meshes) {
-    const key = m.name.replace(/^mixamorig/, '').replace(/_Geo$/, '');
-    const part = PART[key];
-    if (!part) { log.push('skip mesh ' + m.name); continue; }
-    let geo = new THREE.BufferGeometry();
-    const src = m.geometry;
-    for (const a of ['position', 'normal', 'uv', 'skinWeight']) geo.setAttribute(a, src.attributes[a].clone());
-    const si = src.attributes.skinIndex, out = new Uint16Array(si.count * 4);
-    for (let i = 0; i < si.count * 4; i++) out[i] = index.get(m.skeleton.bones[si.array[i]].name);
-    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out, 4));
-    if (src.index) geo.setIndex(src.index.clone());
-    geo = BGU.mergeVertices(geo, 1e-4);
-    byPart.get(part).push(geo);
-    if (!texOf[part]) texOf[part] = m.material.map;
+    const src = m.geometry, mats = [].concat(m.material);
+    const groups = src.groups.length ? src.groups : [{ start: 0, count: src.index ? src.index.count : src.attributes.position.count, materialIndex: 0 }];
+    for (const gr of groups) {
+      const mat = mats[gr.materialIndex];
+      const part = M.part(m.name, mat.name);
+      if (!part) { log.push('skip mesh ' + m.name + ' / ' + mat.name); continue; }
+      let geo = new THREE.BufferGeometry();
+      const pick = src.index ? null : [gr.start, gr.start + gr.count];
+      for (const a of ['position', 'normal', 'uv', 'skinWeight']) {
+        const at = src.attributes[a];
+        geo.setAttribute(a, pick ? new THREE.BufferAttribute(at.array.slice(pick[0] * at.itemSize, pick[1] * at.itemSize), at.itemSize) : at.clone());
+      }
+      const si = src.attributes.skinIndex, n = pick ? gr.count : si.count, off = pick ? gr.start : 0, out = new Uint16Array(n * 4);
+      for (let i = 0; i < n * 4; i++) out[i] = index.get(m.skeleton.bones[si.array[off * 4 + i]].name);
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out, 4));
+      if (src.index) geo.setIndex(Array.from(src.index.array.slice(gr.start, gr.start + gr.count)));
+      geo = BGU.mergeVertices(geo, 1e-4);
+      byPart.get(part).push(geo);
+      if (!texOf[part]) texOf[part] = mat.map;
+    }
   }
-  // the parts share one texture atlas (Mixamo exports a copy per material): keep one 1024 copy of each distinct image
+  // Mixamo exports a copy of a texture per material: keep one copy of each distinct image
   const thumb = tex => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.drawImage(tex.image, 0, 0, 32, 32); return x.getImageData(0, 0, 32, 32).data.join(','); };
   const atlas = new Map();
   const geos = [], mats = [];
-  for (const p of ORDER) {
+  let trisIn = 0, trisOut = 0;
+  for (const p of M.order) {
     const list = byPart.get(p); if (!list.length) continue;
-    geos.push(list.length > 1 ? BGU.mergeGeometries(list) : list[0]);
+    let geo = list.length > 1 ? BGU.mergeGeometries(list) : list[0];
+    trisIn += geo.index.count / 3;
+    if (M.keep < 1) geo = simplify(THREE, Simplifier, geo, M.keep);
+    trisOut += geo.index.count / 3;
+    geos.push(geo);
     const key = thumb(texOf[p]);
-    if (!atlas.has(key)) atlas.set(key, shrink(texOf[p], 1024));
+    if (!atlas.has(key)) atlas.set(key, shrink(texOf[p], M.tex));
     mats.push(new THREE.MeshStandardMaterial({ name: p, roughness: 1, metalness: 0, map: atlas.get(key) }));
   }
-  log.push(`distinct textures ${atlas.size}`);
+  log.push(`distinct textures ${atlas.size}, triangles ${trisIn} -> ${trisOut}`);
   const geo = BGU.mergeGeometries(geos, true);
   geo.computeBoundingBox(); geo.computeBoundingSphere();
   const mesh = new THREE.SkinnedMesh(geo, mats);
-  mesh.name = 'thief';
-  const scene = new THREE.Group(); scene.name = 'thief_root';
+  mesh.name = which;
+  const scene = new THREE.Group(); scene.name = which + '_root';
   scene.add(root); scene.add(mesh);
   scene.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   log.push(`mesh verts ${geo.attributes.position.count} tris ${geo.index.count / 3} groups ${geo.groups.length} bones ${bones.length}`);
 
   // clips
-  const TRIM = { 'Angry': 8, 'Hip Hop Dancing': 9, 'Terrified': 8, 'Laughing': 8 };
+  const TRIM = M.trim;
   const clips = [];
   let keysIn = 0, keysOut = 0;
   for (const f of files) {
     const a = await L.loadAsync(dir + encodeURIComponent(f));
+    if (!a.animations.length) { log.push('no animation in ' + f); continue; }
     const name = f.replace(/\.fbx$/i, '').replace(/\s*\(\d+\)$/, '');
     const c = a.animations[0];
     const tracks = [];
@@ -124,8 +159,24 @@ export async function convert(THREE, FBXLoader, GLTFExporter, BGU, dir, files) {
   return { glb, anim: packClips(names, clips), log };
 }
 
+/** Fewer triangles (meshoptimizer), keeping UV seams; vertices that are no longer used are dropped. */
+function simplify(THREE, S, geo, keep) {
+  const pos = geo.attributes.position, idx = new Uint32Array(geo.index.array);
+  const [out] = S.simplify(idx, new Float32Array(pos.array), 3, Math.floor(idx.length * keep / 3) * 3, 0.01, []);
+  const remap = new Int32Array(pos.count).fill(-1); let n = 0;
+  for (const i of out) if (remap[i] < 0) remap[i] = n++;
+  const g = new THREE.BufferGeometry();
+  for (const [name, at] of Object.entries(geo.attributes)) {
+    const arr = new at.array.constructor(n * at.itemSize);
+    for (let i = 0; i < pos.count; i++) if (remap[i] >= 0) for (let k = 0; k < at.itemSize; k++) arr[remap[i] * at.itemSize + k] = at.array[i * at.itemSize + k];
+    g.setAttribute(name, new THREE.BufferAttribute(arr, at.itemSize, at.normalized));
+  }
+  g.setIndex(Array.from(out, i => remap[i]));
+  return g;
+}
+
 /*
- * Clip file (assets/models/thief-clips.bin): uint32 header length, JSON header, padding to 4 bytes, then
+ * Clip file (assets/models/<name>-clips.bin): uint32 header length, JSON header, padding to 4 bytes, then
  * all key frames as uint16 (frame numbers at FPS) followed by all values as int16
  * (quaternions x 32767, hip positions x 10). Header: { fps, bones, clips: [{ n, d, t: [[bone, isQuat, keys]] }] },
  * tracks laid out one after the other in that order.

@@ -161,13 +161,13 @@ export const OUTFITS = [
   { id: 'banana', name: 'Banana', price: 4500, shirt: ['solid', '#ffd93c', '#ffd93c'], pants: '#ffd93c', hat: 'banana', hatColor: '#ffd93c', skin: '#ffd93c' },
 ];
 const LOOKS = {
-  guard: { shirt: ['solid', '#2f4a8a', '#2f4a8a'], pants: '#22325e', hat: 'cap', hatColor: '#22325e', skin: '#f2b98f', mustache: true, belly: 1.12 },
+  guard: { shirt: ['solid', '#4f7590', '#4f7590'], pants: '#46657c', hat: 'cap', hatColor: '#2b3138', skin: '#f2b98f', mustache: true, belly: 1.12 },
   kid: { shirt: ['stripes', '#ffd23c', '#ff6a3d'], pants: '#3a78d8', hat: 'kidcap', hatColor: '#e04a4a', skin: '#f5c29c' },
   // a guard whose uniform the thief has taken: vest and heart-pink boxer shorts
   stripped: { shirt: ['solid', '#f4f1ea', '#f4f1ea'], pants: '#ff7fa8', hat: null, skin: '#f2b98f', mustache: true, belly: 1.12, bare: true },
 };
 /** The guard's uniform, worn by the thief as a disguise (not for sale). */
-export const GUARD_OUTFIT = { id: 'guard', name: 'Guard uniform', price: 0, shirt: ['solid', '#2f4a8a', '#2f4a8a'], pants: '#22325e', hat: 'cap', hatColor: '#22325e' };
+export const GUARD_OUTFIT = { id: 'guard', name: 'Guard uniform', price: 0, shirt: ['solid', '#4f7590', '#4f7590'], pants: '#46657c', hat: 'cap', hatColor: '#2b3138' };
 
 // ---------------------------------------------------------------------------
 // Poses. Directions are in character space: +Y up, +Z forward, +X = the character's left.

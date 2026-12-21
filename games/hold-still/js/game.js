@@ -10,16 +10,18 @@
  */
 import * as THREE from './three-shim.js';
 import { Mannequin, OUTFITS, GUARD_OUTFIT, toon, part } from './rig.js';
-import { Thief, thiefReady } from './actor.js';
+import { Thief, thiefReady, guardReady } from './actor.js';
+import { GuardBody } from './guard-actor.js';
 import { buildWorld, viewFan, tx, tz, WALL_H } from './world.js';
 import { TILE, tileShape, PIPE, links } from './levels.js';
 const PIPE_LINK = new Set([...PIPE, '#']);
 
 const T = TILE;
-const WALK = 2.7, RUN = 5.4, CROUCH = 1.55, HANG = 2.1; // thief speeds (m/s)
+const WALK = 2.7, RUN = 5.4, CROUCH = 1.55, CRAWL = 0.85, HANG = 2.1; // thief speeds (m/s)
 const G_WALK = 1.5, G_CHECK = 2.3, G_CHASE = 4.8; // guard speeds
 const JUMP_T = 0.72, JUMP_H = 0.35;              // a jump: seconds in the air, extra height
-const HANG_Y = 0.95;                             // feet off the floor while hanging from a pipe
+const HANG_Y = 1.02;                             // lifted while hanging from a pipe (hands on it)
+const ACT_MOVE = { uniform: 'pick', jewel: 'rummage', steal: 'steal' };   // the thief's move for each hold action
 const DETECT = 1.0, DECAY = 0.16;                // how fast a guard's "?" fills up and drains
 const RADIUS = 0.34;
 const SIGHT = 8, HALF = 0.52;                    // flashlight range and half-angle
@@ -197,11 +199,13 @@ class Guard {
   }
   /** the guard's body: in uniform, or (once the thief has taken it) in his vest and boxer shorts */
   makeBody(stripped) {
+    this.stripped = stripped;
+    // the Mixamo guard just changes clothes; the mannequin (if the model could not load) is rebuilt
+    if (this.ch && this.ch.setStripped) { this.ch.setStripped(stripped); return; }
     if (this.ch) this.g.scene.remove(this.ch.root);
-    this.ch = new Mannequin('guard', undefined, { scale: 1.1, look: stripped ? 'stripped' : 'guard' });
+    this.ch = guardReady() ? new GuardBody(stripped) : new Mannequin('guard', undefined, { scale: 1.1, look: stripped ? 'stripped' : 'guard' });
     this.ch.root.rotation.order = 'YXZ';
     this.g.scene.add(this.ch.root);
-    this.stripped = stripped;
   }
   reset() {
     if (this.stripped) this.makeBody(false);
@@ -219,9 +223,9 @@ class Guard {
   }
   get out() { return this.state === 'ko' || this.state === 'waking'; }
   place() {
-    const r = this.ch.root;
-    r.position.set(this.x, this.fall * 0.3, this.z);
-    r.rotation.set(this.fall * Math.PI / 2 * 0.97, this.yaw, 0);
+    const r = this.ch.root, tip = this.ch.animated ? 0 : this.fall;   // (the Mixamo guard falls over by himself)
+    r.position.set(this.x, tip * 0.3, this.z);
+    r.rotation.set(tip * Math.PI / 2 * 0.97, this.yaw, 0);
   }
   /** walk towards (x, z) along a path; true on arrival */
   goTo(x, z, speed, dt, chase = false) {
@@ -263,7 +267,7 @@ class Guard {
   }
   wake(byFriend = false) {
     if (this.state !== 'ko') return;
-    this.state = 'waking'; this.timer = 1.4; this.koT = 0;
+    this.state = 'waking'; this.timer = this.ch.wakeTime ? this.ch.wakeTime(this.stripped) : 1.4; this.koT = 0;
     this.ch.surprised(false);
     this.bubble.kind = this.stripped ? 'mad' : 'huh'; this.bubbleT = 2.5;
     if (byFriend) this.g.audio.play('huh');
@@ -300,7 +304,7 @@ class Guard {
         if (this.goTo(this.tx, this.tz, G_CHECK * alarm * (this.hurry || 1), dt)) {
           this.state = 'search'; this.timer = 3.2; this.stop(); this.pauseYaw = this.yaw;
           // found a knocked-out colleague: shake him awake
-          if (this.koTarget && Math.hypot(this.koTarget.x - this.x, this.koTarget.z - this.z) < 2.2) { this.koTarget.wake(true); this.meter = Math.max(this.meter, 0.5); }
+          if (this.koTarget && Math.hypot(this.koTarget.x - this.x, this.koTarget.z - this.z) < 2.2) { this.koTarget.wake(true); this.meter = Math.max(this.meter, 0.5); if (this.ch.kneel) this.ch.kneel(); }
           this.koTarget = null;
         }
         break;
@@ -363,6 +367,7 @@ class Guard {
     // falling over, getting up
     this.fall += ((this.state === 'ko' ? 1 : 0) - this.fall) * Math.min(1, dt * (this.state === 'ko' ? 7 : 3));
     this.place();
+    this.ch.state = this.state; this.ch.alarm = game.alarm;
     this.ch.update(dt);
     this.updateLight();
     this.stars.visible = this.state === 'ko';
@@ -582,10 +587,11 @@ export class Game {
     if (p.hang) { this.drop(); return; }
     if (p.carry) { this.ui.toast('You can’t crouch with a painting in your arms!', 2); return; }
     if (p.crouch && this.inVent()) return; // no standing up inside a wall
+    const rolling = p.running && !p.crouch;
     p.crouch = !p.crouch; if (p.crouch) this.flags.crouched = (this.flags.crouched || 0) + 1;
     if (p.posing) this.unpose();
     if (p.sit) { p.sit = null; p.rise = 0.35; }
-    if (p.ch.act) p.ch.act(p.crouch ? 'crouch' : 'stand');
+    if (p.ch.act) p.ch.act(rolling ? 'roll' : p.crouch ? 'crouch' : 'stand');   // ducking at a run: a forward roll
     this.audio.play('step');
   }
   /** Space: jump (over ropes), or grab the pipe overhead, or let go of it */
@@ -599,15 +605,20 @@ export class Game {
     if (PIPE.has(this.grid.tileAt(p.x, p.z)) && !p.carry) {
       p.hang = true; p.crouch = false; this.aiming = false;
       this.audio.play('grab'); this.flags.hung = true;
+      if (p.ch.act) p.ch.act('grab');
       return;
     }
     p.crouch = false; p.jumpT = JUMP_T; this.flags.jumps = (this.flags.jumps || 0) + 1;
-    if (p.ch.act) p.ch.act('jump');
+    // a rope just ahead: a dive roll over it (the clip does the height), otherwise a hop
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    p.vault = !!p.ch.act && [0.5, 1, 1.5].some(d => this.grid.tileAt(p.x + fx * d, p.z + fz * d) === 'r');
+    if (p.ch.act) p.ch.act(p.vault ? 'vault' : 'jump');
     this.audio.play('jump');
   }
   drop() {
     const p = this.player;
     p.hang = false;
+    if (p.ch.act) p.ch.act('dropdown');
     this.audio.play('land');
   }
   canSteal() {
@@ -646,7 +657,7 @@ export class Game {
     if (!this.acting) this.cancelAct();
   }
   cancelAct() {
-    if (this.act && this.player.ch.cancel) this.player.ch.cancel(this.act.kind === 'uniform' ? 'pick' : 'steal');
+    if (this.act && this.player.ch.cancel) this.player.ch.cancel(ACT_MOVE[this.act.kind]);
     this.act = null; this.stealT = 0; this.stealing = false;
   }
   aim(on) {
@@ -777,11 +788,11 @@ export class Game {
     if (inVent) { p.crouch = true; this.flags.crawled = true; }
     const wants = mag > 0.12 && !this.act && !p.stunT;
     const running = wants && inp.run && !inVent && !p.hang;
-    if (running && p.crouch) { p.crouch = false; if (ch.act) ch.act('stand'); } // Shift: up and run
+    if (running && p.crouch) { p.crouch = false; if (ch.act && !(ch.one && ch.one.name === 'roll')) ch.act('stand'); } // Shift: up and run
     const aiming = this.aiming && p.stones > 0 && !running && !p.hang; // no aiming on the run
     const aimYaw = this.cam.yaw + Math.PI;
     // aiming a stone is a careful side-step; after being caught the thief limps for a while
-    const base = p.hang ? HANG : p.crouch ? CROUCH : WALK;
+    const base = p.hang ? HANG : inVent ? CRAWL : p.crouch ? CROUCH : WALK;
     const speed = wants ? (running ? RUN : base * Math.max(0.45, mag) * (aiming ? 0.6 : 1) * (ch.injured > 0 ? 0.55 : 1)) : 0;
     p.speed += (speed - p.speed) * Math.min(1, dt * 12);
     const ox = p.x, oz = p.z;
@@ -827,7 +838,7 @@ export class Game {
     // jumping: up and down, and a soft landing (a little noise)
     if (p.jumpT > 0) {
       p.jumpT = Math.max(0, p.jumpT - dt);
-      p.jumpY = Math.sin(Math.PI * (1 - p.jumpT / JUMP_T)) * JUMP_H;
+      p.jumpY = p.vault ? 0 : Math.sin(Math.PI * (1 - p.jumpT / JUMP_T)) * JUMP_H;
       if (!p.jumpT) { p.jumpY = 0; this.audio.play('land'); this.noise(p.x, p.z, 2.6, 'steps'); }
     }
     // pedestals: step close and you hop up
@@ -855,7 +866,7 @@ export class Game {
       }
     }
     ch.sitting = !!p.sit;
-    ch.crouch = p.crouch; ch.hanging = !!p.hang;
+    ch.crouch = p.crouch; ch.crawl = inVent; ch.hanging = !!p.hang;
     if (!p.posing && !this.act && !p.throwT) ch.setMode(p.moving || (ch.blocked && !running) ? (running ? 'run' : 'walk') : 'idle', p.speed);
     if (p.throwT) { p.throwT = Math.max(0, p.throwT - dt); if (!p.throwT && !p.posing) ch.setMode('idle'); }
     if (p.posing) p.yaw += angleDiff(this.cam.yaw, p.yaw) * Math.min(1, dt * 10); // statues face the visitors (the camera)
@@ -882,7 +893,7 @@ export class Game {
         if (!this.act || this.act.kind !== t.kind || this.act.obj !== t.obj) {
           if (this.act) this.cancelAct();
           this.act = { kind: t.kind, obj: t.obj, dur: t.dur, t: 0 };
-          if (ch.act) ch.act(t.kind === 'uniform' ? 'pick' : 'steal'); else ch.setPose('carry');
+          if (ch.act) ch.act(ACT_MOVE[t.kind]); else ch.setPose('carry');
           if (p.posing) this.unpose();
         }
         const o = t.kind === 'steal' ? this.world.targetPos : t.obj;

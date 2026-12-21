@@ -41,23 +41,32 @@ export function poseLabel(name) { return (STATUES[name] || POSES[name] || { labe
 
 // ---- loading ----------------------------------------------------------------------------------
 const BASE = new URL('../assets/models/', import.meta.url).href;
+/** The loaded characters: { scene, clips, statueGeo, natural } by name ('thief', 'guard'). */
+export const assets = {};
 let asset = null, loading = null;
 
-/** Load the model and clips once. Resolves to true, or false if they could not be loaded. */
+/** A character's model (GLB) and its packed clips. */
+function fetchModel(name) {
+  return Promise.all([
+    new GLTFLoader().loadAsync(BASE + name + '.glb'),
+    fetch(BASE + name + '-clips.bin').then(r => { if (!r.ok) throw new Error(name + '-clips.bin ' + r.status); return r.arrayBuffer(); }),
+  ]);
+}
+function loadModel(name) {
+  return fetchModel(name).then(([gltf, buf]) => { assets[name] = prepare(gltf, parseClips(buf)); return true; })
+    .catch(e => { console.warn(`Hold Still: ${name} model not loaded, using the mannequin`, e); return false; });
+}
+
+/** Load both characters once. Resolves to true if the thief could be loaded. */
 export function loadThief() {
-  if (!loading) {
-    loading = Promise.all([
-      new GLTFLoader().loadAsync(BASE + 'thief.glb'),
-      fetch(BASE + 'thief-clips.bin').then(r => { if (!r.ok) throw new Error('thief-clips.bin ' + r.status); return r.arrayBuffer(); }),
-    ]).then(([gltf, buf]) => { asset = prepare(gltf, parseClips(buf)); return true; })
-      .catch(e => { console.warn('Hold Still: thief model not loaded, using the mannequin', e); return false; });
-  }
+  if (!loading) loading = Promise.all([loadModel('thief'), loadModel('guard')]).then(([ok]) => { asset = assets.thief || null; return ok; });
   return loading;
 }
 export const thiefReady = () => !!asset;
+export const guardReady = () => !!assets.guard;
 
 /** Read the packed clip file written by tools/convert-mixamo.mjs. */
-function parseClips(buf) {
+export function parseClips(buf) {
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   let keys = 0, vals = 0;
@@ -82,12 +91,15 @@ function parseClips(buf) {
 
 function prepare(gltf, clips) {
   const scene = gltf.scene;
-  let skeleton = null, map = null;
+  let skeleton = null;
+  const maps = {};   // texture by part (not in userData: cloning copies that as JSON)
   scene.traverse(o => {
     if (!o.isSkinnedMesh) return;
     skeleton = skeleton || o.skeleton;
-    map = map || o.material.map;
     o.userData.part = o.material.name;
+    const map = maps[o.material.name] = o.material.map;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
     // outline normals: averaged over vertices that share a position, so the ink has no cracks at UV seams
     const g = o.geometry, p = g.attributes.position, nr = g.attributes.normal;
     const sum = new Map(), key = i => `${Math.round(p.getX(i) * 20)},${Math.round(p.getY(i) * 20)},${Math.round(p.getZ(i) * 20)}`;
@@ -104,15 +116,13 @@ function prepare(gltf, clips) {
   });
   // one skeleton for all the parts
   scene.traverse(o => { if (o.isSkinnedMesh) o.bind(skeleton, o.bindMatrix); });
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return { scene, clips, map, statueGeo: {}, natural: {} };
+  return { scene, clips, maps, statueGeo: {}, natural: {} };
 }
 
 // ---- materials ----------------------------------------------------------------------------------
 let outlineMat = null;
 /** Ink outline for skinned meshes: the skinned surface pushed out along the smoothed normals, back faces only. */
-function skinOutline() {
+export function skinOutline() {
   if (outlineMat) return outlineMat;
   outlineMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   outlineMat.onBeforeCompile = sh => {
@@ -129,9 +139,9 @@ function skinOutline() {
  * Cel-shaded part material. `tint` recolours the saturated areas of the texture (the cloth),
  * keeping its shading, so outfits can change the vest, trousers and hat colours.
  */
-function partMat(tint, amount = 1, flat = false) {
-  // a little of the texture as emissive keeps the thief readable in the dark museum
-  const m = new THREE.MeshToonMaterial({ map: asset.map, gradientMap: toonGradient(), emissiveMap: asset.map, emissive: 0x3a3a3a });
+export function partMat(map, tint, amount = 1, flat = false) {
+  // a little of the texture as emissive keeps the characters readable in the dark museum
+  const m = new THREE.MeshToonMaterial({ map, gradientMap: toonGradient(), emissiveMap: map, emissive: 0x3a3a3a });
   if (tint) {
     m.userData.tint = { value: new THREE.Color(tint) };
     m.onBeforeCompile = sh => {
@@ -163,20 +173,27 @@ const DRESS = {
   viking: { jacket: '#8a5a34', pants: '#4a3628', hat: 'viking' },
   royal: { jacket: '#7a3fd0', pants: '#3d2a6a', hat: 'crown' },
   banana: { jacket: '#ffd93c', pants: '#ffd93c', shoes: '#ffd93c', skin: '#ffd93c', hat: 'banana', flat: true },
-  guard: { jacket: '#2f4a8a', pants: '#22325e', hat: 'cap' },   // a knocked-out guard's uniform
+  guard: { jacket: '#4f7590', pants: '#283a48', shoes: '#1e2126', hat: 'cap' },   // a knocked-out guard's uniform
 };
 
 // ---- the character ------------------------------------------------------------------------------
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 const UPPER = /(Spine|Neck|Head|Shoulder|Arm|Hand)/; // the bones the carry layer holds still
-const HANG_FRAME = 0.55;                              // a frame of the Jump clip with the legs dangling
+// moving along a pipe: the Braced Hang Shimmy goes to his left with the hands in front of him, so the model
+// turns a quarter left and shifts to keep the hands on the pipe (model units are centimetres)
+const SHIMMY = { yaw: -Math.PI / 2, x: 30 / 0.88, y: -16 / 0.88 };
 
 /** One-off moves: [clip, play options, seconds it lasts, keeps going while the thief moves] */
 const MOVES = {
   throw: ['Throw', { speed: 1.7, from: 0.62 }, 0.55, true],
-  swing: ['Throw', { speed: 2.2, from: 0.35 }, 0.55, true],      // the frying pan
+  swing: ['Standing Melee Attack Downward', { speed: 1.6, from: 0.3 }, 0.85, true],   // the frying pan
   pick: ['Picking Up', { speed: 1.25, from: 0.2 }, 9, true],     // taking the uniform
+  rummage: ['Rummaging', { speed: 1.3, from: 0.2 }, 9, true],    // in a jewellery case
   jump: ['Jump', { speed: 1.6, from: 0.15 }, 0.45, true],
+  vault: ['Jump Over', { speed: 2.2, from: 0.45 }, 0.8, true],   // a dive roll over a velvet rope
+  grab: ['Jump To Hang', { speed: 1.4, from: 1.0 }, 0.7, true],  // up onto a pipe
+  dropdown: ['Braced Hang Drop', { speed: 1.3, from: 0.75 }, 0.7, true],
+  roll: ['Sprinting Forward Roll', { speed: 1.15 }, 1.0, true],  // ducking down at a run
   bonk: ['Stumbling', { speed: 1.35, from: 0.5 }, 2.1, true],
   laugh: ['Laughing', { speed: 1.1, from: 0.3 }, 2.6],
   steal: ['Opening Door Inwards', { speed: 1.5, from: 0.9 }, 9, true],
@@ -189,7 +206,7 @@ const MOVES = {
 };
 /** What the thief gets up to on the title screen, on his pedestal. */
 const SHOWCASE = ['Waving', 'Breathing Idle', 'Silly Dancing', 'Thinking', 'Yawn', 'Salsa Dancing', 'Laughing', 'Chicken Dance',
-  'Picking Up', 'Hip Hop Dancing', 'Lifting', 'Cheering', 'Holding Walk', 'Quick Formal Bow'];
+  'Kneeling Pointing', 'Picking Up', 'Hip Hop Dancing', 'Rummaging', 'Lifting', 'Cheering', 'Holding Walk', 'Quick Formal Bow'];
 
 export class Thief {
   constructor(outfit = OUTFITS[0]) {
@@ -209,7 +226,8 @@ export class Thief {
     this.mood = { tense: 0, alarm: false };
     this.carry = false; this.carrying = false; this.injured = 0;
     this.aiming = false; this.aimDir = 0; this.blocked = false; this.sitting = false;
-    this.crouch = false; this.hanging = false; this.held = null;
+    this.crouch = false; this.crawl = false; this.hanging = false; this.held = null;
+    this.shimmy = 0;          // 0..1: turned for the shimmy along a pipe
     this.one = null;          // one-off move in progress: { name, left, keep }
     this.ending = null;       // 'busted' | 'won' once the level is over
     this.idleT = 0; this.crouched = false; this.bored = 7 + Math.random() * 5; this.idleAlt = false;
@@ -225,7 +243,7 @@ export class Thief {
       if (!o.isSkinnedMesh || o.userData.outline) return;
       const part = o.userData.part;
       const tint = part === 'hat' ? null : d[part];
-      o.material = partMat(tint, part === 'skin' ? 0.85 : 1, !!d.flat && !!tint);
+      o.material = partMat(asset.maps[part], tint, part === 'skin' ? 0.85 : 1, !!d.flat && !!tint);
       o.castShadow = true;
       o.frustumCulled = false;
       if (part === 'hat' && d.hat) o.visible = false;
@@ -359,7 +377,12 @@ export class Thief {
       return a > 0 ? ['Left Strafe Walking', 1.35] : ['Right Strafe Walking', 1.35];
     }
     if (run) return this.mood.alarm ? ['Fast Run', 3.1] : ['Running', 3.1];
-    if (this.crouch) return ['Crouched Walking', 1.02];
+    if (this.crawl) return ['Crawling', 0.39];        // on his belly through a vent
+    if (this.crouch && this.aiming) {
+      const a = this.aimDir;
+      if (Math.abs(a) > 0.8 && Math.abs(a) < 2.3) return a > 0 ? ['Crouched Sneaking Left', 0.55] : ['Crouched Sneaking Right', 0.55];
+    }
+    if (this.crouch) return ['Crouched Walking', 0.97];
     if (this.carrying) return ['Walking', 1.24];   // upright, the painting held high
     if (this.speed < 1.9) return ['Walking', 1.24]; // easing along
     return this.mood.tense > 0.35 ? ['Sneak Walk', 1.88] : ['Walking', 1.24];   // tiptoeing when it matters
@@ -367,7 +390,7 @@ export class Thief {
 
   update(dt) {
     this.injured = Math.max(0, this.injured - dt);
-    if (!this.ending) this.setCarrying(this.carry || this.hanging);
+    if (!this.ending) this.setCarrying(this.carry);
     if (this.ending) {
       if (this.endNext && (this.endNext[0] -= dt) <= 0) { this.play(this.endNext[1], { fade: 0.4 }); this.endNext = null; }
     } else if (this.mode === 'menu') {
@@ -378,6 +401,11 @@ export class Thief {
       }
     } else if (this.mode !== 'pose') this.think(dt);
     this.mixer.update(dt);
+    // turned sideways for the shimmy along a pipe
+    const sh = this.curName === 'Braced Hang Shimmy' ? 1 : 0;
+    this.shimmy += (sh - this.shimmy) * Math.min(1, dt * 10);
+    this.model.rotation.y = SHIMMY.yaw * this.shimmy;
+    this.model.position.set(SHIMMY.x * SCALE * this.shimmy, SHIMMY.y * SCALE * this.shimmy, 0);
   }
 
   /** Pick the clip for the moment: one-off move, walk / run, or one of the idles. */
@@ -390,9 +418,10 @@ export class Thief {
       else return;
     }
     if (this.hanging) {
-      // hanging from a pipe: arms up (the carry layer), legs dangling
-      this.one = null; this.sitting = false;
-      this.play('Jump', { hold: true, from: HANG_FRAME, fade: 0.2 });
+      // hanging from a pipe; moving along it hand over hand, sideways
+      this.sitting = false;
+      if (moving) this.play('Braced Hang Shimmy', { speed: Math.min(2.6, Math.max(0.8, this.speed / 0.7)), fade: 0.2 });
+      else this.play('Hanging Idle', { fade: 0.3 });
       return;
     }
     if (moving) {

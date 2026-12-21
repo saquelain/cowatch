@@ -1,5 +1,5 @@
-file name = what I searched = real Mixamo name = In Place yes/no
-Swat.fbx (rename to guard.fbx) = swat (character, T-pose, FBX Binary, with skin) = Swat = n/a
+file name = what was searched = Mixamo name = In Place
+guard.fbx (was Swat.fbx) = swat (character, T-pose, FBX Binary, with skin) = Swat = n/a
 Walking.fbx = Walking = Walking = yes
 Pistol Walk.fbx = Pistol Walk = Pistol Walk = yes
 Pistol Idle.fbx = Pistol Idle = Pistol Idle = no (option not offered)
@@ -22,7 +22,7 @@ Kneeling Idle.fbx = Kneeling Idle = Kneeling Idle = no (option not offered)
 Clapping.fbx = Clapping = Clapping = no (option not offered)
 Laughing.fbx = Laughing = Laughing = no (option not offered)
 Angry.fbx = Angry = Angry = no (option not offered)
-Fast Run.fbx = Fast Run = Fast Run = yes
+Fast Run.fbx (saved as Fast Run (1).fbx) = Fast Run = Fast Run = yes
 Idle.fbx = Idle = Idle = no (option not offered)
 
 All animations: FBX Binary, Without Skin, 30 fps, Keyframe Reduction none.

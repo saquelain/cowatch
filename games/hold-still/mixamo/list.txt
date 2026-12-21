@@ -48,3 +48,16 @@ Salute.fbx = Salute = Salute = no
 Praying.fbx = Praying = Praying = no
 Quick Formal Bow.fbx = Bow = Quick Formal Bow = no
 Male Standing Pose.fbx = Hands on hips = Male Standing Pose = no
+Hanging Idle.fbx = Hanging Idle = Hanging Idle = no
+Braced Hang Shimmy.fbx = Braced Hang Shimmy = Braced Hang Shimmy = yes
+Jump To Hang.fbx = Jump To Hang = Jump To Hang = no
+Braced Hang Drop.fbx = Hang Drop = Braced Hang Drop = no
+Crawling.fbx = Crawling = Crawling = yes
+Crawling Backwards.fbx = Crawl Backwards = Crawling Backwards = no
+Standing Melee Attack Downward.fbx = Standing Melee Attack Downward = Standing Melee Attack Downward = no
+Jump Over.fbx = Jump Over = Jump Over = no
+Crouched Sneaking Left.fbx = Crouched Sneaking Left = Crouched Sneaking Left = yes
+Crouched Sneaking Right.fbx = Crouched Sneaking Right = Crouched Sneaking Right = yes
+Rummaging.fbx = Rummaging = Rummaging = no
+Kneeling Pointing.fbx = Kneeling Pointing = Kneeling Pointing = no
+Sprinting Forward Roll.fbx = Sprinting Forward Roll = Sprinting Forward Roll = yes

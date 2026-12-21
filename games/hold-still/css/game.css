@@ -306,7 +306,7 @@ body:not(.touch) #btn-steal small::after { content: ' (E)'; }
 body:not(.touch) #buttons .act-row { position: static; }
 body:not(.touch) #btn-crouch, body:not(.touch) #btn-jump { display: none; }
 #hud-top .chip.gem .ico { color: #7ad7ff; }
-#hud-top .chip.disguise { background: #2f4a8a; color: #fff; }
+#hud-top .chip.disguise { background: #4f7590; color: #fff; }
 #hud-top .chip .ico { width: 18px; height: 18px; vertical-align: -3px; }
 .chip.hidden { display: none !important; }
 .bubble.ko { background: #e9e6f5; color: #6a5a8a; font-size: 22px; }
