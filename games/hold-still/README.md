@@ -68,7 +68,7 @@ js/art.js             canvas art: the masterpieces, filler paintings, pose plaqu
 js/ui.js              HUD, hints, speech bubbles and all pop-ups
 js/audio.js           sound effects and the music sequencer
 js/icons.js           SVG icons (game-icons.net)
-js/vendor/three.min.js three.js r188 + GLTFLoader, SkeletonUtils, BufferGeometryUtils (one ES module)
+js/vendor/three.min.js three.js r187 + GLTFLoader, SkeletonUtils, BufferGeometryUtils (one ES module)
 ```
 
 To change the difficulty, edit `makeLevel()` in `js/levels.js`: pedestal gaps, the `beat` between guard looks,
@@ -86,7 +86,7 @@ export * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 ```
 
 ```bash
-npm install three@0.188.0 esbuild
+npm install three@0.187.0 esbuild
 npx esbuild entry.js --bundle --format=esm --minify --outfile=three.min.js
 ```
 
