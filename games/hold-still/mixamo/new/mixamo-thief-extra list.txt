@@ -1,0 +1,18 @@
+file name = what I searched = real Mixamo name = In Place yes/no
+Hanging Idle.fbx = Hanging Idle = Hanging Idle = no (option not offered)
+Braced Hang Shimmy.fbx = Braced Hang Shimmy = Braced Hang Shimmy = yes
+Jump To Hang.fbx = Jump To Hang = Jump To Hang = no (option not offered)
+Braced Hang Drop.fbx = Hang Drop = Braced Hang Drop = no (option not offered)  [closest match; no exact "Hang Drop"]
+Crawling.fbx = Crawling = Crawling = yes
+Crawling Backwards.fbx = Crawl Backwards = Crawling Backwards = no (option not offered)
+Standing Melee Attack Downward.fbx = Standing Melee Attack Downward = Standing Melee Attack Downward = no (option not offered)
+Jump Over.fbx = Jump Over = Jump Over = no (option not offered)
+Crouched Sneaking Left.fbx = Crouched Sneaking Left = Crouched Sneaking Left = yes
+Crouched Sneaking Right.fbx = Crouched Sneaking Right = Crouched Sneaking Right = yes
+Rummaging.fbx = Rummaging = Rummaging = no (option not offered)
+Kneeling Pointing.fbx = Kneeling Pointing = Kneeling Pointing = no (option not offered)
+Sprinting Forward Roll.fbx = Sprinting Forward Roll = Sprinting Forward Roll = yes
+
+Character used: "The Boss" (Mixamo library), the chubby man in the yellow hat.
+All animations: FBX Binary, Without Skin, 30 fps, Keyframe Reduction none.
+Missing: none (Hang Drop used the closest match).

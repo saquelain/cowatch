@@ -1,0 +1,29 @@
+file name = what I searched = real Mixamo name = In Place yes/no
+Swat.fbx (rename to guard.fbx) = swat (character, T-pose, FBX Binary, with skin) = Swat = n/a
+Walking.fbx = Walking = Walking = yes
+Pistol Walk.fbx = Pistol Walk = Pistol Walk = yes
+Pistol Idle.fbx = Pistol Idle = Pistol Idle = no (option not offered)
+Pistol Run.fbx = Pistol Run = Pistol Run = yes
+Running.fbx = Running = Running = yes
+Looking Around.fbx = Looking Around = Looking Around = no (option not offered)
+Thinking.fbx = Head Scratch / Confused = Thinking = no (option not offered)  [substitute: no Head Scratch or Confused for a human]
+Yelling.fbx = Yelling = Yelling = no (option not offered)
+Pointing Forward.fbx = Pointing Forward = Pointing Forward = no (option not offered)
+Knocked Out.fbx = Knocked Out = Knocked Out = no (option not offered)
+Getting Up.fbx = Getting Up = Getting Up = no (option not offered)
+Dizzy Idle.fbx = Dizzy Idle = Dizzy Idle = no (option not offered)
+Sitting Idle.fbx = Sitting Idle = Sitting Idle = no (option not offered)
+Sleeping Idle.fbx = Sleeping Idle = Sleeping Idle = no (option not offered)
+Texting While Standing.fbx = Texting While Standing = Texting While Standing = no (option not offered)
+Drinking.fbx = Drinking = Drinking = no (option not offered)
+Yawn.fbx = Yawn = Yawn = no (option not offered)
+Bashful.fbx = Embarrassed / Shy = Bashful = no (option not offered)  [substitute: "Embarrassed" not found; "Shy" gave Bashful]
+Kneeling Idle.fbx = Kneeling Idle = Kneeling Idle = no (option not offered)
+Clapping.fbx = Clapping = Clapping = no (option not offered)
+Laughing.fbx = Laughing = Laughing = no (option not offered)
+Angry.fbx = Angry = Angry = no (option not offered)
+Fast Run.fbx = Fast Run = Fast Run = yes
+Idle.fbx = Idle = Idle = no (option not offered)
+
+All animations: FBX Binary, Without Skin, 30 fps, Keyframe Reduction none.
+Missing: Head Scratch, Confused, Embarrassed (substitutes used above).
