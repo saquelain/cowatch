@@ -22,7 +22,7 @@ const LEVEL_DEFS = [
     intro: { title: 'Welcome, thief!', text: 'Sneak through the museum, steal the masterpiece and get back out the door. Guards see what their flashlight sees. Stay out of the light, or hide in plain sight: stand on a pedestal and strike the pose on its sign.' },
     map: [
       '#################',
-      '#.....#.........#',
+      '#.....#.......b.#',
       '#..M..#..$..C...#',
       '#.....#.........#',
       '#..P......P..o..#',
@@ -30,7 +30,7 @@ const LEVEL_DEFS = [
       '###.#####.#######',
       '#...............#',
       '#.O...P....p..$.#',
-      '#.o.............#',
+      '#.o.b...........#',
       '########S########',
     ],
     guards: [
@@ -53,7 +53,7 @@ const LEVEL_DEFS = [
       '#.................#',
       '#..P..C.....C..P..#',
       '#.................#',
-      '#.$.p...o...p...o.#',
+      '#.$.p.b.o...p...o.#',
       '#########S#########',
     ],
     guards: [
@@ -64,7 +64,7 @@ const LEVEL_DEFS = [
   },
   {
     name: 'Eyes Everywhere', theme: 'egypt', target: 'banana', stones: 2,
-    poses: ['victory', 'flex', 'teapot'],
+    poses: ['victory', 'flex', 'tango'],
     intro: { title: 'Security cameras', text: 'Cameras sweep a red beam across the floor. If it catches you, guards come running to check. Freeze in a correct pose on a pedestal and the camera only sees a statue.' },
     map: [
       '#####################',
@@ -77,7 +77,7 @@ const LEVEL_DEFS = [
       '#...................#',
       '#.C.C.C...O...C.C.C.#',
       '#...................#',
-      '#..P....o...o....P..#',
+      '#..P....o...o.b..P..#',
       '#.$...............$.#',
       '##########S##########',
     ],
@@ -89,7 +89,7 @@ const LEVEL_DEFS = [
   },
   {
     name: 'Tomb of the Toast', theme: 'egypt', target: 'toast', stones: 2,
-    poses: ['flex', 'teapot', 'dab', 'egyptian'],
+    poses: ['flex', 'tango', 'disco', 'ballerina'],
     intro: { title: 'Desert Wing', text: 'Three guards tonight. Plants and statues block their view: use them as cover.' },
     map: [
       '#####################',
@@ -102,7 +102,7 @@ const LEVEL_DEFS = [
       '#.O..p..O...O..p..O.#',
       '#...................#',
       '####.###.....###.####',
-      '#...o..#..P..#..o...#',
+      '#.b.o..#..P..#..o...#',
       '#..P...#.....#...P..#',
       '##########S##########',
     ],
@@ -115,7 +115,7 @@ const LEVEL_DEFS = [
   },
   {
     name: 'The Glass House', theme: 'modern', target: 'pizza', stones: 2,
-    poses: ['victory', 'dab', 'hero', 'teapot'],
+    poses: ['victory', 'pitcher', 'hero', 'disco'],
     intro: { title: 'The Modern Wing', text: 'Glass cases stop you, but not the guards’ eyes. Plan your route.' },
     map: [
       '#####################',
@@ -129,7 +129,7 @@ const LEVEL_DEFS = [
       '#.$.C..P..#..C...o..#',
       '#.........#.........#',
       '#..o..C.......C..$..#',
-      '#...................#',
+      '#...b...............#',
       '##########S##########',
     ],
     guards: [
@@ -141,7 +141,7 @@ const LEVEL_DEFS = [
   },
   {
     name: 'The Grand Finale', theme: 'classic', target: 'goose', stones: 3,
-    poses: ['thinker', 'hero', 'ballerina', 'dab'],
+    poses: ['thinker', 'ballerina', 'pitcher', 'hero'],
     intro: { title: 'The big one', text: 'Four guards and three cameras guard the Scream of the Goose. Take your time.' },
     map: [
       '#######################',
@@ -157,7 +157,7 @@ const LEVEL_DEFS = [
       '#...P...............o.#',
       '#.C...C.....p.....C...#',
       '#.....o...P.....P...$.#',
-      '#.....................#',
+      '#...b.................#',
       '###########S###########',
     ],
     guards: [

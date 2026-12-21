@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- Serve the repo root's games/ folder and three@0.187.0 as /three/, open this page, then call window.run(). -->
+<html><body><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
+import { convert } from './convert-mixamo.mjs';
+window.run = async (files) => {
+  const { glb, anim, log } = await convert(THREE, FBXLoader, GLTFExporter, BGU, '../mixamo/', files);
+  const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  return { glb: b64(glb), anim: b64(anim), log };
+};
+window.ready = true;
+</script></body></html>

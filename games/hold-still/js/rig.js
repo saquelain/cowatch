@@ -1,9 +1,8 @@
 /*
  * Characters for Hold Still!
  *
- * Built-in "mannequin" characters made of rounded parts with ink outlines, posed by joints.
- * Every character exposes the same small interface, so a Mixamo model (GLB + AnimationMixer)
- * can replace the mannequin later without touching the gameplay code:
+ * Built-in "mannequin" characters made of rounded parts with ink outlines, posed by joints:
+ * the guards, and the thief if the Mixamo model (actor.js) cannot load. Both share this interface:
  *
  *   ch.root                      THREE.Group placed in the world (feet at y = 0, facing +Z)
  *   ch.setPose(name)             snap towards a named pose from POSES
@@ -20,7 +19,7 @@ const D2R = Math.PI / 180;
 // ---------------------------------------------------------------------------
 // Materials
 let gradient = null;
-function toonGradient() {
+export function toonGradient() {
   if (gradient) return gradient;
   const data = new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]);
   gradient = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
@@ -90,6 +89,62 @@ export function fabric(kind, a, b) {
   t.magFilter = THREE.NearestFilter;
   texCache.set(key, t);
   return t;
+}
+
+/** A hat (rig units: the mannequin head's centre at 0, hat sitting on top). */
+export function buildHat(type, color) {
+  const c = toon(new THREE.Color(color));
+  const g = new THREE.Group(); g.position.y = 0.2; g.scale.setScalar(1.09);
+  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  if (type === 'beanie') {
+    const cap = add(part(new THREE.SphereGeometry(0.228, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), c), 0, 0.03, 0);
+    cap.scale.set(1, 0.9, 1);
+    add(part(new THREE.TorusGeometry(0.215, 0.04, 8, 24), c), 0, 0.05, 0).rotation.x = Math.PI / 2;
+  } else if (type === 'tophat') {
+    add(part(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 28), c), 0, 0.16, 0);
+    add(part(new THREE.CylinderGeometry(0.19, 0.2, 0.34, 24), c), 0, 0.33, 0);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.06, 24), toon(0xc8343f)), 0, 0.2, 0);
+  } else if (type === 'pirate') {
+    const h = add(part(new THREE.CylinderGeometry(0.2, 0.25, 0.2, 3), c), 0, 0.22, 0); h.rotation.y = Math.PI / 6;
+    add(part(new THREE.CylinderGeometry(0.4, 0.42, 0.05, 3), c), 0, 0.14, 0).rotation.y = Math.PI / 6 + Math.PI / 3;
+    add(new THREE.Mesh(sphere(0.045), toon(0xffffff)), 0, 0.24, 0.17);
+  } else if (type === 'chef') {
+    add(part(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 24), c), 0, 0.17, 0);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(part(sphere(0.13), c), Math.cos(a) * 0.12, 0.33, Math.sin(a) * 0.12); }
+    add(part(sphere(0.15), c), 0, 0.38, 0);
+  } else if (type === 'cone') {
+    add(part(new THREE.ConeGeometry(0.24, 0.55, 24), c), 0, 0.37, 0);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.185, 0.08, 24), toon(0xffffff)), 0, 0.34, 0);
+    add(part(new THREE.BoxGeometry(0.5, 0.04, 0.5), c), 0, 0.12, 0);
+  } else if (type === 'party') {
+    add(part(new THREE.ConeGeometry(0.16, 0.42, 20), toon(0xffffff, fabric('stripes', color, '#ffe36b'))), 0, 0.34, 0).rotation.z = 0.15;
+    add(part(sphere(0.06), toon(0xff6fae)), -0.03, 0.56, 0);
+  } else if (type === 'viking') {
+    add(part(new THREE.SphereGeometry(0.235, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), c), 0, 0.03, 0);
+    for (const s of [-1, 1]) {
+      const h = add(part(new THREE.ConeGeometry(0.06, 0.3, 12), toon(0xfff3d6)), s * 0.25, 0.17, 0);
+      h.rotation.z = -s * 0.9;
+    }
+  } else if (type === 'crown') {
+    add(part(new THREE.CylinderGeometry(0.19, 0.17, 0.12, 20, 1, true), c), 0, 0.15, 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(part(new THREE.ConeGeometry(0.04, 0.12, 8), c), Math.cos(a) * 0.17, 0.26, Math.sin(a) * 0.17); }
+    add(new THREE.Mesh(sphere(0.04), toon(0xe0344a)), 0, 0.17, 0.19);
+  } else if (type === 'banana') {
+    const tip = add(part(new THREE.ConeGeometry(0.1, 0.3, 14), c), 0, 0.28, -0.02); tip.rotation.x = -0.35;
+    add(part(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 8), toon(0x6a4a2a)), 0, 0.44, -0.08);
+  } else if (type === 'cap') {
+    add(part(new THREE.CylinderGeometry(0.22, 0.235, 0.14, 24), c), 0, 0.1, 0);
+    const top = add(part(new THREE.CylinderGeometry(0.26, 0.22, 0.06, 24), c), 0, 0.19, 0.01);
+    top.scale.z = 1.05;
+    const brim = add(part(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 20, 1, false, -Math.PI / 2, Math.PI), toon(0x151f3c)), 0, 0.05, 0.16);
+    brim.scale.set(1.2, 1, 1);
+    add(new THREE.Mesh(sphere(0.04), toon(0xffc93c)), 0, 0.12, 0.225).scale.set(1, 1, 0.4);
+  } else if (type === 'kidcap') {
+    add(part(new THREE.SphereGeometry(0.225, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), c), 0, 0.03, 0);
+    const brim = add(part(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 20, 1, false, -Math.PI / 2, Math.PI), c), 0, 0.05, 0.15);
+    brim.scale.set(1.1, 1, 1.3);
+  }
+  return g;
 }
 
 // ---------------------------------------------------------------------------
@@ -373,59 +428,7 @@ export class Mannequin {
     this.mouth = mouth; this.mouthO = oh;
   }
 
-  hat(head, type, color) {
-    const c = toon(new THREE.Color(color));
-    const g = new THREE.Group(); g.position.y = 0.2; g.scale.setScalar(1.09); head.add(g);
-    const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
-    if (type === 'beanie') {
-      const cap = add(part(new THREE.SphereGeometry(0.228, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), c), 0, 0.03, 0);
-      cap.scale.set(1, 0.9, 1);
-      add(part(new THREE.TorusGeometry(0.215, 0.04, 8, 24), c), 0, 0.05, 0).rotation.x = Math.PI / 2;
-    } else if (type === 'tophat') {
-      add(part(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 28), c), 0, 0.16, 0);
-      add(part(new THREE.CylinderGeometry(0.19, 0.2, 0.34, 24), c), 0, 0.33, 0);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.06, 24), toon(0xc8343f)), 0, 0.2, 0);
-    } else if (type === 'pirate') {
-      const h = add(part(new THREE.CylinderGeometry(0.2, 0.25, 0.2, 3), c), 0, 0.22, 0); h.rotation.y = Math.PI / 6;
-      add(part(new THREE.CylinderGeometry(0.4, 0.42, 0.05, 3), c), 0, 0.14, 0).rotation.y = Math.PI / 6 + Math.PI / 3;
-      add(new THREE.Mesh(sphere(0.045), toon(0xffffff)), 0, 0.24, 0.17);
-    } else if (type === 'chef') {
-      add(part(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 24), c), 0, 0.17, 0);
-      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(part(sphere(0.13), c), Math.cos(a) * 0.12, 0.33, Math.sin(a) * 0.12); }
-      add(part(sphere(0.15), c), 0, 0.38, 0);
-    } else if (type === 'cone') {
-      add(part(new THREE.ConeGeometry(0.24, 0.55, 24), c), 0, 0.37, 0);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.185, 0.08, 24), toon(0xffffff)), 0, 0.34, 0);
-      add(part(new THREE.BoxGeometry(0.5, 0.04, 0.5), c), 0, 0.12, 0);
-    } else if (type === 'party') {
-      add(part(new THREE.ConeGeometry(0.16, 0.42, 20), toon(0xffffff, fabric('stripes', color, '#ffe36b'))), 0, 0.34, 0).rotation.z = 0.15;
-      add(part(sphere(0.06), toon(0xff6fae)), -0.03, 0.56, 0);
-    } else if (type === 'viking') {
-      add(part(new THREE.SphereGeometry(0.235, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), c), 0, 0.03, 0);
-      for (const s of [-1, 1]) {
-        const h = add(part(new THREE.ConeGeometry(0.06, 0.3, 12), toon(0xfff3d6)), s * 0.25, 0.17, 0);
-        h.rotation.z = -s * 0.9;
-      }
-    } else if (type === 'crown') {
-      add(part(new THREE.CylinderGeometry(0.19, 0.17, 0.12, 20, 1, true), c), 0, 0.15, 0);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(part(new THREE.ConeGeometry(0.04, 0.12, 8), c), Math.cos(a) * 0.17, 0.26, Math.sin(a) * 0.17); }
-      add(new THREE.Mesh(sphere(0.04), toon(0xe0344a)), 0, 0.17, 0.19);
-    } else if (type === 'banana') {
-      const tip = add(part(new THREE.ConeGeometry(0.1, 0.3, 14), c), 0, 0.28, -0.02); tip.rotation.x = -0.35;
-      add(part(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 8), toon(0x6a4a2a)), 0, 0.44, -0.08);
-    } else if (type === 'cap') {
-      add(part(new THREE.CylinderGeometry(0.22, 0.235, 0.14, 24), c), 0, 0.1, 0);
-      const top = add(part(new THREE.CylinderGeometry(0.26, 0.22, 0.06, 24), c), 0, 0.19, 0.01);
-      top.scale.z = 1.05;
-      const brim = add(part(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 20, 1, false, -Math.PI / 2, Math.PI), toon(0x151f3c)), 0, 0.05, 0.16);
-      brim.scale.set(1.2, 1, 1);
-      add(new THREE.Mesh(sphere(0.04), toon(0xffc93c)), 0, 0.12, 0.225).scale.set(1, 1, 0.4);
-    } else if (type === 'kidcap') {
-      add(part(new THREE.SphereGeometry(0.225, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), c), 0, 0.03, 0);
-      const brim = add(part(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 20, 1, false, -Math.PI / 2, Math.PI), c), 0, 0.05, 0.15);
-      brim.scale.set(1.1, 1, 1.3);
-    }
-  }
+  hat(head, type, color) { head.add(buildHat(type, color)); }
 
   // ---- posing --------------------------------------------------------------
   /** Fill `out` (joint -> quaternion) and return the hip drop for a pose. */
@@ -470,6 +473,7 @@ export class Mannequin {
   }
 
   setPose(name, instant = false) {
+    if (typeof name === 'string' && !POSES[name]) name = 'victory'; // a Mixamo-only statue pose
     this.poseName = name;
     this.mode = 'pose';
     this.dstDrop = this.solve(name, this.dst);

@@ -10,6 +10,7 @@
  */
 import * as THREE from './three-shim.js';
 import { Mannequin, OUTFITS, toon, part } from './rig.js';
+import { Thief, thiefReady } from './actor.js';
 import { buildWorld, viewFan, tx, tz, WALL_H } from './world.js';
 import { TILE } from './levels.js';
 
@@ -393,12 +394,13 @@ export class Game {
     scene.fog = new THREE.Fog(this.world.theme.bg, 18, 46);
 
     const outfit = OUTFITS.find(o => o.id === outfitId) || OUTFITS[0];
-    const ch = new Mannequin('thief', outfit);
+    const ch = thiefReady() ? new Thief(outfit) : new Mannequin('thief', outfit);
     scene.add(ch.root);
     const [sc, sr] = level.start;
     this.player = {
       ch, x: tx(sc), z: tz(sr) - T * 0.75, y: 0, yaw: Math.PI, moving: false, running: false, speed: 0,
       posing: null, spot: -1, stillT: 0, carry: false, stones: level.startStones, noiseT: 0, stepT: 0,
+      lastSpot: -1, blockT: 0, stunT: 0, bonkCool: 0, sit: null,
     };
     this.player.safe = { x: this.player.x, z: this.player.z };
     this.guards = level.guards.map((c, i) => new Guard(c, this, i));
@@ -407,7 +409,7 @@ export class Game {
     this.coins = 0; this.lootTaken = 0;
     this.time = 0; this.playTime = 0; this.endT = 0; this.ended = false;
     this.alarm = false; this.everChased = false; this.stealT = 0; this.stealing = false; this.aiming = false;
-    this.hidden = false; this.safeT = 0; this.flags = {};
+    this.hidden = false; this.safeT = 0; this.flags = {}; this.celebrating = false;
     this.input = { x: 0, y: 0, run: false };
     // aim marker for stones
     this.aimRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 28), new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.85, depthWrite: false }));
@@ -422,11 +424,13 @@ export class Game {
       this.state = 'menu';
       const sp = this.world.spots[0];
       const p = this.player;
-      p.x = sp.x; p.z = sp.z; p.y = 0.26; p.yaw = 0.5; p.posing = 'thinker';
-      ch.setPose('thinker', true);
+      p.x = sp.x; p.z = sp.z; p.y = 0.26; p.yaw = 0.5;
+      // the Mixamo thief shows off his moves on the title screen; the mannequin just poses
+      if (ch.act) ch.setMode('menu'); else { p.posing = 'thinker'; ch.setPose('thinker', true); }
     } else {
       this.state = 'intro';
       this.introT = 0;
+      if (ch.act) ch.act('look'); // sneaking in: a nervous look around
     }
     this.placePlayer();
     this.snapCamera();
@@ -464,7 +468,7 @@ export class Game {
   action(on) {
     // hold to steal
     this.stealing = on && this.canSteal();
-    if (!this.stealing) this.stealT = 0;
+    if (!this.stealing) { if (this.stealT > 0 && this.player.ch.cancel) this.player.ch.cancel('steal'); this.stealT = 0; }
   }
   aim(on) {
     if (this.state !== 'play') { this.aiming = false; return; }
@@ -479,13 +483,20 @@ export class Game {
       if (g.state === 'chase' || g.state === 'alert') continue;
       if (Math.hypot(g.x - x, g.z - z) < radius) { g.investigate(x, z, why); heard++; }
     }
-    if (heard && why === 'noise') this.audio.play('huh');
+    if (heard && why === 'noise') {
+      this.audio.play('huh');
+      // the stone worked: a quiet chuckle, if the thief is standing still out of trouble
+      const p = this.player;
+      if (this.state === 'play' && p.ch.act && !p.moving && !p.posing && !p.carry && this.tension < 0.5) p.ch.act('laugh');
+    }
     return heard;
   }
   onLost() { this.audio.play('huh'); }
   spotted(g) {
     g.state = 'chase'; g.lostT = 0; g.route = null;
     g.ch.surprised(true);
+    const p = this.player;
+    if (p.ch.act && !p.moving && !p.posing) p.ch.act('surprised');
     if (!this.everChased) this.ui.onFirstChase();
     this.everChased = true;
     this.audio.play('spotted');
@@ -532,20 +543,38 @@ export class Game {
     const rx = Math.cos(this.cam.yaw), rz = -Math.sin(this.cam.yaw);
     let mx = fx * inp.y + rx * inp.x, mz = fz * inp.y + rz * inp.x;
     const mag = Math.min(1, Math.hypot(mx, mz));
-    const wants = mag > 0.12 && !this.stealing;
+    p.stunT = Math.max(0, p.stunT - dt); p.bonkCool = Math.max(0, p.bonkCool - dt);
+    const wants = mag > 0.12 && !this.stealing && !p.stunT;
+    const aiming = this.aiming && p.stones > 0 && !(inp.run && wants); // no aiming on the run
+    const aimYaw = this.cam.yaw + Math.PI;
     const running = wants && inp.run;
-    const speed = wants ? (running ? RUN : WALK * Math.max(0.45, mag)) : 0;
+    // aiming a stone is a careful side-step; after being caught the thief limps for a while
+    const speed = wants ? (running ? RUN : WALK * Math.max(0.45, mag) * (aiming ? 0.6 : 1) * (ch.injured > 0 ? 0.55 : 1)) : 0;
     p.speed += (speed - p.speed) * Math.min(1, dt * 12);
     const ox = p.x, oz = p.z;
     if (wants) {
       const l = Math.hypot(mx, mz); mx /= l; mz /= l;
       p.x += mx * p.speed * dt; p.z += mz * p.speed * dt;
-      p.yaw += angleDiff(Math.atan2(mx, mz), p.yaw) * Math.min(1, dt * 12);
+      const moveYaw = Math.atan2(mx, mz);
+      // aiming a stone: keep facing the target and side-step / back-pedal
+      p.yaw += angleDiff(aiming ? aimYaw : moveYaw, p.yaw) * Math.min(1, dt * 12);
+      ch.aimDir = angleDiff(moveYaw, p.yaw);
       if (p.posing) this.unpose();
-    }
+      if (p.sit) { p.sit = null; p.rise = 0.35; } // get up off the bench
+    } else if (aiming && !p.posing) p.yaw += angleDiff(aimYaw, p.yaw) * Math.min(1, dt * 12);
+    ch.aiming = aiming && !p.posing;
     const pos = { x: p.x, z: p.z }; this.grid.collide(pos, RADIUS); p.x = pos.x; p.z = pos.z;
-    p.moving = Math.hypot(p.x - ox, p.z - oz) > 0.004 && wants;
+    const got = Math.hypot(p.x - ox, p.z - oz);
+    p.moving = got > 0.004 && wants;
     p.running = running && p.moving;
+    // walking into a wall: push against it; running into one: a pratfall (and a noise)
+    p.blockT = wants && p.speed * dt > 0.01 && got < p.speed * dt * 0.3 ? p.blockT + dt : 0;
+    ch.blocked = p.blockT > 0.35;
+    if (ch.act && running && p.speed > 4 && p.blockT > 0.1 && !p.bonkCool) {
+      ch.act('bonk'); p.stunT = 1.6; p.bonkCool = 4; p.speed = 0;
+      this.audio.play('bonk');
+      this.noise(p.x, p.z, 5, 'steps');
+    }
     p.stillT = p.moving ? 0 : p.stillT + dt;
     // pedestals: step close and you hop up
     const spots = this.world.spots;
@@ -556,7 +585,18 @@ export class Game {
       p.x += (s.x - p.x) * Math.min(1, dt * 10); p.z += (s.z - p.z) * Math.min(1, dt * 10);
     }
     p.y += ((p.spot >= 0 ? 0.26 : 0) - p.y) * Math.min(1, dt * 14);
-    if (!p.posing && !this.stealing && !p.throwT) ch.setMode(p.moving ? (running ? 'run' : 'walk') : 'idle', p.speed);
+    if (ch.act && p.spot >= 0 && p.lastSpot < 0 && p.moving) ch.act('jump'); // hop up onto the pedestal
+    p.lastSpot = p.spot;
+    // a bench nearby and nothing going on: take a seat
+    if (ch.act && !wants && !p.sit && !p.posing && !p.carry && !aiming && p.stillT > 2.5 && this.tension < 0.2) {
+      const b = this.world.benches.find(b => Math.abs(p.x - b.x) < 1.1 && Math.abs(p.z - b.z) < 1.05);
+      if (b) {
+        const side = p.z > b.z ? 1 : -1;
+        p.sit = { x: b.x + Math.max(-0.5, Math.min(0.5, p.x - b.x)), z: b.z + side * 0.06, yaw: side > 0 ? 0 : Math.PI };
+      }
+    }
+    ch.sitting = !!p.sit;
+    if (!p.posing && !this.stealing && !p.throwT) ch.setMode(p.moving || (ch.blocked && !running) ? (running ? 'run' : 'walk') : 'idle', p.speed);
     if (p.throwT) { p.throwT = Math.max(0, p.throwT - dt); if (!p.throwT && !p.posing) ch.setMode('idle'); }
     if (p.posing) p.yaw += angleDiff(this.cam.yaw, p.yaw) * Math.min(1, dt * 10); // statues face the visitors (the camera)
     ch.carry = p.carry;
@@ -577,27 +617,35 @@ export class Game {
     if (this.stealing && this.canSteal()) {
       const tp = this.world.targetPos;
       p.yaw += angleDiff(Math.atan2(tp.x - p.x, tp.z - 0.9 - p.z), p.yaw) * Math.min(1, dt * 10);
-      if (this.stealT === 0) ch.setPose('carry');
+      if (this.stealT === 0) { if (ch.act) ch.act('steal'); else ch.setPose('carry'); }
       this.stealT += dt;
       if (this.stealT >= 0.9) this.steal();
     } else if (this.stealT > 0) { this.stealT = 0; }
-    if (p.carry) {
-      const t = this.world.target;
-      t.position.lerp(v3.set(p.x, p.y + 2.45, p.z), Math.min(1, dt * 14));
-      t.rotation.set(0, p.yaw, Math.sin(this.time * 9) * (p.moving ? 0.06 : 0.02));
-    }
     // escape!
     if (p.carry && Math.hypot(p.x - this.world.exitPos.x, p.z - this.world.exitPos.z) < 1.1) this.win();
     // remember a safe spot for the second chance
     this.safeT -= dt;
     if (this.safeT <= 0 && !this.guards.some(g => g.meter > 0.15 || g.state === 'chase')) { this.safeT = 1; p.safe = { x: p.x, z: p.z }; }
-    this.placePlayer();
+    if (ch.mood) { ch.mood.tense = this.tension; ch.mood.alarm = this.alarm; }
+    this.placePlayer(dt);
     ch.update(dt);
+    if (p.carry) {
+      // the painting rides in the thief's raised hands
+      const t = this.world.target;
+      if (ch.handsWorld) { ch.handsWorld(v3); v3.y += 0.72; } else v3.set(p.x, p.y + 2.45, p.z);
+      t.position.lerp(v3, Math.min(1, dt * 20));
+      t.rotation.set(0, p.yaw, Math.sin(this.time * 9) * (p.moving ? 0.05 : 0.015));
+    }
   }
-  placePlayer() {
-    const p = this.player;
-    p.ch.root.position.set(p.x, p.y, p.z);
-    p.ch.root.rotation.y = p.yaw;
+  /** Move the character to the player's spot (eased into a bench seat when sitting). */
+  placePlayer(dt = 0) {
+    const p = this.player, r = p.ch.root;
+    const x = p.sit ? p.sit.x : p.x, z = p.sit ? p.sit.z : p.z, y = p.sit ? 0.17 : p.y, yaw = p.sit ? p.sit.yaw : p.yaw;
+    if (!dt) { r.position.set(x, y, z); r.rotation.y = yaw; return; }
+    p.rise = Math.max(0, (p.rise || 0) - dt);
+    const k = p.sit || p.rise ? Math.min(1, dt * 10) : 1;
+    r.position.set(lerp(r.position.x, x, k), p.sit ? lerp(r.position.y, y, k) : y, lerp(r.position.z, z, k));
+    r.rotation.y += angleDiff(yaw, r.rotation.y) * (p.sit ? k : 1);
   }
   steal() {
     const p = this.player;
@@ -692,7 +740,7 @@ export class Game {
     const dist = Math.hypot(to.x - from.x, to.z - from.z);
     this.projectiles.push({ mesh, from, to, t: 0, dur: 0.45 + dist * 0.045, h: 1.2 + dist * 0.12 });
     p.yaw = Math.atan2(to.x - p.x, to.z - p.z);
-    if (!p.posing) { p.ch.setPose('point'); p.throwT = 0.35; }
+    if (!p.posing) { if (p.ch.act) p.ch.act('throw'); else p.ch.setPose('point'); p.throwT = 0.35; }
     this.audio.play('throw');
     this.flags.thrown = true;
   }
@@ -755,7 +803,8 @@ export class Game {
   revive() {
     const p = this.player;
     p.ch.surprised(false); p.ch.setMode('idle');
-    p.posing = null;
+    if (p.ch.reset) p.ch.reset(); // back up, limping a little
+    p.posing = null; p.sit = null; p.stunT = 0;
     p.x = p.safe.x; p.z = p.safe.z; p.y = 0;
     this.guards.forEach(g => g.reset());
     this.state = 'play';
@@ -777,7 +826,22 @@ export class Game {
   updateEnding(dt) {
     this.endT += dt;
     const p = this.player;
-    if (this.state === 'won') {
+    if (this.state === 'won' && p.ch.celebrate) {
+      // made it: put the painting down, turn to the camera and dance
+      if (!this.celebrating) {
+        this.celebrating = true;
+        p.carry = false; p.sit = null;
+        p.ch.celebrate();
+        const yaw = this.cam.yaw, t = this.world.target;
+        t.position.set(p.x + Math.cos(yaw) * 1.15, 0.84, p.z - Math.sin(yaw) * 1.15);
+        t.rotation.set(-0.1, yaw - 0.35, 0);
+      }
+      p.yaw += angleDiff(this.cam.yaw, p.yaw) * Math.min(1, dt * 6);
+      p.y += (0 - p.y) * Math.min(1, dt * 10);
+      p.ch.update(dt);
+      this.placePlayer();
+      if (this.endT > 3.2 && !this.ended) { this.ended = true; this.ui.showWin(this.results()); }
+    } else if (this.state === 'won') {
       // out of the door with the painting held high
       p.yaw += angleDiff(0, p.yaw) * Math.min(1, dt * 8);
       p.z += RUN * 0.8 * dt;

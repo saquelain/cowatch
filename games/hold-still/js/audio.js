@@ -15,6 +15,13 @@ S.define({
   pose() { S.tone(660, 0.07, { type: 'square', vol: 0.035 }); S.tone(990, 0.12, { type: 'triangle', vol: 0.06, when: 0.05 }); },
   pickup() { S.noise(0.06, { vol: 0.12, from: 3000, to: 1200, type: 'bandpass' }); S.tone(520, 0.08, { type: 'triangle', vol: 0.05, when: 0.04 }); },
   coin: { minGap: 40, play() { S.tone(1320, 0.05, { type: 'square', vol: 0.04 }); S.tone(1980, 0.12, { type: 'square', vol: 0.035, when: 0.05 }); } },
+  bonk() {
+    // a thud into the wall, a wobble and a groan
+    S.noise(0.18, { vol: 0.3, from: 700, to: 60 });
+    S.tone(110, 0.25, { type: 'sine', vol: 0.2, slide: 55 });
+    S.tone(520, 0.5, { type: 'triangle', vol: 0.05, when: 0.12, slide: 300 });
+    S.tone(180, 0.45, { type: 'sawtooth', vol: 0.035, when: 0.5, slide: 120 });
+  },
   throw() { S.noise(0.2, { vol: 0.09, from: 600, to: 2400, type: 'bandpass' }); },
   clink() {
     S.tone(2200, 0.06, { type: 'square', vol: 0.05 }); S.tone(1650, 0.09, { type: 'triangle', vol: 0.06, when: 0.07 });

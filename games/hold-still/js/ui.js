@@ -4,7 +4,8 @@
  * levels, disguises, settings).
  */
 import * as THREE from './three-shim.js';
-import { POSES, OUTFITS } from './rig.js';
+import { OUTFITS } from './rig.js';
+import { poseLabel } from './actor.js';
 import { drawMasterpiece } from './art.js';
 import { WINGS, LEVEL_COUNT, INTROS, TILE } from './levels.js';
 
@@ -38,7 +39,7 @@ export class UI {
     box.innerHTML = '';
     this.poseBtns = {};
     level.poses.forEach((name, i) => {
-      const b = el('button', 'pose-btn', `<kbd>${i + 1}</kbd><img src="${this.app.icons.silURL[name]}" alt=""><span>${POSES[name].label.replace(/^The /, '')}</span>`);
+      const b = el('button', 'pose-btn', `<kbd>${i + 1}</kbd><img src="${this.app.icons.silURL[name]}" alt=""><span>${poseLabel(name).replace(/^The /, '')}</span>`);
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.app.game.pose(name); });
       box.appendChild(b);
       this.poseBtns[name] = b;
@@ -284,7 +285,7 @@ export class UI {
       else return this.setHint(isTouch ? 'Left thumb: sneak\nDrag on the right: look around' : (document.pointerLockElement ? 'WASD: sneak · Shift: run\nMove the mouse: look around' : 'Click to look around with the mouse\nWASD: sneak · Shift: run'));
     }
     if (p.spot >= 0 && !g.hidden) {
-      const pose = POSES[g.world.spots[p.spot].pose].label.toUpperCase();
+      const pose = poseLabel(g.world.spots[p.spot].pose).toUpperCase();
       return this.setHint(isTouch ? `Tap ${pose} to become a statue` : `Press ${g.level.poses.indexOf(g.world.spots[p.spot].pose) + 1} (${pose}) to become a statue`);
     }
     if (g.hidden) return this.setHint('You are a statue. Don’t move!');

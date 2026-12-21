@@ -6,7 +6,8 @@
  */
 import * as THREE from './three-shim.js';
 import { BufferGeometryUtils } from './three-shim.js';
-import { toon, part, Mannequin, STATUE_POSES, POSES, INK } from './rig.js';
+import { toon, part, Mannequin, STATUE_POSES as MANNEQUIN_POSES, INK } from './rig.js';
+import { thiefReady, statueGeometry, STATUE_POSES, poseLabel } from './actor.js';
 import { drawFiller, drawMasterpiece, drawPlaque, drawTiles } from './art.js';
 import { TILE } from './levels.js';
 
@@ -166,18 +167,20 @@ export function buildWorld(level, { silhouettes }) {
   const caseMat = toon(0x3a3440), goldMat = toon(0xf0b93a);
   const glassMat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, depthWrite: false });
   const benchMat = toon(0x6b4630);
-  const spots = [], stones = [], loot = [];
+  const spots = [], stones = [], loot = [], benches = [];
   const plaqueTex = {};
   const gemGeo = new THREE.OctahedronGeometry(0.22, 0), gemMats = [0x5ee0ff, 0xff5ea8, 0x7dff7a, 0xffd23c].map(c => new THREE.MeshToonMaterial({ color: c, emissive: c, emissiveIntensity: 0.45 }));
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = grid[r][c], x = tx(c), z = tz(r);
     if (ch === 'O') {
       const pl = part(new THREE.BoxGeometry(1.15, 0.9, 1.15), plinthMat, { outline: 0.02 }); pl.position.set(x, 0.45, z); pl.castShadow = true; statics.add(pl);
-      const st = new Mannequin('statue');
-      st.setPose(STATUE_POSES[Math.floor(rand() * STATUE_POSES.length)], true);
-      st.root.position.set(x, 0.9, z); st.root.rotation.y = [0, Math.PI / 2, -Math.PI / 2, Math.PI][Math.floor(rand() * 4)];
-      st.root.traverse(o => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; });
-      statics.add(st.root);
+      // a marble statue of... the thief himself, in one of the poses (or the mannequin as a fallback)
+      let st;
+      if (thiefReady()) st = part(statueGeometry(STATUE_POSES[Math.floor(rand() * STATUE_POSES.length)]), marble, { outline: 0.016 });
+      else { const m = new Mannequin('statue'); m.setPose(MANNEQUIN_POSES[Math.floor(rand() * MANNEQUIN_POSES.length)], true); st = m.root; }
+      st.position.set(x, 0.9, z); st.rotation.y = [0, Math.PI / 2, -Math.PI / 2, Math.PI][Math.floor(rand() * 4)];
+      st.traverse(o => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; });
+      statics.add(st);
     } else if (ch === 'p') {
       const pot = part(new THREE.CylinderGeometry(0.42, 0.32, 0.7, 14), potMat); pot.position.set(x, 0.35, z); pot.castShadow = true; statics.add(pot);
       for (let i = 0; i < 6; i++) {
@@ -191,6 +194,7 @@ export function buildWorld(level, { silhouettes }) {
       const pts = [[0, 0], [0.16, 0.02], [0.2, 0.2], [0.11, 0.38], [0.08, 0.5], [0.15, 0.56], [0, 0.56]].map(([a, b]) => new THREE.Vector2(a, b));
       const vase = part(new THREE.LatheGeometry(pts, 14), goldMat, { outline: 0.012 }); vase.position.set(x, 0.96, z); statics.add(vase);
     } else if (ch === 'b') {
+      benches.push({ x, z });
       const seat = part(new THREE.BoxGeometry(1.6, 0.14, 0.6), benchMat); seat.position.set(x, 0.48, z); seat.castShadow = true; statics.add(seat);
       for (const s of [-1, 1]) { const leg = part(new THREE.BoxGeometry(0.12, 0.42, 0.5), benchMat, { outline: 0.01 }); leg.position.set(x + s * 0.65, 0.21, z); statics.add(leg); }
     }
@@ -201,7 +205,7 @@ export function buildWorld(level, { silhouettes }) {
     const x = tx(sp.c), z = tz(sp.r);
     const ped = part(new THREE.CylinderGeometry(0.66, 0.74, 0.26, 28), pedMat, { outline: 0.025 }); ped.position.set(x, 0.13, z); ped.receiveShadow = true; statics.add(ped);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.03, 6, 32), trimMat); ring.rotation.x = Math.PI / 2; ring.position.set(x, 0.27, z); statics.add(ring);
-    if (!plaqueTex[sp.pose]) plaqueTex[sp.pose] = toon(0xffffff, canvasTex(drawPlaque(POSES[sp.pose].label, silhouettes[sp.pose], level.theme)));
+    if (!plaqueTex[sp.pose]) plaqueTex[sp.pose] = toon(0xffffff, canvasTex(drawPlaque(poseLabel(sp.pose), silhouettes[sp.pose], level.theme)));
     const post = part(new THREE.BoxGeometry(0.07, 0.8, 0.07), standMat, { outline: 0.01 }); post.position.set(x + 0.95, 0.4, z + 0.55); statics.add(post);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.39), plaqueTex[sp.pose]);
     board.position.set(x + 0.95, 0.88, z + 0.58); board.rotation.x = -0.5; statics.add(board);
@@ -277,7 +281,7 @@ export function buildWorld(level, { silhouettes }) {
   root.add(mergeStatic(statics));
 
   return {
-    root, spots, stones, loot, target, glow, masterLight, hemi, moon, exitPad,
+    root, spots, stones, loot, benches, target, glow, masterLight, hemi, moon, exitPad,
     targetPos: new THREE.Vector3(mx, 0, mz + 0.9), exitPos: new THREE.Vector3(tx(sc), 0, tz(sr)),
     theme: Th,
     follow(x, z) { moon.position.set(x - 8, 18, z + 6); moon.target.position.set(x, 0, z); },

@@ -2,7 +2,8 @@
  * Hold Still! – boot, saves and the flow between the menu, levels and results.
  */
 import * as THREE from './three-shim.js';
-import { Mannequin, OUTFITS, STATUE_POSES, POSES, INK } from './rig.js';
+import { Mannequin, OUTFITS, STATUE_POSES as MANNEQUIN_POSES, INK } from './rig.js';
+import { loadThief, thiefReady, Thief, statueGeometry, STATUE_POSES } from './actor.js';
 import { Game } from './game.js';
 import { makeLevel, LEVEL_COUNT, INTROS } from './levels.js';
 import { UI } from './ui.js';
@@ -67,25 +68,37 @@ function renderIcons() {
     oc.drawImage(c, x0, y0, bw, bh, (OW - bw * sc) / 2, (OH - bh * sc) / 2, bw * sc, bh * sc);
     return out;
   };
-  // silhouettes: a marble statue drawn flat in ink
+  // silhouettes: the statue drawn flat in ink
   const sil = {}, silURL = {};
-  const statue = new Mannequin('statue');
-  scene.add(statue.root);
   scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: INK });
-  for (const p of STATUE_POSES) {
-    statue.setPose(p, true);
-    sil[p] = grab();
-    silURL[p] = sil[p].toDataURL();
+  if (thiefReady()) {
+    const statue = new THREE.Mesh();
+    statue.rotation.y = ang; // face the icon camera: arms read best from the front
+    scene.add(statue);
+    for (const p of STATUE_POSES) {
+      statue.geometry = statueGeometry(p);
+      sil[p] = grab();
+      silURL[p] = sil[p].toDataURL();
+    }
+    scene.remove(statue);
+  } else {
+    const statue = new Mannequin('statue');
+    scene.add(statue.root);
+    for (const p of [...MANNEQUIN_POSES, ...STATUE_POSES]) {
+      statue.setPose(p, true);
+      sil[p] = grab();
+      silURL[p] = sil[p].toDataURL();
+    }
+    scene.remove(statue.root);
   }
-  scene.remove(statue.root);
   scene.overrideMaterial = null;
   // outfit portraits
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1.8));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 8); scene.add(sun);
   const outfitURL = {};
   for (const o of OUTFITS) {
-    const m = new Mannequin('thief', o);
-    m.setPose('hips', true);
+    const m = thiefReady() ? new Thief(o) : new Mannequin('thief', o);
+    m.setPose(thiefReady() ? 'boss' : 'hips', true);
     m.root.scale.setScalar(0.95);
     scene.add(m.root);
     outfitURL[o.id] = grab().toDataURL();
@@ -391,6 +404,7 @@ Kit.boot({
     // plaques use the display font, so wait for it before drawing them
     try { await Promise.all([document.fonts.load('30px "Lilita One"'), document.fonts.load('600 16px "Fredoka"')]); } catch (e) { /* fall back */ }
     resize();
+    await loadThief(); // the Mixamo thief (falls back to the mannequin if it cannot load)
     app.icons = renderIcons();
     app.ui = new UI(app);
     app.game = new Game({ renderer, ui: app.ui, audio, silhouettes: app.icons.sil });
