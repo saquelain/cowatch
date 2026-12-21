@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Hold Still!</title>
+  <meta name="description" content="Hold Still! – an art heist where you sneak through a museum and freeze into statue poses whenever the guard turns around.">
+  <link rel="stylesheet" href="../shared/kit.css">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="cv" aria-label="Hold anywhere to sneak"></canvas>
+    <div id="watched"></div>
+    <div id="bubbles"></div>
+
+    <!-- in-game HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-top">
+        <div class="chip" id="lvl-chip">Level 1</div>
+        <div id="progress"><div class="track"><i id="prog-fill"></i><span id="prog-thief" data-icon="domino-mask"></span></div><span class="goal" data-icon="trophy"></span></div>
+        <div class="chip coin"><span data-icon="two-coins"></span><b id="coin-count">0</b></div>
+        <button class="round" id="btn-pause" aria-label="Pause"><span data-icon="cog"></span></button>
+      </div>
+      <div id="spot-card" class="hidden">
+        <img alt="">
+        <div><small id="spot-when">Next pedestal</small><b id="spot-name">The Thinker</b></div>
+        <span class="ok" data-icon="check-mark"></span>
+      </div>
+      <div id="sus" class="hidden"><span data-icon="eye-target"></span><div class="meter"><i></i></div></div>
+      <div id="hint" class="hidden"></div>
+      <div id="poses"></div>
+    </div>
+
+    <div id="banner" class="hidden"><small id="banner-sub">Level 1 · Grand Gallery</small><b id="banner-title">Steal “Duck with a Pearl Earring”</b><span>Tap to start</span></div>
+
+    <!-- title screen -->
+    <div id="menu" class="screen hidden">
+      <div class="logo"><span class="l1">Hold</span><span class="l2">Still!</span></div>
+      <p class="tag">Sneak through the museum. When the guard turns around… be a statue.</p>
+      <button class="kit-btn big" id="btn-play"><span data-icon="play-button"></span> <span id="play-label">Play</span></button>
+      <div class="row">
+        <button class="kit-btn ghost" id="btn-levels"><span data-icon="greek-temple"></span> Levels</button>
+        <button class="kit-btn ghost" id="btn-shop"><span data-icon="domino-mask"></span> Disguises</button>
+      </div>
+      <div class="menu-corner">
+        <div class="chip coin"><span data-icon="two-coins"></span><b id="menu-coins">0</b></div>
+        <button class="round" id="btn-settings" aria-label="Settings"><span data-icon="cog"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="load-title">Hold Still!</div>
+    <div class="load-sub">Polishing the statues…</div>
+  </div>
+
+  <!-- shared kit (copied into the zip by tools/build.py) -->
+  <script src="../shared/format.js"></script>
+  <script src="../shared/platform.js"></script>
+  <script src="../shared/synth.js"></script>
+  <script src="../shared/kit.js"></script>
+  <script src="js/icons.js"></script>
+  <!-- game -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ no frameworks, no build step during development, no image or sound files needed.
 |---|---|---|
 | Stardust Forge | Idle / incremental (space) | [`stardust-forge/`](stardust-forge/) |
 | Hamster Blast | Launch & upgrade (physics) | [`hamster-blast/`](hamster-blast/) |
+| Hold Still! | 3D stealth comedy (pose to hide) | [`hold-still/`](hold-still/) |
 
 ## Folder layout
 
@@ -99,3 +100,4 @@ Fill in after each release and check weekly. Put more work into the games that p
 |---|---|---|---|---|---|---|
 | Stardust Forge | | Idle | | | | |
 | Hamster Blast | | Launch & upgrade | | | | |
+| Hold Still! | | 3D stealth comedy | | | | |

@@ -93,5 +93,7 @@ const Synth = (() => {
     setEnabled(v) { enabled = !!v; },
     setPlatformMuted(v) { platformMuted = !!v; },
     get enabled() { return enabled; },
+    /** true when nothing should be heard (sound off, muted by the portal, or paused) */
+    get silent() { return !enabled || platformMuted || suspended; },
   };
 })();
