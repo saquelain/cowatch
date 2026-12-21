@@ -363,6 +363,10 @@ export class Game {
     this.audio = audio;
     this.silhouettes = silhouettes;
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
+    // cuts away the walls between the camera and the thief (see applyCamera); only the museum uses it
+    this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6);
+    this.clipPlanes = [this.clipPlane];
+    this.renderer.localClippingEnabled = true;
     this.input = { x: 0, y: 0, run: false };
     this.cam = { yaw: 0, pitch: 0.62, dist: 7.2, tgt: new THREE.Vector3(), pos: new THREE.Vector3() };
     this.scene = null;
@@ -379,6 +383,12 @@ export class Game {
     const scene = this.scene = new THREE.Scene();
     this.world = buildWorld(level, { silhouettes: this.silhouettes });
     scene.add(this.world.root);
+    // the museum gets its own copies of the (shared, cached) materials, so cutting walls away never cuts the thief
+    const copies = new Map();
+    const own = m => { if (!copies.has(m)) { const c = m.clone(); c.clippingPlanes = this.clipPlanes; copies.set(m, c); } return copies.get(m); };
+    const carried = new Set(); this.world.target.traverse(o => carried.add(o)); // the painting travels with the thief
+    this.world.root.traverse(o => { if (o.material && !carried.has(o)) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); });
+    this.worldMats = [...copies.values()];
     scene.background = new THREE.Color(this.world.theme.bg);
     scene.fog = new THREE.Fog(this.world.theme.bg, 18, 46);
 
@@ -423,13 +433,14 @@ export class Game {
   }
   unload() {
     if (this.world) this.world.dispose();
+    if (this.worldMats) { this.worldMats.forEach(m => m.dispose()); this.worldMats = null; }
     if (this.scene) this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.world = null; this.scene = null; this.guards = []; this.cams = [];
   }
   start() { if (this.state === 'intro') { this.state = 'play'; this.ui.onPlay(); } }
 
   // ---- input from main.js ----------------------------------------------------
-  rotateCam(dyaw, dpitch) { this.cam.yaw += dyaw; this.cam.pitch = Math.max(0.22, Math.min(1.25, this.cam.pitch + dpitch)); }
+  rotateCam(dyaw, dpitch) { this.cam.yaw += dyaw; this.cam.pitch = Math.max(0.12, Math.min(1.25, this.cam.pitch + dpitch)); }
   zoomCam(d) { this.cam.dist = Math.max(4, Math.min(11, this.cam.dist * (1 + d))); }
   pose(name) {
     if (this.state !== 'play') return;
@@ -812,15 +823,20 @@ export class Game {
       look.set(lerp(tp.x, head.x, e), lerp(1.6, head.y, e), lerp(tp.z - 0.9, head.z, e));
       dist = lerp(5, c.dist, e); pitch = lerp(0.35, c.pitch, e);
     } else look.copy(head);
-    // a wall in the way: first tilt up over it (the rooms have no ceiling), then pull in
-    let d = 1;
-    for (let pt = pitch; pt <= 1.36; pt += 0.08) {
-      const cp = Math.cos(pt), sp = Math.sin(pt);
-      pos.set(look.x + Math.sin(c.yaw) * cp * dist, look.y + sp * dist, look.z + Math.cos(c.yaw) * cp * dist);
-      d = this.clipCam(look, pos);
-      if (d === 1) break;
+    // walls between the camera and the thief are cut away in applyCamera(), so the camera keeps
+    // the angle and distance the player chose even with a wall right behind them
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    pos.set(look.x + Math.sin(c.yaw) * cp * dist, look.y + sp * dist, look.z + Math.cos(c.yaw) * cp * dist);
+  }
+  /** distance from the look point towards the camera to the first wall, or Infinity */
+  wallBetween(look, pos) {
+    const L = look.distanceTo(pos);
+    for (let d = 0.2; d < L; d += 0.1) {
+      const k = d / L;
+      // any wall in between counts, even one the line passes over: its face would still hide the floor ahead
+      if (this.grid.wallAt(lerp(look.x, pos.x, k), lerp(look.z, pos.z, k))) return d;
     }
-    if (d < 1) pos.lerpVectors(look, pos, d);
+    return Infinity;
   }
   /** fraction of the way from look to pos before a wall gets in the way */
   clipCam(look, pos) {
@@ -828,7 +844,7 @@ export class Game {
     for (let d = 0.4; d < L; d += 0.2) {
       const k = d / L;
       const x = lerp(look.x, pos.x, k), y = lerp(look.y, pos.y, k), z = lerp(look.z, pos.z, k);
-      if (y < WALL_H + 0.3 && this.grid.wallAt(x, z)) return Math.max(0.6, d - 0.35) / L;
+      if (y < WALL_H + 0.3 && this.grid.wallAt(x, z)) return Math.max(0.8, d - 0.35) / L;
     }
     return 1;
   }
@@ -843,6 +859,23 @@ export class Game {
   applyCamera() {
     this.camera.position.copy(this.cam.pos);
     this.camera.lookAt(this.cam.tgt);
+    // cut away walls between the camera and the thief: a vertical clipping plane just in front of
+    // the first wall behind the thief removes everything on the camera's side of it
+    this.clipPlane.normal.set(0, 1, 0); this.clipPlane.constant = 1e6; // keeps everything
+    if (this.grid && this.state !== 'menu') {
+      const t = this.cam.tgt, c = this.cam.pos;
+      const hit = this.wallBetween(t, c);
+      if (hit < Infinity) {
+        const L = t.distanceTo(c), hx = c.x - t.x, hz = c.z - t.z, hl = Math.hypot(hx, hz);
+        if (hl > 0.01) {
+          const nx = hx / hl, nz = hz / hl;
+          // horizontal distance from the thief to the cut (paintings and lamps stick out of the wall)
+          const keep = Math.max(0.05, (hit - 0.35) / L * hl);
+          this.clipPlane.normal.set(-nx, 0, -nz);
+          this.clipPlane.constant = nx * t.x + nz * t.z + keep;
+        }
+      }
+    }
   }
   resize(w, h) {
     this.camera.aspect = w / h;
