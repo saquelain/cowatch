@@ -1,0 +1,50 @@
+Walking.fbx = Walking = Walking = yes
+Sneak Walk.fbx = Sneak Walk = Sneak Walk = yes
+Crouched Walking.fbx = Crouched Walking = Crouched Walking = yes
+Running.fbx = Running = Running = yes
+Fast Run.fbx = Fast Run = Fast Run = yes
+Walking Backwards.fbx = Walking Backwards = Walking Backwards = yes
+Left Strafe Walking.fbx = Left Strafe Walking = Left Strafe Walking = yes
+Right Strafe Walking.fbx = Right Strafe Walking = Right Strafe Walking = yes
+Holding Walk.fbx = Carrying = Holding Walk = yes
+Injured Walk.fbx = Injured Walk = Injured Walk = yes
+Idle.fbx = Idle = Idle = no
+Breathing Idle.fbx = Breathing Idle = Breathing Idle = no
+Nervously Look Around.fbx = Looking Around = Nervously Look Around = no
+Crouching Idle.fbx = Crouch Idle = Crouching Idle = no
+Stand To Crouch.fbx = Stand To Crouch = Stand To Crouch = no
+Crouch To Stand.fbx = Crouch To Stand = Crouch To Stand = no
+Sitting Idle.fbx = Sitting Idle = Sitting Idle = no
+Throw.fbx = Throw = Throw = no
+Picking Up.fbx = Picking Up = Picking Up = no
+Lifting.fbx = Lifting = Lifting = no
+Jump.fbx = Jump = Jump = no
+Pointing.fbx = Pointing = Pointing = no
+Waving.fbx = Waving = Waving = no
+Opening Door Inwards.fbx = Opening = Opening Door Inwards = no
+Pushing.fbx = Pushing = Pushing = no
+Surprised.fbx = Surprised = Surprised = no
+Terrified.fbx = Terrified = Terrified = no
+Defeated.fbx = Defeated = Defeated = no
+Sad Idle.fbx = Sad Idle = Sad Idle = no
+Crying.fbx = Crying = Crying = no
+Angry.fbx = Angry = Angry = no
+Shaking Head No.fbx = Shaking Head No = Shaking Head No = no
+Laughing.fbx = Laughing = Laughing = no
+Yawn.fbx = Yawn = Yawn = no
+Stumbling.fbx = Stumble = Stumbling = no
+Victory.fbx = Victory = Victory = no
+Cheering.fbx = Cheering = Cheering = no
+Fist Pump.fbx = Fist Pump = Fist Pump = no
+Silly Dancing.fbx = Silly Dancing = Silly Dancing = no
+Chicken Dance.fbx = Chicken Dance = Chicken Dance = no
+Hip Hop Dancing.fbx = Hip Hop Dancing = Hip Hop Dancing = no
+Salsa Dancing.fbx = Salsa Dancing = Salsa Dancing = no
+Thinking.fbx = Thinking = Thinking = no
+Mutant Flexing Muscles.fbx = Flexing = Mutant Flexing Muscles = no
+Female Dance Pose.fbx = Ballet = Female Dance Pose = no
+Hard Landing.fbx = Superhero / Power Up = Hard Landing = no
+Salute.fbx = Salute = Salute = no
+Praying.fbx = Praying = Praying = no
+Quick Formal Bow.fbx = Bow = Quick Formal Bow = no
+Male Standing Pose.fbx = Hands on hips = Male Standing Pose = no
