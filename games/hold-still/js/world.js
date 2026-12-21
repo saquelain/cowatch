@@ -9,23 +9,24 @@ import { BufferGeometryUtils } from './three-shim.js';
 import { toon, part, Mannequin, STATUE_POSES as MANNEQUIN_POSES, INK } from './rig.js';
 import { thiefReady, statueGeometry, STATUE_POSES, poseLabel } from './actor.js';
 import { drawFiller, drawMasterpiece, drawPlaque, drawTiles } from './art.js';
-import { TILE } from './levels.js';
+import { TILE, sofaYaw, links, ventAxis, PIPE } from './levels.js';
 
 export const WALL_H = 3.4;
+export const PIPE_Y = 3.02;   // height of the overhead pipes the thief can hang from
 const T = TILE;
 
 export const THEMES = {
   classic: {
     wall: '#a63a49', wallPat: ['damask', '#8a2c3a'], wains: '#5e1f2a', trim: '#e3b356', cap: '#2a1016',
-    floor: ['#e7dcc6', '#bfb095', 'checker'], frame: '#d9a441', bg: 0x0a0812,
+    floor: ['#e7dcc6', '#bfb095', 'checker'], frame: '#d9a441', bg: 0x0a0812, sofa: '#7a2f4a',
   },
   egypt: {
     wall: '#d9ad68', wallPat: ['hiero', '#8a5a34'], wains: '#2f6f8f', trim: '#ffc93c', cap: '#2c1d10',
-    floor: ['#e2c793', '#c9a96f', 'checker'], frame: '#ffc93c', bg: 0x0d0a08,
+    floor: ['#e2c793', '#c9a96f', 'checker'], frame: '#ffc93c', bg: 0x0d0a08, sofa: '#2f6f8f',
   },
   modern: {
     wall: '#e9e6df', wallPat: null, wains: '#cfcac0', trim: '#2f2840', cap: '#1d1b24',
-    floor: ['#cfccc4', '#9f9b92', 'concrete'], frame: '#2f2840', bg: 0x08090f,
+    floor: ['#cfccc4', '#9f9b92', 'concrete'], frame: '#2f2840', bg: 0x08090f, sofa: '#4a5a78',
   },
 };
 
@@ -105,6 +106,7 @@ export function buildWorld(level, { silhouettes }) {
   const { grid, W, H } = level;
   const at = (c, r) => (r < 0 || r >= H || c < 0 || c >= W ? '#' : grid[r][c]);
   const isWall = (c, r) => at(c, r) === '#';
+  const blocksFace = (c, r) => at(c, r) === '#' || at(c, r) === 'V';
   const root = new THREE.Group();
   const statics = new THREE.Group();
   const rand = rng(level.n * 31 + 7);
@@ -129,7 +131,7 @@ export function buildWorld(level, { silhouettes }) {
     cap.rotation.x = -Math.PI / 2; cap.position.set(tx(c), WALL_H, tz(r)); statics.add(cap);
     for (const [dc, dr, rot] of DIRS) {
       const nc = c + dc, nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= W || nr >= H || isWall(nc, nr)) continue;
+      if (nc < 0 || nr < 0 || nc >= W || nr >= H || blocksFace(nc, nr)) continue;
       const x = tx(c) + dc * T / 2, z = tz(r) + dr * T / 2;
       const up = new THREE.Mesh(faceGeo, wallMat); up.position.set(x, 1.1 + upperH / 2, z); up.rotation.y = rot; up.receiveShadow = true; statics.add(up);
       const lo = new THREE.Mesh(wainsGeo, wainsMat); lo.position.set(x, 0.55, z); lo.rotation.y = rot; lo.receiveShadow = true; statics.add(lo);
@@ -167,7 +169,95 @@ export function buildWorld(level, { silhouettes }) {
   const caseMat = toon(0x3a3440), goldMat = toon(0xf0b93a);
   const glassMat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, depthWrite: false });
   const benchMat = toon(0x6b4630);
-  const spots = [], stones = [], loot = [], benches = [];
+  const sofaMat = toon(C(Th.sofa)), cushionMat = toon(C(Th.sofa).multiplyScalar(1.25));
+  const crateMat = toon(0xb5874f), crateMat2 = toon(0xc99a5c), crateBand = toon(0x6e5030);
+  const panMat = toon(0x34343c), brassMat = toon(0xe0b04a), ropeMat = toon(0xb3233a), pipeMat = toon(0x8f96a3);
+  const ROPE_LINK = new Set(['r', '#']), PIPE_LINK = new Set([...PIPE, '#']);
+  const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+  const laserGlow = new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.13, depthWrite: false });
+  const ventDark = new THREE.MeshBasicMaterial({ color: 0x0b0a10 });
+  const jewelGold = new THREE.MeshToonMaterial({ color: 0xf6c444, emissive: 0x6a4a00 });
+  const gemColors = [0x5ee0ff, 0xff5ea8, 0x7dff7a, 0xffd23c, 0xb57dff];
+  const pearlMat = new THREE.MeshToonMaterial({ color: 0xfaf4ec, emissive: 0x3a3630 });
+  const gemMats2 = gemColors.map(k => new THREE.MeshToonMaterial({ color: k, emissive: k, emissiveIntensity: 0.5 }));
+  const gemMat = i => gemMats2[((i % gemColors.length) + gemColors.length) % gemColors.length];
+  const JEWELS = ['necklace', 'ring', 'crown', 'pearls', 'tiara', 'watch'];
+  /** A glass case on a stand with a piece of jewellery on a velvet cushion. */
+  function jewelCase(x, z, i, c, r) {
+    const base = part(new THREE.BoxGeometry(1.2, 0.95, 1.2), caseMat, { outline: 0.02 }); base.position.set(x, 0.475, z); base.castShadow = true; statics.add(base);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.05, 1.24), goldMat); trim.position.set(x, 0.95, z); statics.add(trim);
+    const cushion = part(new THREE.BoxGeometry(0.62, 0.1, 0.62), toon(0x8a1f3a), { outline: 0.01 }); cushion.position.set(x, 1.0, z); statics.add(cushion);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 1.1), glassMat); glass.position.set(x, 1.32, z); glass.renderOrder = 4; root.add(glass);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(glass.geometry), new THREE.LineBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.7 }));
+    glass.add(edge);
+    const kind = JEWELS[(i + level.n) % JEWELS.length], item = new THREE.Group();
+    const gem = (r2, px, py, pz) => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(r2, 0), gemMat(i + Math.round(px * 10))); m.position.set(px, py, pz); item.add(m); };
+    if (kind === 'necklace') {
+      const chain = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.014, 6, 28), jewelGold); chain.rotation.x = Math.PI / 2 - 0.5; item.add(chain);
+      gem(0.06, 0, -0.08, 0.15);
+    } else if (kind === 'ring') {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 8, 20), jewelGold); item.add(band);
+      gem(0.06, 0, 0.1, 0);
+    } else if (kind === 'crown') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.1, 18, 1, true), jewelGold); band.material.side = THREE.DoubleSide; item.add(band);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 6), jewelGold); sp.position.set(Math.sin(a) * 0.15, 0.09, Math.cos(a) * 0.15); item.add(sp); }
+      gem(0.04, 0, 0.01, 0.16);
+    } else if (kind === 'pearls') {
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; const pr = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), pearlMat); pr.position.set(Math.sin(a) * 0.16, 0, Math.cos(a) * 0.12); item.add(pr); }
+      gem(0.045, 0, 0, 0.14);
+    } else if (kind === 'tiara') {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.016, 6, 20, Math.PI), jewelGold); item.add(arc);
+      gem(0.06, 0, 0.17, 0); gem(0.035, 0.12, 0.11, 0); gem(0.035, -0.12, 0.11, 0);
+    } else {
+      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 18), jewelGold); face.rotation.x = Math.PI / 2; item.add(face);
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(0.06, 18), new THREE.MeshBasicMaterial({ color: 0xf4f1ea })); dial.position.z = 0.017; item.add(dial);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 20), jewelGold); strap.rotation.y = Math.PI / 2; item.add(strap);
+    }
+    const merged = mergeStatic(item); // one mesh per material: a pearl necklace is not 17 draw calls
+    merged.position.set(x, 1.22, z); root.add(merged);
+    return { x, z, c, r, mesh: merged, glass, taken: false, open: 0, name: kind };
+  }
+  /** A wall tile with a crawl-through hole near the floor. */
+  function buildVent(c, r) {
+    const x = tx(c), z = tz(r), along = ventAxis(grid, c, r) === 'z', HOLE = 1.25, half = 0.62;
+    const box = (w, h, d, px, py, pz, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(along ? w : d, h, along ? d : w), mat); m.position.set(along ? x + px : x + pz, py, along ? z + pz : z + px); m.receiveShadow = true; statics.add(m); };
+    box(T, WALL_H - HOLE, T, 0, HOLE + (WALL_H - HOLE) / 2, 0, wallMat);
+    for (const sx of [-1, 1]) box(T / 2 - half, HOLE, T, sx * (half + (T / 2 - half) / 2), HOLE / 2, 0, wainsMat);
+    box(half * 2, 0.02, T, 0, 0.01, 0, ventDark);
+    const cap = new THREE.Mesh(capGeo, capMat); cap.rotation.x = -Math.PI / 2; cap.position.set(x, WALL_H, z); statics.add(cap);
+    // a metal frame round each end of the hole, and dark slats so it reads as a vent
+    for (const end of [-1, 1]) {
+      const ez = end * (T / 2 + 0.03);
+      box(half * 2 + 0.16, 0.1, 0.08, 0, HOLE + 0.05, ez, pipeMat);
+      for (const sx of [-1, 1]) box(0.08, HOLE, 0.08, sx * (half + 0.04), HOLE / 2, ez, pipeMat);
+      for (let k = 1; k <= 2; k++) box(half * 2, 0.04, 0.04, 0, HOLE - k * 0.12, ez, pipeMat);
+    }
+  }
+  /** The red grid of an armed laser floor. */
+  function laserFloor(x, z) {
+    for (const o of [-0.62, 0, 0.62]) {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(T, 0.025, 0.025), laserMat); a.position.set(x, 0.22, z + o); statics.add(a);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, T), laserMat); b2.position.set(x + o, 0.22, z); statics.add(b2);
+    }
+    const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(T, T), laserGlow); glow2.rotation.x = -Math.PI / 2; glow2.position.set(x, 0.015, z); statics.add(glow2);
+  }
+  /** A laser gate across a doorway: beams that blink on and off. */
+  function laserGate(c, r, x, z) {
+    const across = at(c, r - 1) === '#' && at(c, r + 1) === '#'; // walls north and south: beams run north-south
+    const g = new THREE.Group();
+    for (const h of [0.3, 0.62, 0.94, 1.26, 1.58]) {
+      const beam = new THREE.Mesh(across ? new THREE.BoxGeometry(0.03, 0.03, T) : new THREE.BoxGeometry(T, 0.03, 0.03), laserMat);
+      beam.position.set(x, h, z); g.add(beam);
+    }
+    root.add(g);
+    for (const s2 of [-1, 1]) {
+      const em = part(new THREE.BoxGeometry(across ? 0.18 : 0.12, 1.7, across ? 0.12 : 0.18), toon(0x2a2a33), { outline: 0.01 });
+      em.position.set(across ? x : x + s2 * (T / 2 - 0.06), 0.95, across ? z + s2 * (T / 2 - 0.06) : z); statics.add(em);
+    }
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(across ? 0.5 : T, across ? T : 0.5), laserGlow); strip.rotation.x = -Math.PI / 2; strip.position.set(x, 0.015, z); statics.add(strip);
+    return { c, r, x, z, gate: true, across, on: true, mesh: g, phase: (c * 0.37 + r * 0.61) % 3.4 };
+  }
+  const spots = [], stones = [], loot = [], benches = [], pans = [], lasers = [];
   const plaqueTex = {};
   const gemGeo = new THREE.OctahedronGeometry(0.22, 0), gemMats = [0x5ee0ff, 0xff5ea8, 0x7dff7a, 0xffd23c].map(c => new THREE.MeshToonMaterial({ color: c, emissive: c, emissiveIntensity: 0.45 }));
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
@@ -193,6 +283,69 @@ export function buildWorld(level, { silhouettes }) {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.85, 1.2), glassMat); glass.position.set(x, 1.38, z); glass.renderOrder = 4; glass.userData.keep = true; root.add(glass);
       const pts = [[0, 0], [0.16, 0.02], [0.2, 0.2], [0.11, 0.38], [0.08, 0.5], [0.15, 0.56], [0, 0.56]].map(([a, b]) => new THREE.Vector2(a, b));
       const vase = part(new THREE.LatheGeometry(pts, 14), goldMat, { outline: 0.012 }); vase.position.set(x, 0.96, z); statics.add(vase);
+    } else if (ch === 'J') {
+      loot.push(jewelCase(x, z, loot.length, c, r));
+    } else if (ch === 'h') {
+      const yaw = sofaYaw(grid, c, r), g = new THREE.Group();
+      const add = (w, h, d, px, py, pz, mat) => { const m = part(new THREE.BoxGeometry(w, h, d), mat, { outline: 0.018 }); m.position.set(px, py, pz); m.castShadow = true; g.add(m); };
+      add(1.86, 0.42, 0.88, 0, 0.21, 0, sofaMat);
+      add(1.86, 0.62, 0.22, 0, 0.62, -0.34, sofaMat);
+      for (const sx of [-1, 1]) add(0.2, 0.62, 0.88, sx * 0.86, 0.31, 0, sofaMat);
+      for (const sx of [-1, 1]) add(0.74, 0.12, 0.62, sx * 0.38, 0.47, 0.08, cushionMat);
+      g.position.set(x - Math.sin(yaw) * 0.32, 0, z - Math.cos(yaw) * 0.32); g.rotation.y = yaw;
+      statics.add(g);
+    } else if (ch === 'x') {
+      const a = rand() * 0.3 - 0.15;
+      const lo = part(new THREE.BoxGeometry(1.42, 0.74, 1.42), crateMat, { outline: 0.02 }); lo.position.set(x, 0.37, z); lo.rotation.y = a; lo.castShadow = true; statics.add(lo);
+      const hi = part(new THREE.BoxGeometry(0.82, 0.46, 0.82), crateMat2, { outline: 0.016 }); hi.position.set(x + 0.18, 0.97, z - 0.12); hi.rotation.y = a + 0.5; hi.castShadow = true; statics.add(hi);
+      for (const k of [-0.35, 0.35]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.08, 0.06), crateBand); band.position.set(x, 0.37 + k * 0.6, z + 0.71); band.rotation.y = a; statics.add(band); }
+    } else if (ch === 't') {
+      const top = part(new THREE.BoxGeometry(1.25, 0.08, 1.25), benchMat, { outline: 0.015 }); top.position.set(x, 0.76, z); top.castShadow = true; statics.add(top);
+      for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const leg = part(new THREE.BoxGeometry(0.07, 0.72, 0.07), benchMat, { outline: 0.008 }); leg.position.set(x + lx * 0.52, 0.36, z + lz * 0.52); statics.add(leg); }
+      const cup = part(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), toon(0xf4f1ea), { outline: 0.008 }); cup.position.set(x + 0.25, 0.86, z - 0.2); statics.add(cup);
+    } else if (ch === 'F') {
+      const stool = part(new THREE.CylinderGeometry(0.34, 0.3, 0.66, 14), benchMat, { outline: 0.015 }); stool.position.set(x, 0.33, z); stool.castShadow = true; statics.add(stool);
+      const pan = new THREE.Group();
+      const dish = part(new THREE.CylinderGeometry(0.2, 0.15, 0.06, 18), panMat, { outline: 0.012 }); pan.add(dish);
+      const handle = part(new THREE.BoxGeometry(0.05, 0.04, 0.3), toon(0x5a3a22), { outline: 0.008 }); handle.position.z = 0.32; pan.add(handle);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.55, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = -0.66 + 0.02; pan.add(ring); pan.userData.ring = ring;
+      pan.position.set(x, 0.7, z); pan.rotation.y = rand() * 6; root.add(pan);
+      pans.push({ x, z, mesh: pan, taken: false });
+    } else if (ch === 'r') {
+      const L = links(grid, c, r, ROPE_LINK);
+      const base = part(new THREE.CylinderGeometry(0.17, 0.19, 0.05, 16), brassMat, { outline: 0.01 }); base.position.set(x, 0.025, z); statics.add(base);
+      const post = part(new THREE.CylinderGeometry(0.035, 0.035, 0.92, 8), brassMat, { outline: 0.01 }); post.position.set(x, 0.48, z); post.castShadow = true; statics.add(post);
+      const knob = part(new THREE.SphereGeometry(0.065, 10, 8), brassMat, { outline: 0.01 }); knob.position.set(x, 0.96, z); statics.add(knob);
+      // velvet rope, sagging, to the next post (east and south only, so each is drawn once) or to a wall hook
+      for (const [dir, dx, dz] of [['e', 1, 0], ['s', 0, 1], ['w', -1, 0], ['n', 0, -1]]) {
+        if (!L[dir]) continue;
+        const toWall = at(c + dx, r + dz) === '#';
+        if (!toWall && (dir === 'w' || dir === 'n')) continue;
+        const len = toWall ? T / 2 : T;
+        const a = new THREE.Vector3(x, 0.86, z), b2 = new THREE.Vector3(x + dx * len, 0.86, z + dz * len);
+        const mid = a.clone().lerp(b2, 0.5); mid.y -= toWall ? 0.12 : 0.24;
+        const rope = part(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b2), 10, 0.035, 6, false), ropeMat, { outline: 0.01, shadow: false });
+        statics.add(rope);
+      }
+    } else if (ch === 'V') {
+      buildVent(c, r);
+    } else if (ch === '~' || ch === '+') {
+      laserFloor(x, z);
+      lasers.push({ c, r, x, z, gate: false, on: true });
+    } else if (ch === 'z') {
+      lasers.push(laserGate(c, r, x, z));
+    }
+    if (ch === '=' || ch === '+') {
+      const L = links(grid, c, r, PIPE_LINK);
+      for (const [dir, dx, dz] of [['e', 1, 0], ['s', 0, 1], ['w', -1, 0], ['n', 0, -1]]) {
+        if (!L[dir]) continue;
+        const seg = part(new THREE.CylinderGeometry(0.075, 0.075, T / 2 + 0.08, 10), pipeMat, { outline: 0.012, shadow: false });
+        seg.rotation.set(dz ? Math.PI / 2 : 0, 0, dx ? Math.PI / 2 : 0);
+        seg.position.set(x + dx * T / 4, PIPE_Y, z + dz * T / 4); statics.add(seg);
+        if (at(c + dx, r + dz) === '#') { const flange = part(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 12), pipeMat, { outline: 0.01 }); flange.rotation.copy(seg.rotation); flange.position.set(x + dx * (T / 2 - 0.03), PIPE_Y, z + dz * (T / 2 - 0.03)); statics.add(flange); }
+      }
+      const joint = part(new THREE.SphereGeometry(0.1, 10, 8), pipeMat, { outline: 0.01 }); joint.position.set(x, PIPE_Y, z); statics.add(joint);
     } else if (ch === 'b') {
       benches.push({ x, z });
       const seat = part(new THREE.BoxGeometry(1.6, 0.14, 0.6), benchMat); seat.position.set(x, 0.48, z); seat.castShadow = true; statics.add(seat);
@@ -222,13 +375,6 @@ export function buildWorld(level, { silhouettes }) {
     g.position.set(tx(c), 0, tz(r)); root.add(g);
     stones.push({ x: tx(c), z: tz(r), mesh: g, taken: false });
   });
-  level.loot.forEach(([c, r], i) => {
-    const g = new THREE.Group();
-    const gem = part(gemGeo, gemMats[i % gemMats.length], { outline: 0.015 }); gem.scale.set(1, 1.4, 1); g.add(gem);
-    g.position.set(tx(c), 0.75, tz(r)); root.add(g);
-    loot.push({ x: tx(c), z: tz(r), mesh: g, taken: false });
-  });
-
   // ---- the masterpiece on its easel, under a spotlight ----------------------------
   const [mc, mr] = level.targetTile;
   const mx = tx(mc), mz = tz(mr);
@@ -281,13 +427,29 @@ export function buildWorld(level, { silhouettes }) {
   root.add(mergeStatic(statics));
 
   return {
-    root, spots, stones, loot, benches, target, glow, masterLight, hemi, moon, exitPad,
+    root, spots, stones, loot, benches, pans, lasers, target, glow, masterLight, hemi, moon, exitPad,
     targetPos: new THREE.Vector3(mx, 0, mz + 0.9), exitPos: new THREE.Vector3(tx(sc), 0, tz(sr)),
     theme: Th,
+    /** the live laser at (x, z), if any; any: count the gates even while they are dark */
+    laserAt(x, z, any = false) {
+      const c = Math.floor(x / T), r = Math.floor(z / T);
+      for (const l of lasers) {
+        if (l.c !== c || l.r !== r) continue;
+        if (!l.gate) return l;
+        if ((l.on || any) && Math.abs(l.across ? x - l.x : z - l.z) < 0.45) return l;
+      }
+      return null;
+    },
+    openCase(l) { l.mesh.visible = false; l.open = 0.001; },
     follow(x, z) { moon.position.set(x - 8, 18, z + 6); moon.target.position.set(x, 0, z); },
     update(dt, t) {
       for (const s of stones) if (!s.taken) { s.mesh.userData.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
-      for (const l of loot) if (!l.taken) { l.mesh.rotation.y = t * 2 + l.x; l.mesh.position.y = 0.75 + Math.sin(t * 2.5 + l.z) * 0.08; }
+      for (const l of loot) {
+        if (!l.taken) { l.mesh.rotation.y = t * 1.2 + l.x; l.mesh.position.y = 1.24 + Math.sin(t * 2 + l.z) * 0.03; }
+        else if (l.open < 1) { l.open = Math.min(1, l.open + dt * 3); l.glass.position.y = 1.32 + l.open * 0.5; l.glass.rotation.z = l.open * 0.4; }
+      }
+      for (const f of pans) if (!f.taken) f.mesh.userData.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.1);
+      for (const l of lasers) if (l.gate) { l.on = ((t + l.phase) % 3.4) < 1.9; l.mesh.visible = l.on || ((t + l.phase) % 3.4 > 3.15 && (t * 10) % 1 < 0.5); }
       glow.material.opacity = 0.08 + Math.sin(t * 2) * 0.015;
     },
     dispose() {

@@ -163,7 +163,11 @@ export const OUTFITS = [
 const LOOKS = {
   guard: { shirt: ['solid', '#2f4a8a', '#2f4a8a'], pants: '#22325e', hat: 'cap', hatColor: '#22325e', skin: '#f2b98f', mustache: true, belly: 1.12 },
   kid: { shirt: ['stripes', '#ffd23c', '#ff6a3d'], pants: '#3a78d8', hat: 'kidcap', hatColor: '#e04a4a', skin: '#f5c29c' },
+  // a guard whose uniform the thief has taken: vest and heart-pink boxer shorts
+  stripped: { shirt: ['solid', '#f4f1ea', '#f4f1ea'], pants: '#ff7fa8', hat: null, skin: '#f2b98f', mustache: true, belly: 1.12, bare: true },
 };
+/** The guard's uniform, worn by the thief as a disguise (not for sale). */
+export const GUARD_OUTFIT = { id: 'guard', name: 'Guard uniform', price: 0, shirt: ['solid', '#2f4a8a', '#2f4a8a'], pants: '#22325e', hat: 'cap', hatColor: '#22325e' };
 
 // ---------------------------------------------------------------------------
 // Poses. Directions are in character space: +Y up, +Z forward, +X = the character's left.
@@ -260,8 +264,9 @@ const JOINTS = ['hips', 'spine', 'head', 'uarmL', 'farmL', 'uarmR', 'farmR', 'th
 
 export class Mannequin {
   /** kind: 'thief' | 'guard' | 'kid' | 'statue'; outfit: OUTFITS entry for the thief */
-  constructor(kind = 'thief', outfit = OUTFITS[0], { scale = 1 } = {}) {
+  constructor(kind = 'thief', outfit = OUTFITS[0], { scale = 1, look = null } = {}) {
     this.kind = kind;
+    this.lookName = look;
     this.root = new THREE.Group();
     this.body = new THREE.Group();     // bounces / squashes for juice
     this.root.add(this.body);
@@ -328,7 +333,7 @@ export class Mannequin {
 
   build(kind, outfit) {
     const d = this.dims;
-    const look = kind === 'thief' ? outfit : kind === 'statue' ? null : LOOKS[kind];
+    const look = kind === 'thief' ? outfit : kind === 'statue' ? null : LOOKS[this.lookName || kind];
     const marble = toon(0xe9e4da);
     const skin = kind === 'statue' ? marble : toon(new THREE.Color(look.skin || '#f3c19a'));
     let shirt, pants, glove, shoe;
@@ -483,6 +488,7 @@ export class Mannequin {
   /** mode: 'idle' (breathing), 'walk', 'sneak', 'run', 'pose' (hold still) */
   setMode(mode, speed = 0) {
     if (mode === 'pose') return;
+    if (mode === 'walk' && this.crouch) mode = 'sneak';
     this.mode = mode;
     this.speed = speed;
   }
@@ -531,7 +537,7 @@ export class Mannequin {
   }
   /** Things the hands are busy with, whatever the legs are doing. */
   armsFor(P) {
-    if (this.carry) { P.armL = [[0.35, 0.95, 0.08], [0.12, 1, 0]]; P.armR = [[-0.35, 0.95, 0.08], [-0.12, 1, 0]]; }
+    if (this.carry || this.hanging) { P.armL = [[0.35, 0.95, 0.08], [0.12, 1, 0]]; P.armR = [[-0.35, 0.95, 0.08], [-0.12, 1, 0]]; }
     if (this.torchTip && this.torchOn !== false) P.armR = [[-0.22, -0.5, 0.84], [-0.04, -0.12, 1]];
   }
 
@@ -567,6 +573,13 @@ export class Mannequin {
     } else this.body.scale.set(1, 1, 1);
     // blink
     if (this.eyes) this.eyes.scale.y = (this.t % 3.7) < 0.12 && this.mode !== 'pose' ? 0.15 : 1;
+  }
+
+  /** Put something in the right hand (the frying pan), or empty it with null. */
+  hold(obj) {
+    if (this.held && this.held.parent) this.held.parent.remove(this.held);
+    this.held = obj;
+    if (obj) { this.j.handR.add(obj); obj.scale.setScalar(1); obj.position.set(0, -0.06, 0); }
   }
 
   surprised(on) { if (this.mouth) { this.mouth.visible = !on; this.mouthO.visible = on; } }

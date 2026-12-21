@@ -163,15 +163,19 @@ const DRESS = {
   viking: { jacket: '#8a5a34', pants: '#4a3628', hat: 'viking' },
   royal: { jacket: '#7a3fd0', pants: '#3d2a6a', hat: 'crown' },
   banana: { jacket: '#ffd93c', pants: '#ffd93c', shoes: '#ffd93c', skin: '#ffd93c', hat: 'banana', flat: true },
+  guard: { jacket: '#2f4a8a', pants: '#22325e', hat: 'cap' },   // a knocked-out guard's uniform
 };
 
 // ---- the character ------------------------------------------------------------------------------
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 const UPPER = /(Spine|Neck|Head|Shoulder|Arm|Hand)/; // the bones the carry layer holds still
+const HANG_FRAME = 0.55;                              // a frame of the Jump clip with the legs dangling
 
 /** One-off moves: [clip, play options, seconds it lasts, keeps going while the thief moves] */
 const MOVES = {
   throw: ['Throw', { speed: 1.7, from: 0.62 }, 0.55, true],
+  swing: ['Throw', { speed: 2.2, from: 0.35 }, 0.55, true],      // the frying pan
+  pick: ['Picking Up', { speed: 1.25, from: 0.2 }, 9, true],     // taking the uniform
   jump: ['Jump', { speed: 1.6, from: 0.15 }, 0.45, true],
   bonk: ['Stumbling', { speed: 1.35, from: 0.5 }, 2.1, true],
   laugh: ['Laughing', { speed: 1.1, from: 0.3 }, 2.6],
@@ -205,6 +209,7 @@ export class Thief {
     this.mood = { tense: 0, alarm: false };
     this.carry = false; this.carrying = false; this.injured = 0;
     this.aiming = false; this.aimDir = 0; this.blocked = false; this.sitting = false;
+    this.crouch = false; this.hanging = false; this.held = null;
     this.one = null;          // one-off move in progress: { name, left, keep }
     this.ending = null;       // 'busted' | 'won' once the level is over
     this.idleT = 0; this.crouched = false; this.bored = 7 + Math.random() * 5; this.idleAlt = false;
@@ -354,15 +359,15 @@ export class Thief {
       return a > 0 ? ['Left Strafe Walking', 1.35] : ['Right Strafe Walking', 1.35];
     }
     if (run) return this.mood.alarm ? ['Fast Run', 3.1] : ['Running', 3.1];
+    if (this.crouch) return ['Crouched Walking', 1.02];
     if (this.carrying) return ['Walking', 1.24];   // upright, the painting held high
-    const t = this.mood.tense;
-    if (this.speed < 1.9) return t > 0.4 ? ['Crouched Walking', 1.02] : ['Walking', 1.24]; // easing along
-    return t > 0.55 ? ['Crouched Walking', 1.02] : ['Sneak Walk', 1.88];   // the thief's usual tiptoe
+    if (this.speed < 1.9) return ['Walking', 1.24]; // easing along
+    return this.mood.tense > 0.35 ? ['Sneak Walk', 1.88] : ['Walking', 1.24];   // tiptoeing when it matters
   }
 
   update(dt) {
     this.injured = Math.max(0, this.injured - dt);
-    if (!this.ending) this.setCarrying(this.carry);
+    if (!this.ending) this.setCarrying(this.carry || this.hanging);
     if (this.ending) {
       if (this.endNext && (this.endNext[0] -= dt) <= 0) { this.play(this.endNext[1], { fade: 0.4 }); this.endNext = null; }
     } else if (this.mode === 'menu') {
@@ -384,8 +389,14 @@ export class Thief {
       if (this.one.left <= 0 || (moving && !this.one.keep)) this.one = null;
       else return;
     }
+    if (this.hanging) {
+      // hanging from a pipe: arms up (the carry layer), legs dangling
+      this.one = null; this.sitting = false;
+      this.play('Jump', { hold: true, from: HANG_FRAME, fade: 0.2 });
+      return;
+    }
     if (moving) {
-      this.idleT = 0; this.crouched = false; this.sitting = false;
+      this.idleT = 0; this.sitting = false;
       const [name, natural] = this.gait();
       this.play(name, { speed: natural ? Math.max(0.6, Math.min(2.3, this.speed / natural)) : 1, fade: 0.22 });
       return;
@@ -394,10 +405,7 @@ export class Thief {
     const t = this.mood.tense;
     if (this.sitting) { this.play('Sitting Idle', { fade: 0.5 }); return; }
     if (this.aiming) { this.play('Throw', { hold: true, from: 0.62, fade: 0.2 }); return; }
-    // crouch down when it gets hot, stand back up when it cools off
-    if (!this.carrying && !this.crouched && t > 0.6) { this.crouched = true; this.act('crouch'); return; }
-    if (this.crouched && t < 0.4) { this.crouched = false; this.act('stand'); return; }
-    if (this.crouched) { this.play('Crouching Idle', { fade: 0.3 }); return; }
+    if (this.crouch) { this.play('Crouching Idle', { fade: 0.3 }); return; }
     if (!this.carrying && t < 0.15 && this.idleT > this.bored) {
       // bored: a yawn or a nervous look around now and then
       this.bored = this.idleT + 10 + Math.random() * 8;
@@ -409,6 +417,18 @@ export class Thief {
     else this.play(this.idleAlt ? 'Idle' : 'Breathing Idle', { fade: 0.35 });
   }
 
+  /** Put something in the right hand (the frying pan), or empty it with null. Sizes are in metres. */
+  hold(obj) {
+    if (this.held && this.held.parent) this.held.parent.remove(this.held);
+    this.held = obj;
+    if (!obj) return;
+    const hand = this.bone.RightHand;
+    hand.add(obj);
+    this.model.updateMatrixWorld(true);
+    const s = 1 / hand.getWorldScale(tmpV).x;
+    obj.scale.setScalar(s);
+    obj.position.set(0, 0.09 * s, 0.02 * s);
+  }
   /** World position just above the head. */
   headWorld(out) {
     this.bone.Head.updateWorldMatrix(true, false);

@@ -51,3 +51,8 @@ function icon(name, cls = '') {
 // ---- custom ----
 // a throwing stone (drawn for this game)
 ICON_PATHS.stone = "<path fill='currentColor' d='M196 92c-38 6-80 40-104 86c-24 46-46 100-40 152c6 52 50 88 104 100c54 12 118 14 176 0c58-14 116-50 132-106c16-56-8-128-50-170c-42-42-96-58-138-62c-28-3-52-4-80 0zm-12 54c20-4 30 12 18 26c-14 16-48 26-60 12c-10-12 14-34 42-38z'/>";
+
+// jump: a figure leaping over a bar; crouch: a figure ducking; pan: a frying pan (drawn for this game)
+ICON_PATHS.jump = "<path fill='currentColor' d='M300 40a44 44 0 1 1 0 88a44 44 0 0 1 0-88M196 150l120-6c18 0 30 10 36 24l34 74l70 10l-6 44l-96-16l-22-38l-36 64l64 50l-40 120l-46-16l30-88l-70-52l-60 96l-44-24l76-132l14-68l-40 4l-40 60l-38-24l52-80c8-12 18-18 34-18zM20 440h472v32H20z'/>";
+ICON_PATHS.crouch = "<path fill='currentColor' d='M330 70a46 46 0 1 1 0 92a46 46 0 0 1 0-92M214 180h110c22 0 36 14 40 34l20 100l74 30l-16 42l-96-38l-12-50l-66 40l40 100l-44 18l-52-126c-6-16 0-32 14-40l54-34l-46-8l-56 66l-36-28l62-80c4-4 6-6 10-6M40 470h432v26H40z'/>";
+ICON_PATHS.pan = "<path fill='currentColor' d='M200 96c-88 0-160 60-160 136s72 136 160 136c74 0 136-42 154-100l104 64c14 8 30 4 38-8s4-30-8-38l-122-74C352 144 284 96 200 96m0 40c64 0 116 42 116 96s-52 96-116 96S84 286 84 232s52-96 116-96'/>";

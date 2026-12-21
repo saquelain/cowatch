@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Hold Still!</title>
-  <meta name="description" content="Hold Still! – a 3D night-time art heist: sneak past guards with flashlights, throw stones to distract them, and freeze into statue poses to hide in plain sight.">
+  <meta name="description" content="Hold Still! – a 3D night-time art heist: sneak past guards with flashlights, crouch behind sofas, crawl through vents, hang from pipes over lasers, knock out a guard with a frying pan and steal his uniform, and freeze into statue poses to hide in plain sight.">
   <link rel="stylesheet" href="../shared/kit.css">
   <link rel="stylesheet" href="css/game.css">
 </head>
@@ -19,6 +19,9 @@
       <div id="hud-top">
         <div class="chip" id="lvl-chip">Level 1</div>
         <div class="chip" id="objective"></div>
+        <div class="chip gem" id="jewel-chip"><span data-icon="crown"></span><b id="jewel-count">0/0</b></div>
+        <div class="chip hidden" id="pan-chip"><span data-icon="pan"></span><b id="pan-count">0</b></div>
+        <div class="chip disguise hidden" id="disguise-chip"><span data-icon="police-badge"></span> Disguised</div>
         <div class="spacer"></div>
         <div class="chip coin"><span data-icon="two-coins"></span><b id="coin-count">0</b></div>
         <button class="round" id="btn-pause" aria-label="Pause"><span data-icon="cog"></span></button>
@@ -30,8 +33,12 @@
       <div id="poses" class="hidden"></div>
       <div id="stick"><i></i></div>
       <div id="buttons">
-        <button id="btn-steal" class="act hidden" aria-label="Steal"><span data-icon="swap-bag"></span><small>STEAL</small></button>
         <button id="btn-throw" class="act" aria-label="Throw a stone"><span data-icon="stone"></span><b id="stone-count">0</b></button>
+        <div class="act-row">
+          <button id="btn-steal" class="act hidden" aria-label="Action"><span data-icon="swap-bag"></span><small>STEAL</small></button>
+          <button id="btn-crouch" class="act" aria-label="Crouch"><span data-icon="crouch"></span><small>CROUCH</small></button>
+          <button id="btn-jump" class="act" aria-label="Jump"><span data-icon="jump"></span><small>JUMP</small></button>
+        </div>
         <button id="btn-run" class="act" aria-label="Run"><span data-icon="footprint"></span><small>RUN</small></button>
       </div>
     </div>

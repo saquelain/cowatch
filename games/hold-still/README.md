@@ -12,48 +12,74 @@ Made to be published on **CrazyGames** (SDK v3 built in). It also runs anywhere 
   but running is loud: guards nearby hear your footsteps.
 - **Look around** with the mouse: click the game once and it captures the cursor, then just move the mouse
   (Esc frees it and pauses). Where the browser doesn't allow that, click and drag. Touch: drag on the right side.
-  Mouse wheel zooms. The radar in the
-  corner shows the rooms, guards, their view cones, cameras and an arrow to your goal.
+  Mouse wheel zooms. The radar in the corner shows the rooms, guards, their view cones, cameras, pans and an arrow to your goal.
 - **Guards** see what their flashlight lights up (the cone on the floor; walls, statues and plants block it).
-  When they see you, their **"?"** fills up: first they stop and stare, then they walk over to check, then **"!"**
+  When they see you, their **"?"** fills up fast: they stop and stare, walk over to check, then **"!"**
   and they chase you. Get caught and you're **BUSTED!** Distance matters, and so does what you do: running fills
-  it fastest, standing still slowest. Break line of sight and a chasing guard loses you after a few seconds.
-- **Stones:** hold the left mouse button, Space or T (touch: the stone button), aim with the camera, let go. Guards within earshot walk
-  over to check the noise. Pick up more from stone piles.
+  it fastest, crouching still slowest. Break line of sight and a chasing guard loses you after a few seconds.
+- **Crouch** (C or Ctrl; touch: CROUCH) to sneak slowly and quietly. Crouched behind a **sofa** or **crates**,
+  guards further than a couple of metres can't see you. Crouch to crawl through **vents** in the walls.
+- **Jump** (Space; touch: JUMP) over **velvet ropes**. Under a **pipe**, jump to grab it and hang: walk along the
+  pipe over the **laser floor**, Space again to drop. Touch a laser and the alarm calls the three nearest guards.
+  Some lasers are **gates** that blink on and off.
+- **Jewellery** sits in glass cases. Hold E/F (touch: OPEN) to lift the lid and pocket it (+50 coins, a little noise).
+- **Frying pans** lie on stools. Walk over one to pick it up, sneak up behind a guard and hold E (BONK) to knock him
+  out. Then TAKE his uniform: dressed as a guard, the others and the cameras ignore you while you walk calmly
+  (running, opening cases or standing right in their face still looks odd). After about a minute and a quarter the
+  guard wakes up in his underwear, angry, and hunts around for you; he sees through the disguise at once.
+  A guard who finds a knocked-out colleague goes over to wake him up.
+- **Stones:** hold the left mouse button or T (touch: the stone button), aim with the camera, let go. Guards within
+  earshot walk over to check the noise. Pick up more from stone piles.
 - **Statue poses:** step onto a pedestal and press 1–4 (or tap the glowing pose) for the pose on its sign. While you
   hold still, guards and cameras see just another statue, unless they watched you climb up.
 - **Security cameras** sweep a red beam. If it catches you, the two nearest guards come to check.
 - **Steal** the painting (hold E or STEAL). The alarm goes off, the lights turn red, guards walk faster and
   some head for the empty easel. Get the painting out through the green EXIT.
 
+## Levels
+
+Every level brings one new idea, explained in its briefing (and in hints while you play):
+
+| # | Level | New | Guards / cameras |
+|---|---|---|---|
+| 1 | The Night Shift | crouch, sofas, jewellery cases | 5 / 0 |
+| 2 | Velvet Ropes | jumping over ropes | 6 / 1 |
+| 3 | Tomb of Secrets | crawling through vents | 6 / 3 |
+| 4 | Laser Hall | hanging from pipes over lasers | 7 / 2 |
+| 5 | Staff Only | the frying pan and the guard uniform | 8 / 3 |
+| 6 | The Grand Finale | everything, plus blinking laser gates | 8 / 4 |
+
+The maps grow from 30x20 to 38x28 tiles (60x40 to 76x56 metres).
+
 ## Features
 
-- **6 levels** in three wings (Grand Gallery, Desert Wing, Modern Wing), several rooms each, from two guards
-  to four guards and three cameras.
+- **6 big levels** in three wings (Grand Gallery, Desert Wing, Modern Wing), many rooms each, with sofas, crates,
+  tables, ropes, vents, pipes and lasers.
 - **Tension score:** a heartbeat over a dark drone. It follows how much danger you are in: the heartbeat speeds up
   (about 56 to 150 bpm) and gets louder, the drone opens up, a pulsing two-note figure comes in, then trembling strings,
   and drums in a chase. It rises slowly and calms down even slower. A siren hums in the background after the steal.
   The edges of the screen throb with it and turn red while someone is watching you.
-- **3 stars per level:** steal it, take every gem, and never get chased (ghost).
+- **3 stars per level:** steal it, take every piece of jewellery, and never get chased (ghost).
 - **8 disguises** to buy with coins (Gentleman, Pirate, Chef, Road Worker, Party Animal, Viking, Royalty, Banana).
 - **Rewarded ads:** *Second chance* when busted (once per attempt, you go back to your last safe spot) and
   *Collect ×2* on the results. **Midgame ad** between levels (rate-limited by the shared platform code).
-- Levels 1 and 2 have hints for every new idea.
 - **The thief is a Mixamo character** (the chubby mafia guy with the yellow hat and cigar) with **50 Mixamo
-  animations**, cel-shaded with an ink outline to match the rest of the art. He tiptoes, crouch-walks when guards
-  are near, runs (a faster run once the alarm is on), side-steps and back-pedals while aiming a stone, winds up and
-  throws, hops onto pedestals, pushes against walls, trips and rolls if he runs into one, sits down on benches,
-  yawns and looks around nervously when idle, crouches down when it gets hot, chuckles when a stone fools a guard,
+  animations**, cel-shaded with an ink outline to match the rest of the art. He tiptoes, crouch-walks, runs
+  (a faster run once the alarm is on), side-steps and back-pedals while aiming a stone, winds up and
+  throws, jumps, hangs from pipes, swings the pan, hops onto pedestals, trips and rolls if he runs into a wall, sits down
+  on benches, yawns and looks around nervously when idle, chuckles when a stone fools a guard,
   pulls the painting off the easel and carries it overhead, limps for a while after a second chance, panics and
   sulks / cries / argues when busted, and dances when he gets away. On the title screen he shows off his moves.
 - **Statue poses are frames of the animations** (The Thinker, Victory, The Flex, Ballerina, The Hero, The Tango,
   Disco, The Pitcher, plus The Salute, The Prayer, The Boss and The Chicken on the decorative statues), so the
   marble statues in the museum are all of him.
 - **Art:** the guards are chunky toon-shaded mannequins with ink outlines, built in code. Paintings, plaques
-  and floor tiles are drawn on canvas. The pose icons are rendered from the 3D models at startup.
+  and floor tiles are drawn on canvas; jewellery, cases, sofas, pipes and lasers are built in code.
+  The pose icons are rendered from the 3D models at startup.
 - Synthesised sound effects and music (no audio files), sound and music toggles.
 - Saves with the CrazyGames data module (falls back to `localStorage`).
-- Landscape and portrait, mouse, touch and keyboard.
+- Landscape and portrait, mouse, touch and keyboard. On touch, CROUCH and JUMP sit left of the stone and RUN
+  buttons, with the action button (OPEN / BONK / TAKE / STEAL) above them.
 
 ## Run it locally
 
@@ -83,8 +109,9 @@ css/game.css          all styling
 js/main.js            boot, renderer, keyboard / mouse / touch input, menus, level flow, ads, saving
 js/game.js            gameplay: the map grid (collision, sight, A* paths), thief, guards, cameras, stones,
                       detection, the steal, endings and the follow camera
-js/levels.js          the 6 level maps (text grids), guard routes and cameras
-js/world.js           builds the museum from a map (walls, paintings, props, statues, pedestals, stones, gems, lights, exit)
+js/levels.js          the 6 level maps (text grids), tile shapes, guard routes, cameras and briefings
+js/world.js           builds the museum from a map (walls, paintings, props, cases, sofas, ropes, vents, pipes,
+                      lasers, pans, statues, pedestals, stones, lights, exit)
 js/actor.js           the Mixamo thief: loading, toon materials and outline, outfits, which clip plays when,
                       statue poses (frames of clips) and statues baked into static meshes
 js/rig.js             the mannequin characters (guards, and the thief if the model cannot load), outfits, hats
@@ -99,9 +126,10 @@ mixamo/               the original Mixamo FBX downloads (not part of the build)
 tools/                convert-mixamo.*: turns mixamo/ into assets/models/
 ```
 
-Levels are drawn as text in `js/levels.js` (the legend is at the top of the file): add a row of `#` to add a wall,
-`P` for a pedestal, `o` for stones, and so on. Guards follow `path` (tile coordinates) and pause `wait` seconds at
-each corner. How quickly guards notice you is set at the top of `js/game.js` (`SIGHT`, `HALF`) and in `detect()`.
+Levels are drawn as text in `js/levels.js` (the legend is at the top of the file): `#` wall, `P` pedestal,
+`o` stones, `J` jewellery case, `h` sofa, `x` crates, `r` rope, `V` vent, `=` pipe, `+` pipe over lasers, `~` laser floor,
+`z` laser gate, `F` frying pan, and so on. Each level has a briefing (`intro`) with the new controls it teaches. Guards follow `path` (tile coordinates) and pause `wait` seconds at
+each corner. How quickly guards notice you is set at the top of `js/game.js` (`SIGHT`, `HALF`, `DETECT`, `DECAY`, `KO_TIME`) and in `detect()`.
 
 ### Rebuilding three.js
 

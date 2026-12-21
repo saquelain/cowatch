@@ -22,6 +22,12 @@ S.define({
     S.tone(520, 0.5, { type: 'triangle', vol: 0.05, when: 0.12, slide: 300 });
     S.tone(180, 0.45, { type: 'sawtooth', vol: 0.035, when: 0.5, slide: 120 });
   },
+  jump() { S.noise(0.1, { vol: 0.06, from: 900, to: 2200, type: 'bandpass' }); },
+  land: { minGap: 120, play() { S.noise(0.09, { vol: 0.1, from: 700, to: 200, type: 'bandpass' }); S.tone(80, 0.08, { type: 'sine', vol: 0.06 }); } },
+  grab() { S.tone(330, 0.06, { type: 'square', vol: 0.03 }); S.noise(0.12, { vol: 0.07, from: 3000, to: 1500, type: 'bandpass' }); },
+  laser: { minGap: 400, play() { for (let i = 0; i < 4; i++) S.tone(1600, 0.07, { type: 'square', vol: 0.04, when: i * 0.09, slide: 1200 }); } },
+  clang() { S.tone(1150, 0.5, { type: 'triangle', vol: 0.09, slide: 1100 }); S.tone(1720, 0.35, { type: 'sine', vol: 0.05 }); S.tone(560, 0.6, { type: 'triangle', vol: 0.06, slide: 540 }); S.noise(0.06, { vol: 0.12, from: 4000, to: 1500, type: 'bandpass' }); },
+  glass() { S.tone(2400, 0.12, { type: 'sine', vol: 0.04 }); S.tone(3100, 0.16, { type: 'sine', vol: 0.03, when: 0.05 }); S.noise(0.08, { vol: 0.05, from: 6000, to: 3000, type: 'highpass' }); },
   throw() { S.noise(0.2, { vol: 0.09, from: 600, to: 2400, type: 'bandpass' }); },
   clink() {
     S.tone(2200, 0.06, { type: 'square', vol: 0.05 }); S.tone(1650, 0.09, { type: 'triangle', vol: 0.06, when: 0.07 });

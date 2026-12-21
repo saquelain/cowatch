@@ -110,9 +110,10 @@ function renderIcons() {
 }
 
 // ---- input -----------------------------------------------------------------------
-// Keyboard: WASD / arrows to sneak, Shift to run, drag the mouse to look, Space or T to aim and
-// throw a stone, E or F to steal, 1-4 for poses. Touch: a joystick for the left thumb, drag
-// anywhere else to look, and buttons for run, throw and steal.
+// Keyboard: WASD / arrows to sneak, Shift to run, C to crouch, Space to jump (and grab / drop
+// pipes), the mouse to look, left click or T to aim and throw a stone, E or F for the action
+// (steal, open a case, bonk, take a uniform), 1-4 for poses. Touch: a joystick for the left
+// thumb, drag anywhere else to look, and buttons for run, crouch, jump, throw and the action.
 const keys = new Set();
 const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 const looks = new Map(); // pointerId -> last x, y
@@ -230,6 +231,8 @@ function holdButton(id, on, off, aimDrag = false) {
 holdButton('btn-run', () => { runBtn = true; syncInput(); }, () => { runBtn = false; syncInput(); });
 holdButton('btn-throw', () => playing() && app.game.aim(true), () => app.game && app.game.aim(false), true);
 holdButton('btn-steal', () => playing() && app.game.action(true), () => app.game && app.game.action(false));
+holdButton('btn-jump', () => playing() && app.game.jump(), () => {});
+holdButton('btn-crouch', () => playing() && app.game.crouch(), () => {});
 
 addEventListener('keydown', e => {
   if (Kit.modalOpen) return;
@@ -238,8 +241,10 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   const g = app.game;
   if (g && g.state === 'intro' && ['Space', 'Enter', 'KeyW', 'ArrowUp'].includes(e.code)) g.start();
-  if (playing()) {
-    if (e.code === 'Space' || e.code === 'KeyT') g.aim(true);
+  else if (playing()) {
+    if (e.code === 'KeyT') g.aim(true);
+    if (e.code === 'Space') g.jump();
+    if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') g.crouch();
     if (e.code === 'KeyE' || e.code === 'KeyF') g.action(true);
     if (e.code === 'KeyQ') g.rotateCam(0.5, 0);
     const k = parseInt(e.key, 10);
@@ -252,7 +257,7 @@ addEventListener('keyup', e => {
   keys.delete(e.code);
   const g = app.game;
   if (g) {
-    if (e.code === 'Space' || e.code === 'KeyT') g.aim(false);
+    if (e.code === 'KeyT') g.aim(false);
     if (e.code === 'KeyE' || e.code === 'KeyF') g.action(false);
   }
   syncInput();
@@ -291,8 +296,8 @@ function startLevel(n, { skipIntro = false } = {}) {
     app.ui.setupLevel(app.level);
     app.save.plays++;
   };
-  if (INTROS[n] && !app.save.seen[n] && !skipIntro) {
-    app.save.seen[n] = 1;
+  if (INTROS[n] && !(app.save.tips ||= {})[n] && !skipIntro) {
+    app.save.tips[n] = 1; // (tips, not seen: the levels were rebuilt, so everyone sees the new briefings)
     persist();
     go();
     app.paused = true;

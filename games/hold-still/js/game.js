@@ -9,19 +9,21 @@
  * Cameras call guards over to where they spotted you. Stones and running make noise.
  */
 import * as THREE from './three-shim.js';
-import { Mannequin, OUTFITS, toon, part } from './rig.js';
+import { Mannequin, OUTFITS, GUARD_OUTFIT, toon, part } from './rig.js';
 import { Thief, thiefReady } from './actor.js';
 import { buildWorld, viewFan, tx, tz, WALL_H } from './world.js';
-import { TILE } from './levels.js';
+import { TILE, tileShape, PIPE, links } from './levels.js';
+const PIPE_LINK = new Set([...PIPE, '#']);
 
 const T = TILE;
-const WALK = 2.7, RUN = 5.4;                     // thief speeds (m/s)
-const G_WALK = 1.45, G_CHECK = 2.1, G_CHASE = 4.5; // guard speeds
+const WALK = 2.7, RUN = 5.4, CROUCH = 1.55, HANG = 2.1; // thief speeds (m/s)
+const G_WALK = 1.5, G_CHECK = 2.3, G_CHASE = 4.8; // guard speeds
+const JUMP_T = 0.72, JUMP_H = 0.35;              // a jump: seconds in the air, extra height
+const HANG_Y = 0.95;                             // feet off the floor while hanging from a pipe
+const DETECT = 1.0, DECAY = 0.16;                // how fast a guard's "?" fills up and drains
 const RADIUS = 0.34;
 const SIGHT = 8, HALF = 0.52;                    // flashlight range and half-angle
 const CAM_RANGE = 9.5, CAM_HALF = 0.3;
-const SOLID_INSET = { '#': 0, O: 0.4, p: 0.5, C: 0.33, b: 0.3, M: 0.38 };
-const OPAQUE = { '#': 1, O: 1, p: 1 };
 
 const v = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
 const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -30,20 +32,36 @@ const DEG = Math.PI / 180;
 
 // ---- the map as a collision / sight / path-finding grid ---------------------------------------
 export class Grid {
-  constructor(level) { this.g = level.grid; this.W = level.W; this.H = level.H; }
-  at(c, r) { return r < 0 || r >= this.H || c < 0 || c >= this.W ? '#' : this.g[r][c]; }
-  solid(c, r) { return this.at(c, r) in SOLID_INSET; }
-  /** is the point inside something that blocks sight? (props only block near their middle) */
-  opaqueAt(x, z) {
-    const c = Math.floor(x / T), r = Math.floor(z / T), ch = this.at(c, r);
-    if (!OPAQUE[ch]) return false;
-    const inset = SOLID_INSET[ch];
-    return x > c * T + inset && x < (c + 1) * T - inset && z > r * T + inset && z < (r + 1) * T - inset;
+  constructor(level) {
+    this.g = level.grid; this.W = level.W; this.H = level.H;
+    this.shapes = [];
+    for (let r = 0; r < this.H; r++) for (let c = 0; c < this.W; c++) {
+      const s = tileShape(this.g, c, r);
+      // boxes in world coordinates
+      s.boxes = s.boxes.map(([x0, z0, x1, z1]) => [tx(c) + x0, tz(r) + z0, tx(c) + x1, tz(r) + z1]);
+      this.shapes.push(s);
+    }
+    this.wall = { ch: '#', boxes: [], solid: true, opaque: true, block: true, full: true };
   }
-  wallAt(x, z) { return this.at(Math.floor(x / T), Math.floor(z / T)) === '#'; }
-  los(x0, z0, x1, z1) {
+  at(c, r) { return r < 0 || r >= this.H || c < 0 || c >= this.W ? '#' : this.g[r][c]; }
+  shape(c, r) {
+    if (r < 0 || r >= this.H || c < 0 || c >= this.W) { const w = this.wall; w.boxes = [[c * T, r * T, (c + 1) * T, (r + 1) * T]]; return w; }
+    return this.shapes[r * this.W + c];
+  }
+  /** blocks a guard's path (walls, furniture, ropes, vents and the laser floors) */
+  solid(c, r) { return this.shape(c, r).block; }
+  tileAt(x, z) { return this.at(Math.floor(x / T), Math.floor(z / T)); }
+  /** is the point inside something that blocks sight? low: also low cover (sofas, crates) */
+  opaqueAt(x, z, low = false) {
+    const s = this.shape(Math.floor(x / T), Math.floor(z / T));
+    if (!s.opaque && !(low && s.low)) return false;
+    for (const b of s.boxes) if (x > b[0] && x < b[2] && z > b[1] && z < b[3]) return true;
+    return false;
+  }
+  wallAt(x, z) { const ch = this.tileAt(x, z); return ch === '#' || ch === 'V'; }
+  los(x0, z0, x1, z1, low = false) {
     const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.2);
-    for (let i = 1; i < n; i++) if (this.opaqueAt(lerp(x0, x1, i / n), lerp(z0, z1, i / n))) return false;
+    for (let i = 1; i < n; i++) if (this.opaqueAt(lerp(x0, x1, i / n), lerp(z0, z1, i / n), low)) return false;
     return true;
   }
   ray(x, z, ang, max) {
@@ -51,25 +69,25 @@ export class Grid {
     for (let d = 0.2; d < max; d += 0.2) if (this.opaqueAt(x + sx * d, z + sz * d)) return d;
     return max;
   }
-  /** push a circle out of solid tiles */
-  collide(p, rad) {
+  /** push a circle out of solid boxes; who: { crouch, jump } lets the thief through vents and over ropes */
+  collide(p, rad, who = null) {
     for (let it = 0; it < 2; it++) {
       const c0 = Math.floor((p.x - rad) / T), c1 = Math.floor((p.x + rad) / T);
       const r0 = Math.floor((p.z - rad) / T), r1 = Math.floor((p.z + rad) / T);
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-        const ch = this.at(c, r);
-        if (!(ch in SOLID_INSET)) continue;
-        const k = SOLID_INSET[ch];
-        const qx = Math.max(c * T + k, Math.min(p.x, (c + 1) * T - k));
-        const qz = Math.max(r * T + k, Math.min(p.z, (r + 1) * T - k));
-        const dx = p.x - qx, dz = p.z - qz;
-        const d = Math.hypot(dx, dz);
-        if (d >= rad) continue;
-        if (d > 1e-5) { p.x = qx + dx / d * rad; p.z = qz + dz / d * rad; }
-        else { // centre inside the box: leave by the nearest side
-          const cx = (c + 0.5) * T, cz = (r + 0.5) * T;
-          if (Math.abs(p.x - cx) > Math.abs(p.z - cz)) p.x = p.x > cx ? (c + 1) * T - k + rad : c * T + k - rad;
-          else p.z = p.z > cz ? (r + 1) * T - k + rad : r * T + k - rad;
+        const s = this.shape(c, r);
+        if (!s.boxes.length) continue;
+        if (who && s.pass && who[s.pass]) continue;
+        for (const b of s.boxes) {
+          const qx = Math.max(b[0], Math.min(p.x, b[2])), qz = Math.max(b[1], Math.min(p.z, b[3]));
+          const dx = p.x - qx, dz = p.z - qz;
+          const d = Math.hypot(dx, dz);
+          if (d >= rad) continue;
+          if (d > 1e-5) { p.x = qx + dx / d * rad; p.z = qz + dz / d * rad; }
+          else { // centre inside the box: leave by the nearest side
+            const l = p.x - b[0], rr = b[2] - p.x, u = p.z - b[1], dd = b[3] - p.z, m = Math.min(l, rr, u, dd);
+            if (m === l) p.x = b[0] - rad; else if (m === rr) p.x = b[2] + rad; else if (m === u) p.z = b[1] - rad; else p.z = b[3] + rad;
+          }
         }
       }
     }
@@ -79,6 +97,7 @@ export class Grid {
     const p = { x: 0, z: 0 };
     for (let i = 0; i <= n; i++) {
       p.x = lerp(x0, x1, i / n); p.z = lerp(z0, z1, i / n);
+      if (this.solid(Math.floor(p.x / T), Math.floor(p.z / T)) && !this.shape(Math.floor(p.x / T), Math.floor(p.z / T)).boxes.length) return false; // laser floor
       const ox = p.x, oz = p.z;
       this.collide(p, 0.36);
       if (Math.abs(p.x - ox) > 1e-4 || Math.abs(p.z - oz) > 1e-4) return false;
@@ -147,10 +166,17 @@ export class Grid {
 }
 
 // ---- guards ------------------------------------------------------------------------------
+const KO_TIME = 75;            // seconds a guard stays knocked out
+const CALM = new Set(['patrol', 'pause', 'return', 'hunt']);
+const starGeo = (() => {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? 0.05 : 0.12; sh[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  return new THREE.ShapeGeometry(sh);
+})();
 class Guard {
   constructor(cfg, game, i) {
     this.cfg = cfg; this.g = game; this.i = i;
-    this.ch = new Mannequin('guard', undefined, { scale: 1.1 });
+    this.makeBody(false);
     this.points = cfg.path.map(([c, r]) => [tx(c), tz(r)]);
     this.still = this.points.length === 1;
     this.lookA = (cfg.look ? cfg.look[0] : 0) * DEG; this.lookB = (cfg.look ? cfg.look[1] : 0) * DEG;
@@ -160,11 +186,25 @@ class Guard {
       new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     this.beam.geometry.translate(0, -SIGHT * 0.3, 0);
     this.beam.geometry.rotateX(-Math.PI / 2 + 0.1);
-    game.scene.add(this.ch.root, this.light, this.light.target, this.fan, this.beam);
+    // dizzy stars over a knocked-out guard
+    this.stars = new THREE.Group();
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xffd23c, side: THREE.DoubleSide });
+    for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(starGeo, starMat); st.position.set(Math.sin(k * 2.1) * 0.3, 0, Math.cos(k * 2.1) * 0.3); this.stars.add(st); }
+    this.stars.visible = false;
+    game.scene.add(this.light, this.light.target, this.fan, this.beam, this.stars);
     this.bubble = { kind: null, fill: 0 };
     this.reset();
   }
+  /** the guard's body: in uniform, or (once the thief has taken it) in his vest and boxer shorts */
+  makeBody(stripped) {
+    if (this.ch) this.g.scene.remove(this.ch.root);
+    this.ch = new Mannequin('guard', undefined, { scale: 1.1, look: stripped ? 'stripped' : 'guard' });
+    this.ch.root.rotation.order = 'YXZ';
+    this.g.scene.add(this.ch.root);
+    this.stripped = stripped;
+  }
   reset() {
+    if (this.stripped) this.makeBody(false);
     const [x, z] = this.points[0];
     this.x = x; this.z = z;
     const nx = this.points[1 % this.points.length];
@@ -172,11 +212,17 @@ class Guard {
     this.state = 'patrol'; this.wp = this.still ? 0 : 1 % this.points.length;
     this.route = null; this.routeTo = null; this.repath = 0;
     this.meter = 0; this.sawMoveT = 0; this.lostT = 0; this.timer = 0; this.t = Math.random() * 10;
+    this.koT = 0; this.fall = 0; this.koTarget = null; this.huntTo = null;
     this.bubble.kind = null; this.bubbleT = 0;
     this.ch.surprised(false); this.ch.setMode('idle'); this.ch.lookYaw = 0;
     this.place();
   }
-  place() { this.ch.root.position.set(this.x, 0, this.z); this.ch.root.rotation.y = this.yaw; }
+  get out() { return this.state === 'ko' || this.state === 'waking'; }
+  place() {
+    const r = this.ch.root;
+    r.position.set(this.x, this.fall * 0.3, this.z);
+    r.rotation.set(this.fall * Math.PI / 2 * 0.97, this.yaw, 0);
+  }
   /** walk towards (x, z) along a path; true on arrival */
   goTo(x, z, speed, dt, chase = false) {
     const G = this.g.grid;
@@ -201,10 +247,26 @@ class Guard {
   }
   turnTo(a, dt, rate = 6) { this.yaw += angleDiff(a, this.yaw) * Math.min(1, dt * rate); }
   stop() { this.ch.setMode('idle'); this.route = null; }
+  /** where to go back to once a check is over */
+  calm() { return this.stripped ? 'hunt' : 'return'; }
   investigate(x, z, why) {
-    if (this.state === 'chase' || this.state === 'alert' || this.state === 'puzzled') return;
+    if (this.state === 'chase' || this.state === 'alert' || this.state === 'puzzled' || this.out) return;
     this.state = 'check'; this.tx = x; this.tz = z; this.route = null;
-    if (why === 'noise') { this.bubble.kind = 'huh'; this.bubbleT = 1.2; }
+    if (why === 'noise' || why === 'laser') { this.bubble.kind = 'huh'; this.bubbleT = 1.2; }
+    this.hurry = why === 'laser' || why === 'ko' ? 1.35 : 1;
+  }
+  /** BONG: out cold for a while */
+  knockOut() {
+    this.state = 'ko'; this.koT = KO_TIME; this.meter = 0; this.route = null; this.koTarget = null;
+    this.ch.setMode('idle'); this.ch.surprised(true);
+    this.bubble.kind = 'ko'; this.bubbleT = 0;
+  }
+  wake(byFriend = false) {
+    if (this.state !== 'ko') return;
+    this.state = 'waking'; this.timer = 1.4; this.koT = 0;
+    this.ch.surprised(false);
+    this.bubble.kind = this.stripped ? 'mad' : 'huh'; this.bubbleT = 2.5;
+    if (byFriend) this.g.audio.play('huh');
   }
   update(dt) {
     const game = this.g, alarm = game.alarm ? 1.25 : 1;
@@ -232,27 +294,45 @@ class Guard {
         // something moved over there… stare at it
         this.stop();
         this.turnTo(Math.atan2(this.seenX - this.x, this.seenZ - this.z), dt, 5);
-        if (this.meter < 0.04) this.state = 'return';
+        if (this.meter < 0.04) this.state = this.calm();
         break;
       case 'check':
-        if (this.goTo(this.tx, this.tz, G_CHECK * alarm, dt)) { this.state = 'search'; this.timer = 3.2; this.stop(); this.pauseYaw = this.yaw; }
+        if (this.goTo(this.tx, this.tz, G_CHECK * alarm * (this.hurry || 1), dt)) {
+          this.state = 'search'; this.timer = 3.2; this.stop(); this.pauseYaw = this.yaw;
+          // found a knocked-out colleague: shake him awake
+          if (this.koTarget && Math.hypot(this.koTarget.x - this.x, this.koTarget.z - this.z) < 2.2) { this.koTarget.wake(true); this.meter = Math.max(this.meter, 0.5); }
+          this.koTarget = null;
+        }
         break;
       case 'search':
         this.timer -= dt;
         this.turnTo(this.pauseYaw + Math.sin((3.2 - this.timer) * 1.9) * 1.6, dt, 3);
         this.ch.lookYaw = Math.sin(this.t * 3) * 25;
-        if (this.timer <= 0) { this.state = 'return'; if (this.bubble.kind === 'huh') this.bubble.kind = null; }
+        if (this.timer <= 0) { this.state = this.calm(); if (this.bubble.kind === 'huh') this.bubble.kind = null; }
         break;
       case 'return': {
         const [x, z] = this.points[this.still ? 0 : this.wp];
         if (this.goTo(x, z, G_WALK * alarm, dt)) { this.state = this.still ? 'patrol' : 'pause'; this.timer = 0.6; this.pauseYaw = this.yaw; }
         break;
       }
+      case 'hunt': {
+        // in his underwear, looking for whoever took his uniform: he has a fair idea where you are
+        const p = game.player;
+        this.timer -= dt;
+        if (!this.huntTo || this.timer <= -2) {
+          const a = Math.random() * Math.PI * 2, d = 2 + Math.random() * 5;
+          const [c, r] = game.grid.freeNear(Math.floor((p.x + Math.sin(a) * d) / T), Math.floor((p.z + Math.cos(a) * d) / T));
+          this.huntTo = [tx(c), tz(r)]; this.timer = 7;
+        }
+        if (this.timer > 0) { if (this.goTo(this.huntTo[0], this.huntTo[1], G_CHECK * 0.95, dt)) { this.timer = 0; this.pauseYaw = this.yaw; this.stop(); } }
+        else { this.turnTo(this.pauseYaw + Math.sin(this.timer * 2.5) * 1.4, dt, 3); this.ch.lookYaw = Math.sin(this.t * 3) * 25; }
+        break;
+      }
       case 'chase': {
         const p = game.player;
         const lost = this.lostT > 0;
         this.goTo(lost ? this.seenX : p.x, lost ? this.seenZ : p.z, G_CHASE * (game.alarm ? 1.08 : 1), dt, true);
-        if (this.lostT > 3) {
+        if (this.lostT > 4) {
           this.state = 'check'; this.tx = this.seenX; this.tz = this.seenZ; this.meter = 0.7; this.route = null;
           this.ch.surprised(false); this.bubble.kind = 'huh'; this.bubbleT = 1.5; game.onLost(this);
         }
@@ -266,18 +346,42 @@ class Guard {
         this.stop();
         this.turnTo(this.puzzleYaw, dt, 4);
         break;
+      case 'ko':
+        this.stop();
+        this.koT -= dt;
+        if (this.koT <= 0) this.wake();
+        break;
+      case 'waking':
+        this.stop();
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          this.state = this.stripped ? 'hunt' : 'search'; this.timer = 3.2; this.pauseYaw = this.yaw; this.huntTo = null;
+          this.meter = Math.max(this.meter, 0.25);
+        }
+        break;
     }
+    // falling over, getting up
+    this.fall += ((this.state === 'ko' ? 1 : 0) - this.fall) * Math.min(1, dt * (this.state === 'ko' ? 7 : 3));
     this.place();
     this.ch.update(dt);
     this.updateLight();
+    this.stars.visible = this.state === 'ko';
+    if (this.stars.visible) { this.ch.headWorld(v); this.stars.position.set(v.x, 0.75, v.z); this.stars.rotation.y = this.t * 3; this.stars.children.forEach(s => { s.rotation.y = -this.t * 3; }); }
     // speech bubble
-    if (this.bubbleT > 0) { this.bubbleT -= dt; if (this.bubbleT <= 0 && this.bubble.kind === 'huh') this.bubble.kind = null; }
+    if (this.bubbleT > 0) { this.bubbleT -= dt; if (this.bubbleT <= 0 && (this.bubble.kind === 'huh' || this.bubble.kind === 'mad')) this.bubble.kind = null; }
+    if (this.state === 'ko') { this.bubble.kind = 'ko'; this.bubble.fill = this.koT / KO_TIME; return; }
     if (this.state === 'chase' || this.state === 'alert') this.bubble.kind = 'alert';
     else if (this.meter > 0.04 && !(this.bubbleT > 0)) this.bubble.kind = 'sus';
-    else if (!(this.bubbleT > 0) && (this.bubble.kind === 'sus' || this.bubble.kind === 'alert')) this.bubble.kind = null;
+    else if (this.state === 'hunt' && !(this.bubbleT > 0)) this.bubble.kind = 'mad';
+    else if (!(this.bubbleT > 0) && (this.bubble.kind === 'sus' || this.bubble.kind === 'alert' || this.bubble.kind === 'ko')) this.bubble.kind = null;
     this.bubble.fill = this.meter;
   }
   updateLight() {
+    const off = this.state === 'ko' || this.state === 'waking';
+    this.light.intensity = off ? 0 : 42; // (hiding a light would recompile every material)
+    this.fan.visible = !off;
+    this.beam.visible = !off && this.state !== 'puzzled';
+    if (off) return;
     const tip = this.ch.torchTip;
     tip.updateWorldMatrix(true, false);
     tip.getWorldPosition(v);
@@ -301,7 +405,6 @@ class Guard {
     this.fan.material.color.setRGB(1, lerp(0.95, 0.2, m), lerp(0.66, 0.15, m));
     this.fan.material.opacity = 0.12 + m * 0.16;
     this.light.color.setRGB(1, lerp(0.94, 0.55, m), lerp(0.77, 0.45, m));
-    this.beam.visible = this.state !== 'puzzled';
   }
 }
 
@@ -401,7 +504,16 @@ export class Game {
       ch, x: tx(sc), z: tz(sr) - T * 0.75, y: 0, yaw: Math.PI, moving: false, running: false, speed: 0,
       posing: null, spot: -1, stillT: 0, carry: false, stones: level.startStones, noiseT: 0, stepT: 0,
       lastSpot: -1, blockT: 0, stunT: 0, bonkCool: 0, sit: null,
+      crouch: false, jumpT: 0, jumpY: 0, hang: false, pans: 0, disguise: false,
     };
+    this.outfit = outfit;
+    this.act = null; this.acting = false; this.laserCool = 0;
+    // the frying pan, for the thief's hand
+    const pan = this.panMesh = new THREE.Group();
+    const iron = toon(0x34343c);
+    const dish = part(new THREE.CylinderGeometry(0.17, 0.13, 0.05, 18), iron, { outline: 0.01 }); dish.position.z = 0.3; pan.add(dish);
+    const handle = part(new THREE.BoxGeometry(0.04, 0.035, 0.24), toon(0x5a3a22), { outline: 0.008 }); handle.position.z = 0.1; pan.add(handle);
+    pan.rotation.x = Math.PI / 2;
     this.player.safe = { x: this.player.x, z: this.player.z };
     this.guards = level.guards.map((c, i) => new Guard(c, this, i));
     this.cams = level.cams.map(c => new SecurityCam(c, this));
@@ -450,6 +562,7 @@ export class Game {
     if (this.state !== 'play') return;
     const p = this.player;
     if (p.spot < 0 || p.posing === name) return;
+    if (p.crouch) p.crouch = false;
     p.posing = name;
     p.ch.setPose(name); p.ch.snap = 18;
     this.audio.play('pose');
@@ -461,17 +574,83 @@ export class Game {
     p.posing = null;
     this.ui.onPose(null);
   }
+  inVent() { const p = this.player; return this.grid.tileAt(p.x, p.z) === 'V'; }
+  /** C: crouch down / stand up (crouched: slower, quieter, hidden behind sofas and crates, fits through vents) */
+  crouch() {
+    if (this.state !== 'play') return;
+    const p = this.player;
+    if (p.hang) { this.drop(); return; }
+    if (p.carry) { this.ui.toast('You can’t crouch with a painting in your arms!', 2); return; }
+    if (p.crouch && this.inVent()) return; // no standing up inside a wall
+    p.crouch = !p.crouch; if (p.crouch) this.flags.crouched = (this.flags.crouched || 0) + 1;
+    if (p.posing) this.unpose();
+    if (p.sit) { p.sit = null; p.rise = 0.35; }
+    if (p.ch.act) p.ch.act(p.crouch ? 'crouch' : 'stand');
+    this.audio.play('step');
+  }
+  /** Space: jump (over ropes), or grab the pipe overhead, or let go of it */
+  jump() {
+    if (this.state !== 'play') return;
+    const p = this.player;
+    if (p.hang) { this.drop(); return; }
+    if (p.jumpT > 0 || p.stunT || this.inVent() || this.act) return;
+    if (p.posing) this.unpose();
+    if (p.sit) { p.sit = null; p.rise = 0.35; }
+    if (PIPE.has(this.grid.tileAt(p.x, p.z)) && !p.carry) {
+      p.hang = true; p.crouch = false; this.aiming = false;
+      this.audio.play('grab'); this.flags.hung = true;
+      return;
+    }
+    p.crouch = false; p.jumpT = JUMP_T; this.flags.jumps = (this.flags.jumps || 0) + 1;
+    if (p.ch.act) p.ch.act('jump');
+    this.audio.play('jump');
+  }
+  drop() {
+    const p = this.player;
+    p.hang = false;
+    this.audio.play('land');
+  }
   canSteal() {
     const p = this.player;
     return this.state === 'play' && !p.carry && Math.hypot(p.x - this.world.targetPos.x, p.z - this.world.targetPos.z) < 1.7;
   }
+  /** What the action key would do right now: { kind, label, dur, obj } or null. */
+  actionTarget() {
+    if (this.state !== 'play') return null;
+    const p = this.player;
+    if (p.hang || p.jumpT > 0 || p.posing) return null;
+    // a frying pan and a guard who doesn't see you coming: BONG
+    if (p.pans > 0) for (const g of this.guards) {
+      if (g.out || g.state === 'chase' || g.state === 'alert') continue;
+      const dx = p.x - g.x, dz = p.z - g.z;
+      if (Math.hypot(dx, dz) > 1.6) continue;
+      const behind = Math.abs(angleDiff(Math.atan2(dx, dz), g.yaw)) > 1.6;
+      if (behind || !g.seesThief) return { kind: 'bonk', label: 'BONK', dur: 0, obj: g };
+    }
+    // a knocked-out guard still in uniform
+    if (!p.disguise && !p.carry) for (const g of this.guards) {
+      if (g.state === 'ko' && !g.stripped && Math.hypot(p.x - g.x, p.z - g.z) < 2) return { kind: 'uniform', label: 'TAKE', dur: 1.3, obj: g };
+    }
+    if (this.canSteal()) return { kind: 'steal', label: 'STEAL', dur: 0.9, obj: this.world.target };
+    if (!p.carry) for (const l of this.world.loot) {
+      if (!l.taken && Math.hypot(l.x - p.x, l.z - p.z) < 1.6) return { kind: 'jewel', label: 'OPEN', dur: 1.0, obj: l };
+    }
+    return null;
+  }
   action(on) {
-    // hold to steal
-    this.stealing = on && this.canSteal();
-    if (!this.stealing) { if (this.stealT > 0 && this.player.ch.cancel) this.player.ch.cancel('steal'); this.stealT = 0; }
+    this.acting = on && this.state === 'play';
+    if (this.acting) {
+      const t = this.actionTarget();
+      if (t && t.kind === 'bonk') { this.bonk(t.obj); this.acting = false; }
+    }
+    if (!this.acting) this.cancelAct();
+  }
+  cancelAct() {
+    if (this.act && this.player.ch.cancel) this.player.ch.cancel(this.act.kind === 'uniform' ? 'pick' : 'steal');
+    this.act = null; this.stealT = 0; this.stealing = false;
   }
   aim(on) {
-    if (this.state !== 'play') { this.aiming = false; return; }
+    if (this.state !== 'play' || this.player.hang) { this.aiming = false; return; }
     if (on && this.player.stones > 0) { this.aiming = true; return; }
     if (!on && this.aiming) { this.aiming = false; this.throwStone(); }
   }
@@ -480,14 +659,14 @@ export class Game {
   noise(x, z, radius, why) {
     let heard = 0;
     for (const g of this.guards) {
-      if (g.state === 'chase' || g.state === 'alert') continue;
+      if (g.state === 'chase' || g.state === 'alert' || g.out) continue;
       if (Math.hypot(g.x - x, g.z - z) < radius) { g.investigate(x, z, why); heard++; }
     }
     if (heard && why === 'noise') {
       this.audio.play('huh');
       // the stone worked: a quiet chuckle, if the thief is standing still out of trouble
       const p = this.player;
-      if (this.state === 'play' && p.ch.act && !p.moving && !p.posing && !p.carry && this.tension < 0.5) p.ch.act('laugh');
+      if (this.state === 'play' && p.ch.act && !p.moving && !p.posing && !p.carry && !p.crouch && !p.hang && this.tension < 0.5) p.ch.act('laugh');
     }
     return heard;
   }
@@ -496,7 +675,7 @@ export class Game {
     g.state = 'chase'; g.lostT = 0; g.route = null;
     g.ch.surprised(true);
     const p = this.player;
-    if (p.ch.act && !p.moving && !p.posing) p.ch.act('surprised');
+    if (p.ch.act && !p.moving && !p.posing && !p.crouch && !p.hang) p.ch.act('surprised');
     if (!this.everChased) this.ui.onFirstChase();
     this.everChased = true;
     this.audio.play('spotted');
@@ -505,16 +684,65 @@ export class Game {
     cam.meter = 0; cam.cool = 4;
     const p = this.player;
     this.audio.play('camAlarm');
-    const near = this.guards.filter(g => g.state !== 'chase').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
+    const near = this.guards.filter(g => g.state !== 'chase' && !g.out).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
     near.forEach(g => { g.investigate(p.x, p.z, 'camera'); g.meter = Math.max(g.meter, 0.45); g.bubble.kind = 'alert'; g.bubbleT = 1.2; });
     this.ui.onCamera();
   }
+  /** a laser was broken: the nearest guards come running */
+  laserTrip(x, z) {
+    this.laserCool = 3;
+    this.audio.play('laser');
+    this.ripple(x, z, 0xff3045);
+    const near = this.guards.filter(g => g.state !== 'chase' && !g.out).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 3);
+    near.forEach(g => { g.investigate(x, z, 'laser'); g.meter = Math.max(g.meter, 0.5); });
+    this.ui.onLaser();
+  }
+  /** BONG: the pan meets the back of a guard's head */
+  bonk(g) {
+    const p = this.player;
+    p.pans--;
+    p.yaw = Math.atan2(g.x - p.x, g.z - p.z);
+    if (p.posing) this.unpose();
+    p.crouch = false;
+    if (p.ch.act) p.ch.act('swing');
+    p.stunT = 0.45;
+    g.knockOut();
+    this.audio.play('clang');
+    this.ripple(g.x, g.z, 0xffd23c);
+    this.ui.floatText(g.ch.headWorld(v3), 'BONG!');
+    this.noise(g.x, g.z, 3.5, 'steps');
+    this.flags.bonked = true;
+    if (!p.pans) this.holdPan(false);
+    this.ui.onBonk();
+  }
+  /** put on the knocked-out guard's uniform */
+  takeUniform(g) {
+    const p = this.player;
+    g.makeBody(true);
+    g.place();
+    p.disguise = true;
+    this.dress(GUARD_OUTFIT);
+    this.audio.play('pickup');
+    this.ui.onDisguise();
+  }
+  /** swap the thief's clothes (a new character, same place and state) */
+  dress(outfit) {
+    const p = this.player, old = p.ch;
+    const ch = thiefReady() ? new Thief(outfit) : new Mannequin('thief', outfit);
+    this.scene.remove(old.root); this.scene.add(ch.root);
+    ch.root.position.copy(old.root.position); ch.root.rotation.copy(old.root.rotation);
+    ch.injured = old.injured || 0;
+    p.ch = ch;
+    if (p.pans) this.holdPan(true);
+  }
+  holdPan(on) { if (this.player.ch.hold) this.player.ch.hold(on ? this.panMesh : null); }
 
   // ---- update ------------------------------------------------------------------
   update(rawDt) {
     if (!this.scene) return;
     const dt = Math.min(rawDt, 0.05);
     this.time += dt;
+    this.laserCool = Math.max(0, (this.laserCool || 0) - dt);
     if (this.state === 'intro') { this.introT += dt; if (this.introT > 3.2) this.start(); }
     if (this.state === 'play') { this.playTime += dt; this.updatePlayer(dt); }
     else if (this.state !== 'won') this.player.ch.update(dt);
@@ -537,24 +765,34 @@ export class Game {
   }
 
   updatePlayer(dt) {
-    const p = this.player, ch = p.ch, inp = this.input;
+    const p = this.player, inp = this.input, G = this.grid;
+    let ch = p.ch;
     // camera-relative movement
     const fx = -Math.sin(this.cam.yaw), fz = -Math.cos(this.cam.yaw);
     const rx = Math.cos(this.cam.yaw), rz = -Math.sin(this.cam.yaw);
     let mx = fx * inp.y + rx * inp.x, mz = fz * inp.y + rz * inp.x;
     const mag = Math.min(1, Math.hypot(mx, mz));
     p.stunT = Math.max(0, p.stunT - dt); p.bonkCool = Math.max(0, p.bonkCool - dt);
-    const wants = mag > 0.12 && !this.stealing && !p.stunT;
-    const aiming = this.aiming && p.stones > 0 && !(inp.run && wants); // no aiming on the run
+    const inVent = this.inVent();
+    if (inVent) { p.crouch = true; this.flags.crawled = true; }
+    const wants = mag > 0.12 && !this.act && !p.stunT;
+    const running = wants && inp.run && !inVent && !p.hang;
+    if (running && p.crouch) { p.crouch = false; if (ch.act) ch.act('stand'); } // Shift: up and run
+    const aiming = this.aiming && p.stones > 0 && !running && !p.hang; // no aiming on the run
     const aimYaw = this.cam.yaw + Math.PI;
-    const running = wants && inp.run;
     // aiming a stone is a careful side-step; after being caught the thief limps for a while
-    const speed = wants ? (running ? RUN : WALK * Math.max(0.45, mag) * (aiming ? 0.6 : 1) * (ch.injured > 0 ? 0.55 : 1)) : 0;
+    const base = p.hang ? HANG : p.crouch ? CROUCH : WALK;
+    const speed = wants ? (running ? RUN : base * Math.max(0.45, mag) * (aiming ? 0.6 : 1) * (ch.injured > 0 ? 0.55 : 1)) : 0;
     p.speed += (speed - p.speed) * Math.min(1, dt * 12);
     const ox = p.x, oz = p.z;
     if (wants) {
       const l = Math.hypot(mx, mz); mx /= l; mz /= l;
-      p.x += mx * p.speed * dt; p.z += mz * p.speed * dt;
+      if (p.hang) {
+        // hand over hand: only where there is pipe overhead
+        const nx = p.x + mx * p.speed * dt, nz = p.z + mz * p.speed * dt;
+        if (PIPE.has(G.tileAt(nx, p.z))) p.x = nx;
+        if (PIPE.has(G.tileAt(p.x, nz))) p.z = nz;
+      } else { p.x += mx * p.speed * dt; p.z += mz * p.speed * dt; }
       const moveYaw = Math.atan2(mx, mz);
       // aiming a stone: keep facing the target and side-step / back-pedal
       p.yaw += angleDiff(aiming ? aimYaw : moveYaw, p.yaw) * Math.min(1, dt * 12);
@@ -563,32 +801,53 @@ export class Game {
       if (p.sit) { p.sit = null; p.rise = 0.35; } // get up off the bench
     } else if (aiming && !p.posing) p.yaw += angleDiff(aimYaw, p.yaw) * Math.min(1, dt * 12);
     ch.aiming = aiming && !p.posing;
-    const pos = { x: p.x, z: p.z }; this.grid.collide(pos, RADIUS); p.x = pos.x; p.z = pos.z;
+    if (p.hang) {
+      // keep to the middle of the pipe
+      const c = Math.floor(p.x / T), r = Math.floor(p.z / T), L = links(this.level.grid, c, r, PIPE_LINK);
+      const k = Math.min(1, dt * 8);
+      if ((L.e || L.w) && !(L.n || L.s)) p.z += (tz(r) - p.z) * k;
+      if ((L.n || L.s) && !(L.e || L.w)) p.x += (tx(c) - p.x) * k;
+    } else {
+      // over a rope while airborne; through a vent while crouching
+      const jk = p.jumpT > 0 ? 1 - p.jumpT / JUMP_T : 0;
+      const pos = { x: p.x, z: p.z }; G.collide(pos, RADIUS, { crouch: p.crouch, jump: jk > 0.08 && jk < 0.92 }); p.x = pos.x; p.z = pos.z;
+    }
     const got = Math.hypot(p.x - ox, p.z - oz);
     p.moving = got > 0.004 && wants;
     p.running = running && p.moving;
     // walking into a wall: push against it; running into one: a pratfall (and a noise)
-    p.blockT = wants && p.speed * dt > 0.01 && got < p.speed * dt * 0.3 ? p.blockT + dt : 0;
-    ch.blocked = p.blockT > 0.35;
+    p.blockT = wants && !p.hang && p.speed * dt > 0.01 && got < p.speed * dt * 0.3 ? p.blockT + dt : 0;
+    ch.blocked = p.blockT > 0.35 && !p.crouch;
     if (ch.act && running && p.speed > 4 && p.blockT > 0.1 && !p.bonkCool) {
       ch.act('bonk'); p.stunT = 1.6; p.bonkCool = 4; p.speed = 0;
       this.audio.play('bonk');
       this.noise(p.x, p.z, 5, 'steps');
     }
     p.stillT = p.moving ? 0 : p.stillT + dt;
+    // jumping: up and down, and a soft landing (a little noise)
+    if (p.jumpT > 0) {
+      p.jumpT = Math.max(0, p.jumpT - dt);
+      p.jumpY = Math.sin(Math.PI * (1 - p.jumpT / JUMP_T)) * JUMP_H;
+      if (!p.jumpT) { p.jumpY = 0; this.audio.play('land'); this.noise(p.x, p.z, 2.6, 'steps'); }
+    }
     // pedestals: step close and you hop up
     const spots = this.world.spots;
     p.spot = -1;
-    spots.forEach((s, i) => { if (Math.hypot(s.x - p.x, s.z - p.z) < 0.75) p.spot = i; });
+    if (!p.hang) spots.forEach((s, i) => { if (Math.hypot(s.x - p.x, s.z - p.z) < 0.75) p.spot = i; });
     if (p.spot >= 0 && !wants) {
       const s = spots[p.spot];
       p.x += (s.x - p.x) * Math.min(1, dt * 10); p.z += (s.z - p.z) * Math.min(1, dt * 10);
     }
-    p.y += ((p.spot >= 0 ? 0.26 : 0) - p.y) * Math.min(1, dt * 14);
-    if (ch.act && p.spot >= 0 && p.lastSpot < 0 && p.moving) ch.act('jump'); // hop up onto the pedestal
+    p.y += ((p.hang ? HANG_Y : p.spot >= 0 ? 0.26 : 0) - p.y) * Math.min(1, dt * (p.hang ? 9 : 14));
+    if (ch.act && p.spot >= 0 && p.lastSpot < 0 && p.moving && !p.jumpT) ch.act('jump'); // hop up onto the pedestal
     p.lastSpot = p.spot;
+    // lasers: anywhere on a live laser floor with your feet down
+    if (!p.hang && p.y < 0.4 && !this.laserCool) {
+      const las = this.world.laserAt(p.x, p.z);
+      if (las) this.laserTrip(p.x, p.z);
+    }
     // a bench nearby and nothing going on: take a seat
-    if (ch.act && !wants && !p.sit && !p.posing && !p.carry && !aiming && p.stillT > 2.5 && this.tension < 0.2) {
+    if (ch.act && !wants && !p.sit && !p.posing && !p.carry && !aiming && !p.crouch && !p.hang && p.stillT > 2.5 && this.tension < 0.2) {
       const b = this.world.benches.find(b => Math.abs(p.x - b.x) < 1.1 && Math.abs(p.z - b.z) < 1.05);
       if (b) {
         const side = p.z > b.z ? 1 : -1;
@@ -596,36 +855,56 @@ export class Game {
       }
     }
     ch.sitting = !!p.sit;
-    if (!p.posing && !this.stealing && !p.throwT) ch.setMode(p.moving || (ch.blocked && !running) ? (running ? 'run' : 'walk') : 'idle', p.speed);
+    ch.crouch = p.crouch; ch.hanging = !!p.hang;
+    if (!p.posing && !this.act && !p.throwT) ch.setMode(p.moving || (ch.blocked && !running) ? (running ? 'run' : 'walk') : 'idle', p.speed);
     if (p.throwT) { p.throwT = Math.max(0, p.throwT - dt); if (!p.throwT && !p.posing) ch.setMode('idle'); }
     if (p.posing) p.yaw += angleDiff(this.cam.yaw, p.yaw) * Math.min(1, dt * 10); // statues face the visitors (the camera)
     ch.carry = p.carry;
-    // footsteps; running is loud
-    if (p.moving) {
+    // footsteps; running is loud, crouching is quiet
+    if (p.moving && !p.hang) {
       p.stepT -= dt;
-      if (p.stepT <= 0) { p.stepT = running ? 0.26 : 0.42; this.audio.play(running ? 'run' : 'step'); }
+      if (p.stepT <= 0) { p.stepT = running ? 0.26 : p.crouch ? 0.6 : 0.42; if (!p.crouch) this.audio.play(running ? 'run' : 'step'); }
       if (running) { p.noiseT -= dt; if (p.noiseT <= 0) { p.noiseT = 0.45; this.noise(p.x, p.z, 4.5, 'steps'); } }
     }
     // pickups
-    for (const s of this.world.stones) if (!s.taken && Math.hypot(s.x - p.x, s.z - p.z) < 0.85) {
+    for (const s of this.world.stones) if (!s.taken && Math.hypot(s.x - p.x, s.z - p.z) < 0.85 && !p.hang) {
       s.taken = true; s.mesh.visible = false; p.stones += 2; this.audio.play('pickup'); this.ui.floatText(v3.set(s.x, 1.2, s.z), '+2 stones');
     }
-    for (const l of this.world.loot) if (!l.taken && Math.hypot(l.x - p.x, l.z - p.z) < 0.85) {
-      l.taken = true; l.mesh.visible = false; this.coins += 30; this.lootTaken++; this.audio.play('coin'); this.ui.floatText(v3.set(l.x, 1.4, l.z), '+30');
+    for (const f of this.world.pans) if (!f.taken && Math.hypot(f.x - p.x, f.z - p.z) < 1.35 && !p.hang) {
+      f.taken = true; f.mesh.visible = false; p.pans++; this.holdPan(true);
+      this.audio.play('pickup'); this.ui.floatText(v3.set(f.x, 1.3, f.z), '+1 frying pan'); this.ui.onPan();
     }
-    // stealing (hold the action button next to the painting)
-    if (this.stealing && this.canSteal()) {
-      const tp = this.world.targetPos;
-      p.yaw += angleDiff(Math.atan2(tp.x - p.x, tp.z - 0.9 - p.z), p.yaw) * Math.min(1, dt * 10);
-      if (this.stealT === 0) { if (ch.act) ch.act('steal'); else ch.setPose('carry'); }
-      this.stealT += dt;
-      if (this.stealT >= 0.9) this.steal();
-    } else if (this.stealT > 0) { this.stealT = 0; }
+    // the action key held down: open a case, take a uniform, lift the painting
+    if (this.acting) {
+      const t = this.actionTarget();
+      if (!t || t.kind === 'bonk') { if (this.act) this.cancelAct(); }
+      else {
+        if (!this.act || this.act.kind !== t.kind || this.act.obj !== t.obj) {
+          if (this.act) this.cancelAct();
+          this.act = { kind: t.kind, obj: t.obj, dur: t.dur, t: 0 };
+          if (ch.act) ch.act(t.kind === 'uniform' ? 'pick' : 'steal'); else ch.setPose('carry');
+          if (p.posing) this.unpose();
+        }
+        const o = t.kind === 'steal' ? this.world.targetPos : t.obj;
+        const oz2 = t.kind === 'steal' ? o.z - 0.9 : o.z;
+        p.yaw += angleDiff(Math.atan2(o.x - p.x, oz2 - p.z), p.yaw) * Math.min(1, dt * 10);
+        this.act.t += dt;
+        if (this.act.t >= this.act.dur) {
+          const done = this.act; this.act = null; this.acting = false;
+          if (done.kind === 'steal') this.steal();
+          else if (done.kind === 'jewel') this.takeJewel(done.obj);
+          else if (done.kind === 'uniform') this.takeUniform(done.obj);
+          ch = p.ch;
+        }
+      }
+    }
+    this.stealing = !!this.act && this.act.kind === 'steal';
+    this.stealT = this.stealing ? this.act.t : 0;
     // escape!
     if (p.carry && Math.hypot(p.x - this.world.exitPos.x, p.z - this.world.exitPos.z) < 1.1) this.win();
     // remember a safe spot for the second chance
     this.safeT -= dt;
-    if (this.safeT <= 0 && !this.guards.some(g => g.meter > 0.15 || g.state === 'chase')) { this.safeT = 1; p.safe = { x: p.x, z: p.z }; }
+    if (this.safeT <= 0 && !p.hang && !inVent && !this.world.laserAt(p.x, p.z, true) && !this.guards.some(g => g.meter > 0.15 || g.state === 'chase')) { this.safeT = 1; p.safe = { x: p.x, z: p.z }; }
     if (ch.mood) { ch.mood.tense = this.tension; ch.mood.alarm = this.alarm; }
     this.placePlayer(dt);
     ch.update(dt);
@@ -640,16 +919,27 @@ export class Game {
   /** Move the character to the player's spot (eased into a bench seat when sitting). */
   placePlayer(dt = 0) {
     const p = this.player, r = p.ch.root;
-    const x = p.sit ? p.sit.x : p.x, z = p.sit ? p.sit.z : p.z, y = p.sit ? 0.17 : p.y, yaw = p.sit ? p.sit.yaw : p.yaw;
+    const x = p.sit ? p.sit.x : p.x, z = p.sit ? p.sit.z : p.z, y = p.sit ? 0.17 : p.y + (p.jumpY || 0), yaw = p.sit ? p.sit.yaw : p.yaw;
     if (!dt) { r.position.set(x, y, z); r.rotation.y = yaw; return; }
     p.rise = Math.max(0, (p.rise || 0) - dt);
     const k = p.sit || p.rise ? Math.min(1, dt * 10) : 1;
     r.position.set(lerp(r.position.x, x, k), p.sit ? lerp(r.position.y, y, k) : y, lerp(r.position.z, z, k));
     r.rotation.y += angleDiff(yaw, r.rotation.y) * (p.sit ? k : 1);
+    // swinging a little while hanging from a pipe
+    r.rotation.z = p.hang ? Math.sin(this.time * 2.4) * (p.moving ? 0.06 : 0.03) : 0;
+  }
+  takeJewel(l) {
+    l.taken = true;
+    this.world.openCase(l);
+    this.coins += 50; this.lootTaken++;
+    this.audio.play('glass'); this.audio.play('coin');
+    this.ui.floatText(v3.set(l.x, 1.6, l.z), `+50 ${l.name}`);
+    this.noise(l.x, l.z, 3, 'steps'); // the lid squeaks
   }
   steal() {
     const p = this.player;
     p.carry = true; this.stealing = false; this.stealT = 0;
+    p.crouch = false;
     p.ch.carry = true; p.ch.setMode('idle');
     this.alarm = true;
     this.world.masterLight.intensity = 0;
@@ -659,7 +949,7 @@ export class Game {
     setTimeout(() => this.state === 'play' && this.audio.play('alarm'), 350);
     this.ui.onAlarm();
     // the alarm: half of the guards head for the empty easel
-    this.guards.forEach((g, i) => { if (g.state !== 'chase' && i % 2 === 0) g.investigate(this.world.targetPos.x, this.world.targetPos.z, 'alarm'); });
+    this.guards.forEach((g, i) => { if (g.state !== 'chase' && !g.out && i % 2 === 0) g.investigate(this.world.targetPos.x, this.world.targetPos.z, 'alarm'); });
   }
 
   // ---- who can see the thief? -----------------------------------------------------------
@@ -667,49 +957,82 @@ export class Game {
     const p = this.player;
     return p.spot >= 0 && p.posing === this.world.spots[p.spot].pose && !p.moving;
   }
+  /** how much a guard's uniform hides the thief from a guard at distance d */
+  disguiseRate(p, d) {
+    if (p.running) return 0.9;
+    if (this.act) return 1;             // a guard opening the cases? suspicious
+    if (d < 1.8) return 0.5;            // "Hey… who are you?"
+    if (p.hang || p.crouch) return 0.6; // guards don't creep about or swing from pipes
+    return 0;
+  }
   detect(dt) {
     const p = this.player;
     const hidden = this.hidden = this.isHidden();
     const wrongPose = p.spot >= 0 && p.posing && !hidden;
+    const vent = this.inVent();
+    const range = SIGHT + (this.alarm ? 1 : 0);
     for (const g of this.guards) {
+      if (g.out) { g.seesThief = false; continue; }
       const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
-      const range = SIGHT + (this.alarm ? 1 : 0);
-      const los = d < range && this.grid.los(g.x, g.z, p.x, p.z);
-      let vis = los && Math.abs(angleDiff(Math.atan2(dx, dz), g.yaw)) < HALF + 0.04;
-      if (d < 1.4 && los) vis = true; // too close: they feel you
+      // crouched behind a sofa or crates the flashlight passes over you (unless he is right there)
+      const low = p.crouch && d > 2.2;
+      const los = !vent && d < range && this.grid.los(g.x, g.z, p.x, p.z, low);
+      const off = Math.abs(angleDiff(Math.atan2(dx, dz), g.yaw));
+      let vis = los && off < HALF + 0.04;
+      // too close: they feel you (much less so creeping up from behind)
+      const feel = off > 1.6 && !p.running ? 0.6 : p.crouch ? 1.1 : 1.4;
+      if (d < feel && los) vis = true;
       if (vis && (p.moving || p.stillT < 0.25)) g.sawMoveT = 0.9;
       const statue = hidden && g.sawMoveT <= 0;
       g.seesThief = vis && !statue;
       if (vis && !statue) {
-        let rate = 0.62 * (1.75 - 1.15 * d / range); // about 1 s of walking in plain view at 5 m
-        rate *= p.running ? 2.1 : p.moving ? 1.3 : 0.5;
+        let rate = DETECT * (1.75 - 1.15 * d / range); // about half a second of walking in plain view at 5 m
+        rate *= p.running ? 2.1 : p.moving ? (p.crouch ? 0.75 : 1.3) : (p.crouch ? 0.35 : 0.5);
+        if (p.hang) rate *= 1.2;
         if (wrongPose) rate *= 0.55;
         if (p.carry) rate *= 1.3;
+        else if (p.disguise) rate *= g.stripped ? 2.2 : this.disguiseRate(p, d); // he knows his own uniform
         g.meter = Math.min(1, g.meter + rate * dt);
         g.seenX = p.x; g.seenZ = p.z; g.lostT = 0;
       } else if (g.state === 'chase') {
         g.lostT += dt;
       } else {
-        g.meter = Math.max(0, g.meter - dt * (statue && vis ? 0.5 : 0.3));
+        g.meter = Math.max(0, g.meter - dt * (statue && vis ? 0.5 : DECAY));
       }
-      if (g.state === 'chase' && d < 0.95) return this.bust(g, statue ? 'statue' : 'caught');
-      if (g.state !== 'chase' && vis && !statue && d < 0.8) g.meter = 1;
+      if (g.state === 'chase' && d < 0.95 && !p.hang) return this.bust(g, statue ? 'statue' : p.disguise ? 'disguise' : 'caught');
+      if (g.state === 'chase' && d < 1.3 && p.hang) { p.hang = false; } // pulled down off the pipe
+      if (g.state !== 'chase' && vis && !statue && d < 0.8 && !(p.disguise && !p.carry && !g.stripped)) g.meter = 1;
       if (g.meter >= 1 && g.state !== 'chase' && g.state !== 'alert') { this.spotted(g); continue; }
-      const calm = g.state === 'patrol' || g.state === 'pause' || g.state === 'return';
+      const calm = CALM.has(g.state);
       if (g.meter >= 0.6 && (calm || g.state === 'look' || g.state === 'search')) { g.investigate(g.seenX, g.seenZ, 'seen'); this.audio.play('hmm'); }
       else if (g.meter >= 0.12 && calm && vis && !statue) { g.state = 'look'; this.audio.play('hmm'); if (!this.flags.noticed) { this.flags.noticed = true; this.ui.onNoticed(); } }
     }
+    // a guard who spots a knocked-out colleague goes over to shake him awake
+    for (const g of this.guards) {
+      if (g.out || g.koTarget || !(CALM.has(g.state) || g.state === 'look' || g.state === 'search')) continue;
+      for (const o of this.guards) {
+        if (o === g || o.state !== 'ko') continue;
+        const dx = o.x - g.x, dz = o.z - g.z, d = Math.hypot(dx, dz);
+        if (d < 7.5 && Math.abs(angleDiff(Math.atan2(dx, dz), g.yaw)) < HALF + 0.15 && this.grid.los(g.x, g.z, o.x, o.z)) {
+          g.investigate(o.x, o.z, 'ko');
+          if (g.state === 'check') { g.koTarget = o; g.bubble.kind = 'huh'; g.bubbleT = 1.5; this.audio.play('huh'); }
+          break;
+        }
+      }
+    }
+    const camSafe = vent || hidden || (p.disguise && !p.carry && !p.running);
     for (const c of this.cams) {
-      const vis = c.cool <= 0 && !hidden && c.sees(p.x, p.z);
+      const vis = c.cool <= 0 && !camSafe && c.sees(p.x, p.z);
       c.seesThief = vis;
-      if (vis) { c.meter += dt * (p.moving ? 1.5 : 0.7); if (c.meter >= 1) this.camAlarm(c); }
-      else c.meter = Math.max(0, c.meter - dt * 0.5);
+      if (vis) { c.meter += dt * (p.moving ? 1.7 : 0.8); if (c.meter >= 1) this.camAlarm(c); }
+      else c.meter = Math.max(0, c.meter - dt * 0.4);
     }
   }
   music() {
     const p = this.player;
     let t = p.carry ? 0.45 : 0.12;
     for (const g of this.guards) {
+      if (g.state === 'ko') continue;
       const d = Math.hypot(p.x - g.x, p.z - g.z);
       t = Math.max(t, (1 - d / 14) * 0.55, g.meter > 0.02 ? g.meter * 0.8 + 0.1 : 0);
       if (g.state === 'chase') t = 1;
@@ -791,7 +1114,9 @@ export class Game {
     this.bustReason = reason;
     this.aiming = false; this.stealing = false;
     const p = this.player;
-    p.posing = null;
+    p.posing = null; p.hang = false; p.jumpY = 0; p.crouch = false;
+    this.act = null; this.acting = false;
+    p.ch.crouch = false; p.ch.hanging = false;
     p.ch.setPose('handsup'); p.ch.surprised(true);
     p.yaw = Math.atan2(guard.x - p.x, guard.z - p.z);
     guard.state = 'alert'; guard.ch.setPose('point'); guard.ch.surprised(true);
@@ -804,8 +1129,10 @@ export class Game {
     const p = this.player;
     p.ch.surprised(false); p.ch.setMode('idle');
     if (p.ch.reset) p.ch.reset(); // back up, limping a little
-    p.posing = null; p.sit = null; p.stunT = 0;
+    p.posing = null; p.sit = null; p.stunT = 0; p.hang = false; p.crouch = false; p.jumpT = 0; p.jumpY = 0;
     p.x = p.safe.x; p.z = p.safe.z; p.y = 0;
+    this.cancelAct(); this.acting = false;
+    if (p.disguise) { p.disguise = false; this.dress(this.outfit); if (p.ch.reset) p.ch.reset(); }
     this.guards.forEach(g => g.reset());
     this.state = 'play';
     this.ended = false; this.endT = 0;
@@ -821,7 +1148,7 @@ export class Game {
     this.audio.music.stop();
     this.audio.play('escape');
     this.ui.onWin();
-    this.guards.forEach(g => { g.state = 'puzzled'; g.puzzleYaw = Math.atan2(this.world.targetPos.x - g.x, this.world.targetPos.z - g.z); g.ch.surprised(true); g.bubble.kind = 'huh'; g.bubbleT = 99; });
+    this.guards.forEach(g => { if (g.out) return; g.state = 'puzzled'; g.puzzleYaw = Math.atan2(this.world.targetPos.x - g.x, this.world.targetPos.z - g.z); g.ch.surprised(true); g.bubble.kind = 'huh'; g.bubbleT = 99; });
   }
   updateEnding(dt) {
     this.endT += dt;
@@ -876,7 +1203,7 @@ export class Game {
       pos.lerpVectors(look, pos, d);
       return;
     }
-    const head = v2.set(p.x, p.y + 1.35, p.z);
+    const head = v2.set(p.x, p.y + (p.jumpY || 0) * 0.5 + (p.crouch ? 0.95 : 1.35), p.z);
     let dist = c.dist, pitch = c.pitch;
     if (this.state === 'caught') { dist = 5.2; pitch = 0.8; }
     if (this.state === 'won') { dist = 5.6; pitch = 0.6; }
