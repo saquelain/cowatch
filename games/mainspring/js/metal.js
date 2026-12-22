@@ -22,8 +22,8 @@ const perlage = () => tex(1024, 1024, (x, w) => {
   x.fillStyle = '#cfcfcf'; x.fillRect(0, 0, w, w); const r = 23, s = 31;
   for (let j = 0; j <= w / s + 1; j++) for (let i = 0; i <= w / s + 1; i++) {
     const cx = i * s + (j % 2) * s / 2, cy = j * s * 0.92, g = x.createConicGradient(0.5 + rnd() * 0.25, cx, cy);
-    [[0, 176], [0.12, 250], [0.25, 176], [0.4, 205], [0.5, 172], [0.62, 246], [0.75, 172], [0.9, 206], [1, 176]].forEach(([k, v]) => g.addColorStop(k, `rgb(${v},${v},${v})`));
-    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.strokeStyle = 'rgba(60,60,60,.28)'; x.lineWidth = 1; x.stroke();
+    [[0, 146], [0.12, 240], [0.25, 146], [0.4, 186], [0.5, 140], [0.62, 236], [0.75, 142], [0.9, 188], [1, 146]].forEach(([k, v]) => g.addColorStop(k, `rgb(${v},${v},${v})`));
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.strokeStyle = 'rgba(40,40,40,.36)'; x.lineWidth = 1; x.stroke();
     x.strokeStyle = 'rgba(255,255,255,.12)'; for (let k = 5; k < r; k += 4) { x.beginPath(); x.arc(cx, cy, k, 0, 7); x.stroke(); }
   }
 });

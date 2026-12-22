@@ -2,19 +2,21 @@
 
 /** The twelve parts of a movement. cost and prod are for one; `gift` is what the first one does besides ticking. */
 export const PARTS = [
-  { id: 'pinion', name: 'Steel Pinion', many: 'Steel Pinions', cost: 15, prod: 0.2, desc: 'A small gear that starts everything.' },
-  { id: 'wheel', name: 'Brass Wheel', many: 'Brass Wheels', cost: 100, prod: 1.3, desc: 'Carries the motion across the plate.' },
-  { id: 'jewel', name: 'Ruby Jewel', many: 'Ruby Jewels', cost: 1200, prod: 9, desc: 'Every axle turns in a polished ruby.', gift: 'The spring unwinds 15% slower' },
-  { id: 'spring', name: 'Hairspring', many: 'Hairsprings', cost: 1.7e4, prod: 62, desc: 'A ribbon thinner than a hair. It breathes.' },
-  { id: 'balance', name: 'Balance Wheel', many: 'Balance Wheels', cost: 2.5e5, prod: 430, desc: 'The beating heart, four times a second.', gift: '6% of winds count ten times' },
-  { id: 'escape', name: 'Escapement', many: 'Escapements', cost: 3.8e6, prod: 3100, desc: 'Turns force into tick and tock.', gift: 'Stray jewels appear 25% more often' },
-  { id: 'barrel', name: 'Mainspring Barrel', many: 'Mainspring Barrels', cost: 6.2e7, prod: 2.3e4, desc: 'A steel ribbon with days of energy inside.', gift: 'A full spring runs 50% faster still' },
-  { id: 'rotor', name: 'Winding Rotor', many: 'Winding Rotors', cost: 1.1e9, prod: 1.75e5, desc: 'A gold weight that winds the watch by itself.', gift: 'The spring never drops below 35%' },
-  { id: 'moon', name: 'Moon Phase', many: 'Moon Phases', cost: 2e10, prod: 1.35e6, desc: 'Follows the real moon for 122 years.', gift: 'Earn 15% more while you are away' },
-  { id: 'tourbillon', name: 'Tourbillon', many: 'Tourbillons', cost: 3.9e11, prod: 1.08e7, desc: 'A heart that turns in its own cage.', gift: 'All parts run 25% faster' },
-  { id: 'calendar', name: 'Perpetual Calendar', many: 'Perpetual Calendars', cost: 8e12, prod: 8.9e7, desc: 'Knows every leap year until 2100.', gift: 'Earn 4 more hours while you are away' },
-  { id: 'repeater', name: 'Minute Repeater', many: 'Minute Repeaters', cost: 1.7e14, prod: 7.6e8, desc: 'Two hammers and two gongs tell the time.', gift: 'Chimes every minute for 15 seconds of ticks' },
+  { id: 'pinion', name: 'Steel Pinion', many: 'Steel Pinions', cost: 15, prod: 0.2, desc: 'A small gear that starts everything.', pieces: ['Centre pinion', 'Third-wheel pinions', 'Fourth-wheel pinions', 'Motion pinions', 'Setting pinions'] },
+  { id: 'wheel', name: 'Brass Wheel', many: 'Brass Wheels', cost: 100, prod: 1.3, desc: 'Carries the motion across the plate.', pieces: ['Centre wheel', 'Third wheels', 'Fourth wheels', 'Motion wheels', 'Setting wheels'] },
+  { id: 'jewel', name: 'Ruby Jewel', many: 'Ruby Jewels', cost: 1200, prod: 9, desc: 'Every axle turns in a polished ruby.', gift: 'The spring unwinds 15% slower', pieces: ['First ruby bearing', 'Train rubies', 'Upper train rubies', 'Setting rubies', 'Plate rubies'] },
+  { id: 'spring', name: 'Hairspring', many: 'Hairsprings', cost: 1.7e4, prod: 62, desc: 'A ribbon thinner than a hair. It breathes.', pieces: ['Hairspring', 'Regulator', 'Stud holder', 'Swan-neck spring', 'Gold regulator scale'] },
+  { id: 'balance', name: 'Balance Wheel', many: 'Balance Wheels', cost: 2.5e5, prod: 430, desc: 'The beating heart, four times a second.', gift: '6% of winds count ten times', pieces: ['Balance wheel', 'Rim screws', 'Poising weights', 'Shock spring', 'Diamond endstone'] },
+  { id: 'escape', name: 'Escapement', many: 'Escapements', cost: 3.8e6, prod: 3100, desc: 'Turns force into tick and tock.', gift: 'Stray jewels appear 25% more often', pieces: ['Escape wheel and lever', 'Escape bridge', 'Escape ruby', 'Banking pins', 'Bridge screws'] },
+  { id: 'barrel', name: 'Mainspring Barrel', many: 'Mainspring Barrels', cost: 6.2e7, prod: 2.3e4, desc: 'A steel ribbon with days of energy inside.', gift: 'A full spring runs 50% faster still', pieces: ['Mainspring barrel', 'Ratchet wheel', 'Barrel bridge and click', 'Crown wheel', 'Power reserve dial'] },
+  { id: 'rotor', name: 'Winding Rotor', many: 'Winding Rotors', cost: 1.1e9, prod: 1.75e5, desc: 'A gold weight that winds the watch by itself.', gift: 'The spring never drops below 35%', pieces: ['Winding rotor', 'Ball race', 'Rotor engraving', 'Rotor screws', 'Diamond edge'] },
+  { id: 'moon', name: 'Moon Phase', many: 'Moon Phases', cost: 2e10, prod: 1.35e6, desc: 'Follows the real moon for 122 years.', gift: 'Earn 15% more while you are away', pieces: ['Moon phase', 'Moon-age scale', 'Moon pointer', 'Gold stars', 'Diamond bezel'] },
+  { id: 'tourbillon', name: 'Tourbillon', many: 'Tourbillons', cost: 3.9e11, prod: 1.08e7, desc: 'A heart that turns in its own cage.', gift: 'All parts run 25% faster', pieces: ['Tourbillon', 'Tourbillon bridge', 'Seconds ring', 'Gold poise screws', 'Cage rubies'] },
+  { id: 'calendar', name: 'Perpetual Calendar', many: 'Perpetual Calendars', cost: 8e12, prod: 8.9e7, desc: 'Knows every leap year until 2100.', gift: 'Earn 4 more hours while you are away', pieces: ['Date dial', 'Weekday dial', 'Month dial', 'Leap-year disc', 'Jumper spring'] },
+  { id: 'repeater', name: 'Minute Repeater', many: 'Minute Repeaters', cost: 1.7e14, prod: 7.6e8, desc: 'Two hammers and two gongs tell the time.', gift: 'Chimes every minute for 15 seconds of ticks', pieces: ['Hammer and gong', 'Second hammer and gong', 'Governor', 'Hour snail', 'Cathedral gong'] },
 ];
+/** A part puts its next piece into the watch when you own this many. The same counts also double its output. */
+export const FITS = [1, 10, 25, 50, 100], PIECES = PARTS.length * FITS.length;
 export const GROW = 1.15;
 /** Owning this many of a part doubles its output each time. */
 export const STEPS = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000];
@@ -74,6 +76,7 @@ export const AWARDS = [
   ...[[1, 'Open for Business'], [20, 'Full Order Book'], [100, 'Talk of the Town']].map(([v, n], k) => A(`order${k}`, n, `Complete ${v} order${v > 1 ? 's' : ''}`, S => S.stats.orders >= v)),
   ...[[1, 'Signed and Sealed'], [5, 'Watchmaker'], [15, 'Master Watchmaker'], [40, 'Living Legend']].map(([v, n], k) => A(`fin${k}`, n, `Finish ${v} watch${v > 1 ? 'es' : ''}`, S => S.stats.finished >= v)),
   ...[[4, 'First Shelf'], [12, 'Collector'], [20, 'Curator'], [28, 'The Full Cabinet']].map(([v, n], k) => A(`cab${k}`, n, `Have ${v} different watches`, S => Object.keys(S.watches).length >= v)),
+  A('sixty', 'Every Last Piece', 'Fit all 60 pieces in one watch', S => S.parts.every(n => n >= 100)),
   A('full', 'Fully Wound', 'Fill the spring to 100%', S => S.power >= 99.5),
   A('overtime', 'Overtime', 'Start an Overtime boost', S => S.stats.boosts >= 1),
 ];

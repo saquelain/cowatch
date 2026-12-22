@@ -1,11 +1,12 @@
 /* The 3D stage: movement, light, camera, stray jewels, part pictures and the finishing ceremony. */
 import * as THREE from './three-shim.js';
-import { CALIBRES, PARTS } from './data.js';
+import { CALIBRES, FITS, PARTS } from './data.js';
 import { basePlates, crown, desk, holder } from './bench.js';
 import { ZONES } from './layout.js';
 import { M, TONE, calibreColours, makeMaterials, studioLight } from './metal.js';
-import { LAYER, PICTURE, PIC_ZOOM, TRAIN, balanceCock, buildBalance, buildBarrel, buildCalendar, buildEscape, buildJewel, buildMoon, buildPinion, buildRepeater, buildRotor, buildSpring, buildTourbillon, buildWheel, tourbillonBridge } from './parts.js';
-import { TAU, arbor, bake, group, jewel, mesh } from './shapes.js';
+import { PICTURE, PIC_ZOOM, TRAIN, balanceCock, buildJewel } from './parts.js';
+import { allPieces } from './pieces.js';
+import { TAU, arbor, bake, group, mesh, screw } from './shapes.js';
 import { buildWatch } from './watch.js';
 
 const PHONE = matchMedia('(pointer: coarse)').matches, HOME = { yaw: -0.12, pitch: 0.5, zoom: 1 };
@@ -18,28 +19,29 @@ export async function init(canvas) {
   gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); gl.toneMapping = TONE; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap;
   makeMaterials(); scene = new THREE.Scene(); scene.environment = studioLight(gl); scene.environmentIntensity = 0.92; cam = new THREE.PerspectiveCamera(30, 1, 4, 120); cam.up.set(0, 0, 1); el = canvas;
   sun = new THREE.DirectionalLight('#fff1dc', 2.3); sun.position.set(-9, 12, 19); sun.castShadow = true; sun.shadow.mapSize.setScalar(PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 14, bottom: -14, near: 4, far: 50 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5; scene.add(sun);
-  movement = group(bake(group(basePlates(), balanceCock(), tourbillonBridge()))); rim = bake(group(holder())); scene.add(movement, rim, bake(group(desk()))); stem = crown(); turn = stem.userData.turn; scene.add(stem);
+  movement = group(bake(group(basePlates(), balanceCock()))); rim = bake(group(holder())); scene.add(movement, rim, bake(group(desk()))); stem = crown(); turn = stem.userData.turn; scene.add(stem);
   buildAll(); movement.traverse(o => { if (o.isMesh) o.matrixAutoUpdate = true; });
 }
-/** `want` says from how many owned the piece is there. */
-const add = (part, want, obj, x = 0, y = 0, z = 0) => { obj.position.set(x, y, z); obj.visible = false; movement.add(obj); fits.push({ part, want, obj, z, on: false }); if (obj.userData.tick) live.push(obj); return obj; };
 function buildAll() {
-  const steps = [1, 2, 3, 5, 8, 12, 17, 23, 30, 40], n = { pinion: 0, wheel: 0 }, axles = [];
-  TRAIN.forEach(([x, y, teeth, l, p, a, k], i) => { const g = bake(group(k === 'wheel' ? buildWheel(teeth) : buildPinion(teeth), arbor(0.07, -LAYER[l] - 0.05, 0.3))), ax = axles.find(q => Math.hypot(q.x - x, q.y - y) < 0.01) || (axles.push({ x, y, top: 0 }), axles[axles.length - 1]); ax.top = Math.max(ax.top, LAYER[l] + 0.22);
-    add(k === 'wheel' ? 1 : 0, steps[n[k]++], g, x, y, LAYER[l]); gears[i] = { g, teeth, p, a: a === null ? null : a * Math.PI / 180, r: 0 }; });
-  // rubies: first on the axles, then around the plate
-  axles.forEach((q, i) => add(2, [1, 2, 3, 5, 7, 9, 12, 15, 18][i] || 20, bake(group(buildJewel())), q.x, q.y, q.top + 0.1)); [[4.95, 1.02], [-4.72, -0.86], [1.3, 5.0], [-1.35, 5.02], [4.75, -0.95], [-4.6, 1.75]].forEach(([x, y], i) => { const j = bake(group(jewel(0.15))); add(2, 25 + i * 8, j, x, y, 0.06); });
-  const [bx, by] = ZONES.balance; add(3, 1, buildSpring(), bx, by, 0.62); add(4, 1, buildBalance(), bx, by, 0.36); bearing(bx, by); add(5, 1, buildEscape(), ...ZONES.escape.slice(0, 2), 0.05); add(6, 1, buildBarrel(), ...ZONES.barrel.slice(0, 2), 0.02);
-  add(7, 1, buildRotor(false), 0, 0, -0.1); add(8, 1, buildMoon(), ...ZONES.moon.slice(0, 2), -0.12); add(9, 1, buildTourbillon(), ...ZONES.tourbillon.slice(0, 2), 0.02); add(10, 1, buildCalendar(), ...ZONES.calendar.slice(0, 2), -0.06);
-  const r = add(11, 1, buildRepeater(false), ...ZONES.repeater.slice(0, 2), 0.04); add(11, 1, r.userData.fixed, 0, 0, 0);
+  for (const f of allPieces()) { f.want = FITS[f.piece]; f.on = false; f.obj.visible = false; if (!f.nested) movement.add(f.obj); if (f.obj.userData.tick) live.push(f.obj); fits.push(f); if (f.gear !== undefined) { const [, , teeth, , p, a] = TRAIN[f.gear]; gears[f.gear] = { g: f.obj, teeth, p, a: a === null ? null : a * Math.PI / 180, r: 0 }; } }
+  const [x, y] = ZONES.balance, a = arbor(0.09, -0.7, 1.05); a.position.x = x; a.position.y = y; movement.add(a);
 }
-const bearing = (x, y) => { const a = arbor(0.09, -0.7, 1.05); a.position.x = x; a.position.y = y; movement.add(a); };
 
 /** Puts pieces on the plate to match what the player owns. New ones drop in. */
 export function sync(S, quick = false) {
-  for (const f of fits) { const on = S.parts[f.part] >= f.want; if (on === f.on) { extras(f, S); continue; } f.on = on; f.obj.visible = on; extras(f, S); if (on && !quick) drops.push({ f, k: -0.12 * drops.filter(d => d.k < 0.4).length }); else f.obj.position.z = f.z; }
+  for (const f of fits) { const on = S.parts[f.part] >= f.want; if (on === f.on) continue; f.on = on; f.obj.visible = on; if (on && !quick) { drops.push({ f, k: -0.12 * drops.filter(d => d.k < 0.4).length }); f.obj.visible = false; } else f.obj.position.z = f.z; }
 }
-const extras = (f, S) => f.obj.traverse(o => { if (o.userData.at) o.visible = S.parts[f.part] >= o.userData.at; });
+/** A still copy of a piece, without the pieces that ride on it. */
+function copy(o, mat, top = true) { if (!top && o.userData.piece) return null; const c = o.isMesh ? new THREE.Mesh(o.geometry, mat || o.material) : new THREE.Group(); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); if (!mat) c.castShadow = c.receiveShadow = true; c.frustumCulled = o.frustumCulled; for (const k of o.children) { const q = copy(k, mat, false); if (q) c.add(q); } return c; }
+
+// ---- the outline of the next piece, at the place where it will sit ----
+let ghosts = [], ghostKey = ''; const GHOST = new THREE.MeshBasicMaterial({ color: '#0f7bff', transparent: true, opacity: 0.3, depthTest: false, depthWrite: false });
+export function setNext(n) { const key = n ? n.i + '/' + n.piece : ''; if (key === ghostKey) return; ghostKey = key; ghosts.forEach(q => q.g.removeFromParent()); ghosts = !n ? [] : fits.filter(f => f.part === n.i && f.piece === n.piece && !f.on).map(f => { const g = copy(f.obj, GHOST); g.position.z = f.z; g.renderOrder = 5; g.traverse(o => { o.renderOrder = 5; }); f.obj.parent.add(g); return { g, f }; }); }
+/** Where the name tag of a piece points, on the page. */
+export function pinPos(part, piece) { const f = fits.find(q => q.part === part && q.piece === piece); if (!f) return null; if (f.ride && !f.pin) return toPage(Math.cos(t.rotor) * f.ride, Math.sin(t.rotor) * f.ride, 0.2); if (f.pin) return toPage(...f.pin); if (!f.nested) return toPage(f.x, f.y, f.z + 0.1); f.obj.getWorldPosition(P); return toPage(P.x, P.y, P.z); }
+/** Moves the camera close to a piece for a moment. */
+export function visit(part, piece) { const f = fits.find(q => q.part === part && q.piece === piece); if (!f) return; const p = f.pin || (f.nested ? f.obj.getWorldPosition(P).toArray() : f.ride ? [Math.cos(t.rotor) * 6, Math.sin(t.rotor) * 6] : [f.x, f.y]); Object.assign(view, { tx: p[0], ty: p[1], zoom: 0.42, pitch: 0.45, yaw: 0 }); visitT = 3.2; }
+let visitT = 0;
 export function setCalibre(c, quick) { colours.length = 0; calibreColours(CALIBRES[c]).forEach(([m, to]) => { if (quick) m.color.copy(to); else colours.push({ m, from: m.color.clone(), to, k: 0 }); }); }
 export const setCalm = v => { calm = v; };
 export function wound() { crownTo += 0.62; rotorV += (rotorV >= 0 ? 1 : -1) * 0.5; }
@@ -61,15 +63,17 @@ export const jewelPos = () => { const p = gem && gem.m.position; return p ? toPa
 export const partPos = i => { const f = fits.find(q => q.part === i && q.on) || fits.find(q => q.part === i); return toPage(f.obj.position.x, f.obj.position.y, 0.5); };
 
 // ---- camera ----
-export function look(dx, dy) { view.yaw = clamp(view.yaw - dx * 0.0045, -1.15, 1.15); view.pitch = clamp(view.pitch + -dy * 0.004, 0.02, 1.12); }
-export function zoom(f) { view.zoom = clamp(view.zoom * f, 0.42, 1.25); }
-export function home() { Object.assign(view, HOME); }
+export function look(dx, dy) { visitT = 0; view.yaw = clamp(view.yaw - dx * 0.0045, -1.15, 1.15); view.pitch = clamp(view.pitch + -dy * 0.004, 0.02, 1.12); }
+export function zoom(f) { visitT = 0; view.zoom = clamp(view.zoom * f, 0.42, 1.25); }
+/** True while the watch fills the whole stage, so the figures need a backing. */
+export const near = () => cur.zoom < 0.74;
+export function home() { visitT = 0; Object.assign(view, HOME, { tx: 0, ty: 0 }); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => 1 - (1 - k) ** 3;
 export function resize(w, h) { W = w; H = h; ratio = Math.min(devicePixelRatio || 1, PHONE ? 1.6 : 2); fit(); }
 function fit() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); cam.aspect = W / Math.max(1, H); cam.updateProjectionMatrix(); }
 function aim(dt) {
-  const k = 1 - Math.exp(-dt * 7); for (const q of ['yaw', 'pitch', 'zoom']) cur[q] += (view[q] - cur[q]) * k; const a = cam.aspect, need = Math.max(7.45, 8.3 / a), base = need / Math.tan(cam.fov * Math.PI / 360) * (a < 1 ? 0.95 : 1.02);
-  const d = base * cur.zoom, sway = calm ? 0 : Math.sin(t.time * 0.17) * 0.025, y = cur.yaw + sway, p = cur.pitch; cam.position.set(Math.sin(y) * Math.sin(Math.max(p, 0.02)) * d + Math.sin(y) * 2, -Math.sin(p) * Math.cos(y) * d, Math.cos(p) * d); const low = lift += ((shot ? -0.13 * d * Math.tan(cam.fov * Math.PI / 360) * 2 : 0) - lift) * k; cam.position.y += low; cam.lookAt(0.25, (a > 1 ? -0.1 : 0) + low, 0);
+  const k = 1 - Math.exp(-dt * 7); for (const q of ['yaw', 'pitch', 'zoom', 'tx', 'ty']) cur[q] += (view[q] - cur[q]) * k; const a = cam.aspect, need = Math.max(7.45, 8.3 / a), base = need / Math.tan(cam.fov * Math.PI / 360) * (a < 1 ? 0.95 : 1.02);
+  const d = base * cur.zoom, sway = calm ? 0 : Math.sin(t.time * 0.17) * 0.025, y = cur.yaw + sway, p = cur.pitch; cam.position.set(Math.sin(y) * Math.sin(Math.max(p, 0.02)) * d + Math.sin(y) * 2, -Math.sin(p) * Math.cos(y) * d, Math.cos(p) * d); const low = lift += ((shot ? -0.13 * d * Math.tan(cam.fov * Math.PI / 360) * 2 : 0) - lift) * k; cam.position.y += low + cur.ty; cam.position.x += cur.tx; cam.lookAt(0.25 + cur.tx, (a > 1 ? -0.1 : 0) + low + cur.ty, 0);
 }
 
 export function frame(dt, S, rate) {
@@ -79,8 +83,9 @@ export function frame(dt, S, rate) {
   if (S.parts.some((n, i) => n && i !== 2)) gears.forEach((g, i) => { if (g.p < 0) g.r = step * 0.03; else { const q = gears[g.p]; g.r = g.a === null ? q.r : -(q.teeth / g.teeth) * (q.r - g.a) + g.a + Math.PI + Math.PI / g.teeth; } g.g.rotation.z = g.r; });
   t.crown += (crownTo - t.crown) * Math.min(1, dt * 14); turn.rotation.z = -t.crown; rotorV *= Math.exp(-dt * 0.9); if (Math.abs(rotorV) < 0.12) rotorV = rotorV < 0 ? -0.12 : 0.12; t.rotor += clamp(rotorV, -3.5, 3.5) * dt;
   chimeT += dt; t.chimeA = chimeT % 0.5 / 0.35 * (chimeT < 1.5 ? 1 : 9); t.chimeB = chimeT > 1.5 && chimeT < 3 ? (chimeT % 0.5) / 0.35 : 9; t.ring = chimeT < 5 ? Math.exp(-chimeT * 0.5) : 0;
-  for (const g of live) if (g.visible) g.userData.tick(t);
-  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.k += dt * 1.7; const q = clamp(d.k, 0, 1), e = q < 0.8 ? (q / 0.8) ** 2 : 1; d.f.obj.visible = d.f.on && d.k > 0; d.f.obj.position.z = d.f.z + (1 - e) * 7; if (q >= 0.8 && !d.hit) { d.hit = 1; hooks.land(d.f.part, d.f.obj.position); } if (q >= 1) { d.f.obj.position.z = d.f.z; drops.splice(i, 1); } }
+  for (const g of live) if (g.visible) g.userData.tick(t); GHOST.opacity = 0.38 + Math.sin(t.time * 3.2) * 0.1; for (const q of ghosts) q.g.quaternion.copy(q.f.obj.quaternion);
+  if (visitT > 0 && (visitT -= dt) <= 0) home();
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.k += dt * 1.7; const q = clamp(d.k, 0, 1), e = q < 0.8 ? (q / 0.8) ** 2 : 1; d.f.obj.visible = d.f.on && d.k > 0; d.f.obj.position.z = d.f.z + (1 - e) * 7; if (q >= 0.8 && !d.hit) { d.hit = 1; hooks.land(d.f.part, d.f.piece); } if (q >= 1) { d.f.obj.position.z = d.f.z; drops.splice(i, 1); } }
   for (let i = colours.length - 1; i >= 0; i--) { const c = colours[i]; c.k = Math.min(1, c.k + dt / 1.6); c.m.color.lerpColors(c.from, c.to, c.k); if (c.k === 1) colours.splice(i, 1); }
   if (gem) { gem.k += dt / 13; const g = gem, w = g.k * 2 - 1; if (g.k >= 1) { takeJewel(); hooks.lost(); } else { const e = Math.sign(w) * Math.abs(w) ** 1.6 * 1.35; g.m.position.set(g.side * e * g.rx * (cam.aspect > 1 ? 1.25 : 1), g.y + Math.sin(g.k * 9) * 0.7, 2.6 + Math.sin(g.k * 14) * 0.25); g.m.rotation.set(0.7 + Math.sin(t.time) * 0.2, t.time * 0.9, t.time * 1.4); } }
   if (shot) ceremony(dt); aim(dt); gl.shadowMap.autoUpdate = !PHONE || frames % 2 === 0; gl.render(scene, cam); pace(dt);
@@ -89,7 +94,7 @@ export function frame(dt, S, rate) {
 function pace(dt) { if (frames < 90) return; slow += ((dt > 0.03 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.25); slow = 0; fit(); } }
 
 // ---- finishing: the movement turns over and becomes a watch ----
-export function finishShow(id, onFace) { shot = { k: 0, w: buildWatch(id), onFace }; shot.w.scale.setScalar(1.08); shot.w.visible = false; shot.w.position.z = 1.2; scene.add(shot.w); home(); view.pitch = 0.42; view.yaw = 0; view.zoom = cam.aspect > 1 ? 1.12 : 1.02; }
+export function finishShow(id, onFace) { setNext(null); shot = { k: 0, w: buildWatch(id), onFace }; shot.w.scale.setScalar(1.08); shot.w.visible = false; shot.w.position.z = 1.2; scene.add(shot.w); home(); view.pitch = 0.42; view.yaw = 0; view.zoom = cam.aspect > 1 ? 1.12 : 1.02; }
 function ceremony(dt) { const s = shot; s.k += dt / 2.6; const k = clamp(s.k, 0, 1), e = k * k * (3 - 2 * k), up = Math.sin(e * Math.PI) * 6; if (e < 0.5) { movement.rotation.y = e * Math.PI; movement.position.z = up; } else { movement.visible = rim.visible = stem.visible = false; s.w.visible = true; s.w.rotation.y = -(1 - e) * Math.PI; s.w.position.z = 1.4 + up; if (s.k >= 1) { s.w.rotation.y = Math.sin((s.k - 1) * 1.1) * 0.16; if (s.onFace) { s.onFace(); s.onFace = null; } } s.w.userData.second.rotation.z = -t.beat * TAU / 240; if (s.w.userData.heart) s.w.userData.heart.rotation.z = t.swing * 2; } }
 export function finishEnd() { if (!shot) return; scene.remove(shot.w); shot.w.userData.free(); shot = null; movement.visible = rim.visible = stem.visible = true; movement.rotation.y = 0; movement.position.z = 0; home(); }
 
@@ -97,6 +102,23 @@ export function finishEnd() { if (!shot) return; scene.remove(shot.w); shot.w.us
 function photo(obj, w, h, dist, pitch, light) { const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(22, w / h, 1, 200), l = new THREE.DirectionalLight('#fff1dc', 2.2); l.position.set(-6, 9, 14); s.environment = scene.environment; s.environmentIntensity = light; s.add(obj, l); c.up.set(0, 0, 1); c.position.set(-0.25 * dist * Math.sin(pitch), -Math.sin(pitch) * dist, Math.cos(pitch) * dist); c.lookAt(0, 0, 0);
   const auto = gl.shadowMap.enabled; gl.setPixelRatio(1); gl.setSize(w, h, false); gl.setClearColor(0, 0); gl.render(s, c); const url = gl.domElement.toDataURL('image/png'); gl.shadowMap.enabled = auto; if (W) fit(); return url; }
 export function partPictures() { const f = { ...t, beat: 3, swing: 0.2, power: 0.75, snap: 1, chimeA: 1, chimeB: 1 }; setCalibre(0, true); return PARTS.map((p, i) => { const o = PICTURE[i](); if (o.userData.tick) o.userData.tick(f); return photo(group(o), 176, 176, 8.6 / PIC_ZOOM[i], 0.62, 1); }); }
+const shelf = {};
+/** Pictures of single pieces, made when first asked for. Call `redraw` after a batch so the stage does not blink. */
+export function piecePicture(part, piece) {
+  const key = part + '/' + piece; if (shelf[key]) return shelf[key]; const g = new THREE.Group(); movement.updateMatrixWorld(true);
+  for (const f of fits.filter(q => q.part === part && q.piece === piece)) { const c = copy(f.obj); if (f.nested) f.obj.matrixWorld.decompose(c.position, c.quaternion, c.scale); else c.position.z = f.z; g.add(c); }
+  // gears, rubies and screws stand far apart in the watch; here they lie side by side
+  const cluster = (n, make) => { g.clear(); for (let i = 0; i < n; i++) { const j = make(), a = i * TAU / 3 + piece + (i > 2 ? 1 : 0), r = n < 4 || i < 3 ? 0.25 : 0.52; j.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); g.add(j); } };
+  if (part < 2 && g.children.length === 2) { const [a, b] = g.children, w = o => new THREE.Box3().setFromObject(o).getSize(P).x / 2, d = w(a) + w(b) + 0.12; a.position.set(0, 0, 0); b.position.set(d * 0.8, -d * 0.6, 0); }
+  if (part === 2 && piece) cluster([1, 3, 3, 4, 6][piece], buildJewel); if (part === 4 && piece === 1) cluster(5, () => screw(0.17, M.gold)); if (part === 4 && piece === 2) cluster(3, () => screw(0.19)); if (part === 9 && piece === 3) cluster(4, () => screw(0.17, M.gold));
+  if (part === 11 && piece < 2) { const r = PICTURE[11](), q = piece ? group(copy(r.children[1]), copy(r.userData.gongs[1])) : copy(r); g.clear(); g.add(q); } if (part === 11 && piece === 4) { g.clear(); const q = mesh(new THREE.TorusGeometry(1.2, 0.08, 10, 90, TAU * 0.82), M.gold); q.rotation.z = -1; g.add(q); }
+  // long rings are shown as a close-up of one stretch: [angle on the ring, radius, half width]
+  const near = { '7/0': [1.15, 6.05, 1], '7/1': [0, 6.05, 1.1], '7/2': [-0.06, 6.05, 1.4], '7/3': [1.19, 6.05, 0.85], '7/4': [0, 5.88, 0.55], '8/1': [0, 1.54, 0.75], '8/4': [0, 1.39, 0.5], '9/2': [0, 1.62, 0.8] }[key], o = group(g);
+  if (near) { const [a, r, w] = near; for (const c of g.children) { const f = fits.find(q => q.part === part && q.piece === piece); c.position.set(0, 0, part === 7 ? f.z : 0); c.rotation.set(0, 0, 0); } if (part === 9) g.remove(...g.children.filter(c => { const b = new THREE.Box3().setFromObject(c); return b.max.x - b.min.x < 1; })); g.rotation.z = part === 7 ? Math.PI / 2 - a : 0; g.position.y = -r; o.scale.setScalar(1.6 / w); }
+  else { const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), q = b.getSize(new THREE.Vector3()); g.position.copy(c).multiplyScalar(-1); o.scale.setScalar(2.75 / Math.max(q.x, q.y * 0.84 + q.z * 0.62, 0.2)); }
+  return (shelf[key] = photo(o, 132, 132, 8.6, 0.62, 1));
+}
+export const redraw = () => { gl.render(scene, cam); };
 const album = {}; export function watchPicture(id) { if (album[id]) return album[id]; const w = buildWatch(id), u = photo(w, 300, 380, 47, 0.3, 1.05); w.userData.free(); return (album[id] = u); }
 export const debug = () => ({ gl, scene, cam, view, cur, t, gem, info: gl.info.render });
 export { THREE };

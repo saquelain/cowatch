@@ -2,20 +2,22 @@
 import * as THREE from './three-shim.js';
 import { M, T, tex } from './metal.js';
 import { PLATE, ZONES } from './layout.js';
-import { TAU, circle, cut, flat, group, hole, jewel, lathe, mesh, screw } from './shapes.js';
+import { TAU, band, circle, cut, flat, group, hole, jewel, lathe, mesh, screw } from './shapes.js';
 
 export function basePlates() {
   const s = circle(PLATE), z = ZONES; for (const k of ['balance', 'tourbillon', 'moon', 'calendar']) hole(s, z[k][2] - 0.06, z[k][0], z[k][1]); hole(s, 0.5, z.escape[0], z.escape[1]);
   const top = mesh(cut(s, 0.4, 5.7, 0.035, 56), M.plate, 0, 0, -0.4), low = mesh(flat(new THREE.CylinderGeometry(PLATE - 0.05, PLATE - 0.05, 0.12, 80).rotateX(Math.PI / 2), 5.7), M.deep, 0, 0, -0.82), g = group(top, low);
   // polished rims around the openings, and screws holding the plate
   for (const k of ['balance', 'tourbillon', 'moon', 'calendar']) g.add(mesh(cut(hole(circle(z[k][2]), z[k][2] - 0.09), 0.05, z[k][2], 0.015, 48), M.polish, z[k][0], z[k][1], -0.015));
-  for (const a of [0.05, 1.18, 2.02, 3.02, 4.42, 5.05]) { const q = screw(0.15); q.position.set(Math.cos(a) * 5.32, Math.sin(a) * 5.32, 0.05); q.rotation.z = a * 5; g.add(q); }
+  g.add(mesh(cut(hole(circle(PLATE + 0.005), PLATE - 0.075), 0.06, PLATE, 0.02, 72), M.polish, 0, 0, -0.045));
+  for (const a of [0.05, 1.18, 2.02, 3.02, 4.42, 5.05]) { const q = screw(0.17); q.position.set(Math.cos(a) * 5.32, Math.sin(a) * 5.32, 0.04); q.rotation.z = a * 5; g.add(q); }
   for (const k of ['balance', 'tourbillon']) { const j = jewel(0.2); j.position.set(z[k][0], z[k][1], -0.72); g.add(j); }
   return g;
 }
 export function holder() {
-  const ring = mesh(cut(hole(circle(7.1), 6.36), 1.5, 7.1, 0.07, 88), M.holder, 0, 0, -1.3), g = group(ring), marks = tex(1024, 1024, (x, w) => { x.clearRect(0, 0, w, w); x.translate(512, 512); x.strokeStyle = x.fillStyle = 'rgba(20,24,28,.82)'; for (let i = 0; i < 60; i++) { x.save(); x.rotate(i / 60 * TAU); x.fillRect(i % 5 ? -1 : -2.2, -503, i % 5 ? 2 : 4.4, i % 5 ? 12 : 21); x.restore(); } });
-  const m = mesh(new THREE.RingGeometry(6.44, 7.02, 96), new THREE.MeshStandardMaterial({ map: marks, transparent: true, roughness: 0.6 }), 0, 0, 0.212); flat(m.geometry, 7.1); m.castShadow = false; g.add(m); return g;
+  const ring = mesh(cut(hole(circle(7.1), 6.36), 1.5, 7.1, 0.07, 88), M.holder, 0, 0, -1.3), g = group(ring);
+  const words = tex(4096, 128, (x, W, H) => { x.fillStyle = 'rgba(18,22,26,.86)'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 60; i++) { const u = (i / 60 * W + W / 4) % W; x.fillRect(u - (i % 5 ? 1.5 : 3), 0, i % 5 ? 3 : 6, i % 5 ? 22 : 34); if (i % 5 === 0) { x.font = '500 58px Jost, sans-serif'; x.fillText(String(i || 60), u, 80); } } });
+  const m = mesh(band(6.42, 7.02, -Math.PI, Math.PI, 128), new THREE.MeshStandardMaterial({ map: words, transparent: true, roughness: 0.6 }), 0, 0, 0.212); m.castShadow = false; g.add(m); return g;
 }
 /** The winding crown on its stem, pointing right. Spin the returned group's `turn`. */
 export function crown() {

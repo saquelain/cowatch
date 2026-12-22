@@ -1,5 +1,5 @@
 /* The rules, without any drawing or sound, so a bot can play them in Node (tools/balance.mjs). */
-import { PARTS, GROW, STEPS, UPGRADES, UP, CALIBRES, PERKS, WATCHES, AWARDS } from './data.js';
+import { PARTS, GROW, STEPS, UPGRADES, UP, CALIBRES, PERKS, WATCHES, AWARDS, FITS } from './data.js';
 
 export const fresh = () => ({ v: 1, ticks: 0, run: 0, all: 0, parts: PARTS.map(() => 0), upg: {}, power: 0, marks: 0, marksAll: 0, perks: {}, watches: {}, awards: {}, orders: [], orderN: 0,
   boost: 0, orderT: 0, rush: 0, rushX: 1, hot: 0, jewelT: 45, chimeT: 60, stats: { taps: 0, jewels: 0, orders: 0, finished: 0, boosts: 0, time: 0, best: 0, runTime: 0 }, last: 0, sound: true, music: true, calm: false, buy: 1 });
@@ -7,6 +7,10 @@ const perk = (S, id) => S.perks[id] || 0, has = (S, i) => S.parts[i] > 0;
 
 export const calibre = S => { let c = 0; CALIBRES.forEach((k, i) => { if (S.run >= k.at) c = i; }); return c; };
 export const steps = n => STEPS.filter(s => n >= s).length, nextStep = n => STEPS.find(s => s > n) || null;
+/** How many of a part's five pieces are in the watch, how many you must own for the next one, and all fitted pieces. */
+export const fitted = n => FITS.filter(f => n >= f).length, nextFit = n => FITS.find(f => f > n) || null, pieces = S => S.parts.reduce((a, n) => a + fitted(n), 0);
+/** The next piece for the watch that costs least from here, among parts the player can see. */
+export function nextPiece(S, open = PARTS.length) { let best = null; for (let i = 0; i < open; i++) { const f = nextFit(S.parts[i]); if (!f) continue; const cost = priceOf(S, i, f - S.parts[i]); if (!best || cost < best.cost) best = { i, cost, need: f - S.parts[i], at: f, piece: fitted(S.parts[i]) }; } return best; }
 export const perkCost = (S, p) => Math.ceil(p.base * p.grow ** perk(S, p.id));
 /** Hallmarks for finishing the watch now. */
 export const hallmarks = S => Math.floor(5 * (S.run / 1e10) ** 0.2 * (S.run >= 1e10 ? 1 : 0));

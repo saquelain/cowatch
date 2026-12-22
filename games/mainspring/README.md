@@ -5,8 +5,11 @@ life: the gears mesh, the balance swings, the moon shows tonight's moon. HTML5, 
 
 ## The game
 
-- **12 parts** from Steel Pinion to Minute Repeater. Each one appears in the movement and turns. Nine of them also do
-  something special the first time you fit one. Output doubles at 10, 25, 50, 100… owned.
+- **12 parts, 60 pieces.** Every part from Steel Pinion to Minute Repeater puts five named pieces into the movement: when
+  you own 1, 10, 25, 50 and 100 of it. The same counts (from 10) double its output, and so do 150, 200… after that.
+  Nine parts also do something special the first time you fit one.
+- **What comes next is always shown**: a card on top of the parts list, a blue outline and a name tag at the exact place in
+  the watch, a five-step bar on every part, and a build list with all 60 pieces.
 - **109 upgrades**, with "Buy everything I can afford" and a "Coming up" list.
 - **The spring**: winding fills it, and a full spring runs everything faster. It unwinds slowly.
 - **7 calibres**: as you earn, metals and tabletop change, and all parts run 10% faster each time.
@@ -14,7 +17,7 @@ life: the gears mesh, the balance swings, the moon shows tonight's moon. HTML5, 
 - **Orders**: three small goals at a time that pay right away.
 - **Finish the watch** (prestige): the movement turns over and becomes one of **28 watches** for the cabinet, and
   you earn Hallmarks (+3% speed each, forever) to spend on **9 workshop perks**.
-- **52 awards**, offline earnings (2 hours at 50%, better with parts and perks), save codes.
+- **53 awards**, offline earnings (2 hours at 50%, better with parts and perks), save codes.
 - **Ads**: rewarded for Overtime ×2, doubling offline earnings and extra Hallmarks. One midgame ad after a finished
   watch, at most every 3 minutes.
 
@@ -36,7 +39,8 @@ CrazyGames wants loose files: upload the contents of `dist/mainspring/`, not the
 | `js/sim.js` | the rules, without drawing, so the bot can run them |
 | `js/main.js`, `js/sound.js` | input, panel, messages; all sounds and the music box |
 | `js/stage.js` | camera, light, jewels, pictures, the finishing scene |
-| `js/parts.js`, `js/bench.js`, `js/watch.js` | the 3D models: parts, plates and desk, finished watches |
+| `js/parts.js`, `js/pieces.js` | the 3D models of the parts; the smaller pieces around them and where all 60 go |
+| `js/bench.js`, `js/watch.js` | plates and desk; finished watches |
 | `js/metal.js`, `js/shapes.js` | metals and finishes; gears, screws, jewels, bridges |
 | `js/layout.js` | where the gears sit (made by `tools/make-layout.mjs` so that they mesh) |
 | `tools/stage-test.html` | draws the movement or all pictures for checking |
