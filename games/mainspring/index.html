@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Mainspring</title>
+<meta name="description" content="Build a mechanical watch, wind it and let it tick. An idle game with a real 3D movement.">
+<link rel="preload" href="assets/fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<main id="app">
+  <section id="stage" aria-label="Your watch. Click to wind it.">
+    <canvas id="view"></canvas><div class="shade"></div>
+    <div id="count"><b id="ticks">0</b><span><i>ticks</i><em id="cps"></em></span></div>
+    <div id="cal"><b id="cal-name"></b><div class="bar"><i id="cal-bar"></i></div><small id="cal-next"></small></div>
+    <div id="tools"><button id="b-sound" aria-label="Sound"></button><button id="b-home" aria-label="Reset the view"></button><button id="b-set" aria-label="Settings"></button></div>
+    <div id="left"><div id="chips"></div><button id="order" class="hidden"></button><button id="boost"></button></div>
+    <div id="power"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="t" d="M22 78 A40 40 0 1 1 78 78"/><path class="v" id="pw" pathLength="100" d="M22 78 A40 40 0 1 1 78 78"/></svg><div><b id="pw-n"></b><small id="pw-s"></small></div></div>
+    <div id="hint" class="hidden"></div>
+  </section>
+  <aside id="panel"><nav id="tabs"></nav><div id="pages"></div></aside>
+</main>
+<div id="pops" aria-hidden="true"></div>
+<div id="loading"><svg class="load-dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M50 4v7M50 89v7M4 50h7M89 50h7"/><path class="h" d="M50 54V14"/></svg><div class="load-title">Mainspring</div><div class="load-sub">Laying out the parts</div></div>
+<script src="../shared/format.js"></script>
+<script src="../shared/synth.js"></script>
+<script src="../shared/platform.js"></script>
+<script src="../shared/kit.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

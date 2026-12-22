@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Jost;src:url(../assets/fonts/jost-latin-wght-normal.woff2);font-weight:100 900}body{margin:0;background:#888}canvas{width:100vw;height:100vh;display:block}#p{position:fixed;inset:0;display:none;flex-wrap:wrap;background:#eef0f0;align-content:start}</style><canvas id="c"></canvas><div id="p"></div>
+<script type="module">
+/* Developer page: draws the movement for given part counts, or all pictures. ?own=9,9,.. &cal=2 &pics=1 &watches=1 &yaw= &pitch= &zoom= */
+import * as Stage from '../js/stage.js'; import { fresh } from '../js/sim.js'; const q = new URLSearchParams(location.search);
+await document.fonts.load('500 20px Jost'); await Stage.init(document.getElementById('c')); const S = fresh(); (q.get('own') || '').split(',').forEach((v, i) => { S.parts[i] = +v || 0; }); S.power = 70; Stage.resize(innerWidth, innerHeight); Stage.setCalibre(+q.get('cal') || 0, true); Stage.sync(S, true);
+if (q.get('pics') || q.get('watches')) { const p = document.getElementById('p'); p.style.display = 'flex'; const l = q.get('pics') ? Stage.partPictures() : (q.get('watches') === '1' ? [...Array(28).keys()] : q.get('watches').split(',')).map(i => Stage.watchPicture(+i)); l.forEach(u => { const i = new Image(); i.src = u; i.style.width = q.get('w') || '176px'; p.append(i); }); }
+const d = Stage.debug(); ['yaw', 'pitch', 'zoom'].forEach(k => { if (q.get(k)) d.view[k] = d.cur[k] = +q.get(k); }); if (q.get('gem')) Stage.dropJewel(); if (q.get('fin')) Stage.finishShow(+q.get('fin')); const n = +(q.get('n') || 3); for (let i = 0; i < n; i++) Stage.frame(i ? (q.get('dt') || 0.05) * 1 : 1.3, S, 1); window.INFO = { calls: d.gl.info.render.calls, tris: d.gl.info.render.triangles }; window.READY = 1;
+</script>
