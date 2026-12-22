@@ -1,7 +1,7 @@
 /* The rules, without any drawing or sound, so a bot can play them in Node (tools/balance.mjs). */
 import { PARTS, GROW, STEPS, UPGRADES, UP, CALIBRES, PERKS, WATCHES, AWARDS, FITS } from './data.js';
 
-export const fresh = () => ({ v: 1, ticks: 0, run: 0, all: 0, parts: PARTS.map(() => 0), upg: {}, power: 0, marks: 0, marksAll: 0, perks: {}, watches: {}, awards: {}, orders: [], orderN: 0,
+export const fresh = () => ({ v: 1, ticks: 0, run: 0, all: 0, parts: PARTS.map(() => 0), upg: {}, power: 0, marks: 0, marksAll: 0, perks: {}, watches: {}, built: {}, awards: {}, orders: [], orderN: 0,
   boost: 0, orderT: 0, rush: 0, rushX: 1, hot: 0, jewelT: 45, chimeT: 60, stats: { taps: 0, jewels: 0, orders: 0, finished: 0, boosts: 0, time: 0, best: 0, runTime: 0 }, last: 0, sound: true, music: true, calm: false, buy: 1 });
 const perk = (S, id) => S.perks[id] || 0, has = (S, i) => S.parts[i] > 0;
 
@@ -78,9 +78,15 @@ export function step(S, dt, R = rates(S)) {
 export function away(S, sec) { const h = 2 + perk(S, 'night') * 2 + (has(S, 10) ? 4 : 0), eff = Math.min(1, 0.5 + perk(S, 'night') * 0.05 + (has(S, 8) ? 0.15 : 0)), t = Math.min(sec, h * 3600), keep = [S.boost, S.rush, S.power]; S.boost = S.rush = 0; S.power = has(S, 7) ? 35 : 0; const v = rates(S).cps * t * eff; [S.boost, S.rush, S.power] = [Math.max(0, keep[0] - sec), 0, S.power]; return { v, t, h, eff }; }
 export function newAwards(S) { const l = AWARDS.filter(a => !S.awards[a.id] && a.ok(S)); l.forEach(a => { S.awards[a.id] = 1; }); return l; }
 
-/** The watch you would get now: a design of this calibre you do not have yet, else a repeat. */
-export function nextWatch(S) { const c = calibre(S), l = WATCHES.filter(w => w.cal === c), free = l.filter(w => !S.watches[w.id]); return free[0] || l[S.stats.finished % 4]; }
+/** The watch you would get now: a design of this calibre you do not have yet. When that shelf is full, a gap on the nearest lower shelf. Else a repeat. */
+export function nextWatch(S) { const c = calibre({ run: Math.max(S.run, 1e10) }), on = k => WATCHES.filter(w => w.cal === k); for (let k = c; k >= 0; k--) { const free = on(k).find(w => !S.watches[w.id]); if (free) return free; } return on(c)[S.stats.finished % 4]; }
+/** What is inside a watch in the cabinet: owned counts for the stage, how many pieces, and its number. Watches finished before this was written down get a typical movement (`old`). */
+export function inside(S, id) {
+  const b = (S.built || {})[id], w = WATCHES[id], run = Math.max(1e10, (CALIBRES[w.cal + 1] || { at: 1e25 }).at * 0.1), five = b ? [...b.p].map(Number) : PARTS.map(p => fitted(Math.log(Math.max(1, run * 0.02 / p.cost)) / Math.log(GROW)));
+  return { parts: five.map(k => k ? FITS[k - 1] : 0), pieces: five.reduce((a, k) => a + k, 0), n: b ? b.n : 0, old: !b };
+}
 export function finish(S) {
   const g = hallmarks(S); if (g < 1) return null; const w = nextWatch(S), isNew = !S.watches[w.id]; S.watches[w.id] = (S.watches[w.id] || 0) + 1; S.marks += g; S.marksAll += g; S.stats.finished++; S.stats.runTime = 0;
+  const made = S.parts.map(fitted), sum = l => [...l].reduce((a, k) => a + +k, 0), old = (S.built = S.built || {})[w.id]; if (!old || sum(made) >= sum(old.p)) S.built[w.id] = { p: made.join(''), n: S.stats.finished };
   const f = fresh(), l = perk(S, 'spare'); Object.assign(S, { ticks: 0, run: 0, parts: f.parts, upg: {}, power: 0, rush: 0, hot: 0, orders: [], orderT: 0, orderN: 3, jewelT: 40, chimeT: 60 }); S.parts[0] = l * 10; S.parts[1] = l * 5; fillOrders(S); return { w, g, isNew };
 }

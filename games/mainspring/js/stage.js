@@ -19,7 +19,7 @@ export async function init(canvas) {
   gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); gl.toneMapping = TONE; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap;
   makeMaterials(); scene = new THREE.Scene(); scene.environment = studioLight(gl); scene.environmentIntensity = 0.92; cam = new THREE.PerspectiveCamera(30, 1, 4, 120); cam.up.set(0, 0, 1); el = canvas;
   sun = new THREE.DirectionalLight('#fff1dc', 2.3); sun.position.set(-9, 12, 19); sun.castShadow = true; sun.shadow.mapSize.setScalar(PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 14, bottom: -14, near: 4, far: 50 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5; scene.add(sun);
-  movement = group(bake(group(basePlates(), balanceCock()))); rim = bake(group(holder())); scene.add(movement, rim, bake(group(desk()))); stem = crown(); turn = stem.userData.turn; scene.add(stem);
+  movement = group(bake(group(basePlates(), balanceCock()))); rim = bake(group(holder())); scene.add(movement, rim, (bench = bake(group(desk())))); stem = crown(); turn = stem.userData.turn; scene.add(stem);
   buildAll(); movement.traverse(o => { if (o.isMesh) o.matrixAutoUpdate = true; });
 }
 function buildAll() {
@@ -63,17 +63,17 @@ export const jewelPos = () => { const p = gem && gem.m.position; return p ? toPa
 export const partPos = i => { const f = fits.find(q => q.part === i && q.on) || fits.find(q => q.part === i); return toPage(f.obj.position.x, f.obj.position.y, 0.5); };
 
 // ---- camera ----
-export function look(dx, dy) { visitT = 0; view.yaw = clamp(view.yaw - dx * 0.0045, -1.15, 1.15); view.pitch = clamp(view.pitch + -dy * 0.004, 0.02, 1.12); }
-export function zoom(f) { visitT = 0; view.zoom = clamp(view.zoom * f, 0.42, 1.25); }
+export function look(dx, dy) { if (shown) { shown.to += dx * 0.009; shown.tilt = clamp(shown.tilt + dy * 0.006, -0.75, 0.75); shown.idle = 0; return; } visitT = 0; view.yaw = clamp(view.yaw - dx * 0.0045, -1.15, 1.15); view.pitch = clamp(view.pitch + -dy * 0.004, 0.02, 1.12); }
+export function zoom(f) { visitT = 0; view.zoom = clamp(view.zoom * f, 0.42, shown ? 2.4 : 1.25); }
 /** True while the watch fills the whole stage, so the figures need a backing. */
-export const near = () => cur.zoom < 0.74;
+export const near = () => !shown && cur.zoom < 0.74;
 export function home() { visitT = 0; Object.assign(view, HOME, { tx: 0, ty: 0 }); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => 1 - (1 - k) ** 3;
 export function resize(w, h) { W = w; H = h; ratio = Math.min(devicePixelRatio || 1, PHONE ? 1.6 : 2); fit(); }
 function fit() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); cam.aspect = W / Math.max(1, H); cam.updateProjectionMatrix(); }
 function aim(dt) {
   const k = 1 - Math.exp(-dt * 7); for (const q of ['yaw', 'pitch', 'zoom', 'tx', 'ty']) cur[q] += (view[q] - cur[q]) * k; const a = cam.aspect, need = Math.max(7.45, 8.3 / a), base = need / Math.tan(cam.fov * Math.PI / 360) * (a < 1 ? 0.95 : 1.02);
-  const d = base * cur.zoom, sway = calm ? 0 : Math.sin(t.time * 0.17) * 0.025, y = cur.yaw + sway, p = cur.pitch; cam.position.set(Math.sin(y) * Math.sin(Math.max(p, 0.02)) * d + Math.sin(y) * 2, -Math.sin(p) * Math.cos(y) * d, Math.cos(p) * d); const low = lift += ((shot ? -0.13 * d * Math.tan(cam.fov * Math.PI / 360) * 2 : 0) - lift) * k; cam.position.y += low + cur.ty; cam.position.x += cur.tx; cam.lookAt(0.25 + cur.tx, (a > 1 ? -0.1 : 0) + low + cur.ty, 0);
+  const d = base * cur.zoom, sway = calm ? 0 : Math.sin(t.time * 0.17) * 0.025, y = cur.yaw + sway, p = cur.pitch; cam.position.set(Math.sin(y) * Math.sin(Math.max(p, 0.02)) * d + Math.sin(y) * 2, -Math.sin(p) * Math.cos(y) * d, Math.cos(p) * d); const low = lift += ((shot || shown ? -0.13 * d * Math.tan(cam.fov * Math.PI / 360) * 2 : 0) - lift) * k; cam.position.y += low + cur.ty; cam.position.x += cur.tx; if (shown) { cam.up.set(0, 1, 0); cam.position.x = 0; } else cam.up.set(0, 0, 1); cam.lookAt(shown ? 0 : 0.25 + cur.tx, (a > 1 ? -0.1 : 0) + low + cur.ty, 0);
 }
 
 export function frame(dt, S, rate) {
@@ -88,7 +88,7 @@ export function frame(dt, S, rate) {
   for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.k += dt * 1.7; const q = clamp(d.k, 0, 1), e = q < 0.8 ? (q / 0.8) ** 2 : 1; d.f.obj.visible = d.f.on && d.k > 0; d.f.obj.position.z = d.f.z + (1 - e) * 7; if (q >= 0.8 && !d.hit) { d.hit = 1; hooks.land(d.f.part, d.f.piece); } if (q >= 1) { d.f.obj.position.z = d.f.z; drops.splice(i, 1); } }
   for (let i = colours.length - 1; i >= 0; i--) { const c = colours[i]; c.k = Math.min(1, c.k + dt / 1.6); c.m.color.lerpColors(c.from, c.to, c.k); if (c.k === 1) colours.splice(i, 1); }
   if (gem) { gem.k += dt / 13; const g = gem, w = g.k * 2 - 1; if (g.k >= 1) { takeJewel(); hooks.lost(); } else { const e = Math.sign(w) * Math.abs(w) ** 1.6 * 1.35; g.m.position.set(g.side * e * g.rx * (cam.aspect > 1 ? 1.25 : 1), g.y + Math.sin(g.k * 9) * 0.7, 2.6 + Math.sin(g.k * 14) * 0.25); g.m.rotation.set(0.7 + Math.sin(t.time) * 0.2, t.time * 0.9, t.time * 1.4); } }
-  if (shot) ceremony(dt); aim(dt); gl.shadowMap.autoUpdate = !PHONE || frames % 2 === 0; gl.render(scene, cam); pace(dt);
+  if (shot) ceremony(dt); if (shown) turnWatch(dt); aim(dt); gl.shadowMap.autoUpdate = !PHONE || frames % 2 === 0; gl.render(scene, cam); pace(dt);
 }
 /** Lowers the resolution a step when the device cannot keep up. */
 function pace(dt) { if (frames < 90) return; slow += ((dt > 0.03 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.25); slow = 0; fit(); } }
@@ -97,6 +97,20 @@ function pace(dt) { if (frames < 90) return; slow += ((dt > 0.03 ? 1 : 0) - slow
 export function finishShow(id, onFace) { setNext(null); shot = { k: 0, w: buildWatch(id), onFace }; shot.w.scale.setScalar(1.08); shot.w.visible = false; shot.w.position.z = 1.2; scene.add(shot.w); home(); view.pitch = 0.42; view.yaw = 0; view.zoom = cam.aspect > 1 ? 1.12 : 1.02; }
 function ceremony(dt) { const s = shot; s.k += dt / 2.6; const k = clamp(s.k, 0, 1), e = k * k * (3 - 2 * k), up = Math.sin(e * Math.PI) * 6; if (e < 0.5) { movement.rotation.y = e * Math.PI; movement.position.z = up; } else { movement.visible = rim.visible = stem.visible = false; s.w.visible = true; s.w.rotation.y = -(1 - e) * Math.PI; s.w.position.z = 1.4 + up; if (s.k >= 1) { s.w.rotation.y = Math.sin((s.k - 1) * 1.1) * 0.16; if (s.onFace) { s.onFace(); s.onFace = null; } } s.w.userData.second.rotation.z = -t.beat * TAU / 240; if (s.w.userData.heart) s.w.userData.heart.rotation.z = t.swing * 2; } }
 export function finishEnd() { if (!shot) return; scene.remove(shot.w); shot.w.userData.free(); shot = null; movement.visible = rim.visible = stem.visible = true; movement.rotation.y = 0; movement.position.z = 0; home(); }
+
+// ---- looking at a watch from the cabinet: the real movement sits behind the glass back ----
+let shown = null, bench = null;
+const light = near => { sun.intensity = near ? 1.25 : 2.3; const c = sun.shadow.camera, w = near ? 32 : 17; Object.assign(c, { left: -w, right: w, top: near ? 32 : 14, bottom: near ? -32 : -14, far: near ? 90 : 50 }); c.updateProjectionMatrix(); };
+/** `parts`: owned counts of the movement inside. `words`: the engraving on the back. */
+export function openWatch(id, cal, parts, words) {
+  const first = !shown; if (!first) { scene.remove(shown.g); shown.g.remove(movement); shown.w.userData.free(); } takeJewel(); setNext(null); drops.length = 0; for (const f of fits) { f.obj.position.z = f.z; f.obj.visible = f.on; } sync({ parts }, true); setCalibre(cal, true);
+  const w = buildWatch(id, null, words); movement.scale.setScalar(0.7); movement.rotation.y = Math.PI; movement.position.z = -0.75; const g = group(w, movement); g.position.z = 2; scene.add(g); rim.visible = stem.visible = false; bench.position.z = -20; light(true); shown = { g, w, to: first ? -0.22 : shown.to, at: first ? -1.6 : shown.to - 0.7, tilt: first ? -0.05 : shown.tilt, tiltAt: first ? -0.6 : shown.tiltAt, idle: 0 };
+  if (first) { visitT = 0; Object.assign(view, { yaw: 0, pitch: 0.02, zoom: cam.aspect > 1 ? 1.48 : 1.15, tx: 0, ty: 0 }); }
+}
+export const backShown = () => !!shown && Math.cos(shown.to) < 0;
+export function turnOver() { if (!shown) return; const n = Math.round(shown.to / Math.PI) + 1; shown.to = n * Math.PI - 0.22; shown.tilt = -0.05; shown.idle = 0; }
+function turnWatch(dt) { const s = shown, k = 1 - Math.exp(-dt * 5.5), d = new Date(); s.idle += dt; s.at += (s.to - s.at) * k; s.tiltAt += (s.tilt - s.tiltAt) * k; const sway = calm ? 0 : Math.min(1, s.idle / 3); s.g.rotation.set(s.tiltAt + Math.sin(t.time * 0.5) * 0.03 * sway, s.at + Math.sin(t.time * 0.37) * 0.1 * sway, 0); s.w.userData.hands(d.getHours(), d.getMinutes(), d.getSeconds() + Math.floor(d.getMilliseconds() / 250) / 4); if (s.w.userData.heart) s.w.userData.heart.rotation.z = t.swing * 2; }
+export function closeWatch(S, cal) { if (!shown) return; scene.remove(shown.g); shown.g.remove(movement); shown.w.userData.free(); shown = null; scene.add(movement); movement.scale.setScalar(1); movement.rotation.y = 0; movement.position.z = 0; rim.visible = stem.visible = true; bench.position.z = 0; light(false); sync(S, true); setCalibre(cal, true); home(); Object.assign(cur, view); lift = 0; }
 
 // ---- pictures for the shop and the cabinet, taken with the same light ----
 function photo(obj, w, h, dist, pitch, light) { const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(22, w / h, 1, 200), l = new THREE.DirectionalLight('#fff1dc', 2.2); l.position.set(-6, 9, 14); s.environment = scene.environment; s.environmentIntensity = light; s.add(obj, l); c.up.set(0, 0, 1); c.position.set(-0.25 * dist * Math.sin(pitch), -Math.sin(pitch) * dist, Math.cos(pitch) * dist); c.lookAt(0, 0, 0);

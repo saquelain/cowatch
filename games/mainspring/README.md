@@ -17,6 +17,9 @@ life: the gears mesh, the balance swings, the moon shows tonight's moon. HTML5, 
 - **Orders**: three small goals at a time that pay right away.
 - **Finish the watch** (prestige): the movement turns over and becomes one of **28 watches** for the cabinet, and
   you earn Hallmarks (+3% speed each, forever) to spend on **9 workshop perks**.
+  Your calibre picks the shelf; when that shelf is full, you get a missing watch from the nearest lower shelf.
+- **Look at any watch you own**: click it in the cabinet to turn it in 3D. It shows your local time, and the movement
+  you built runs behind the glass back, with its number and piece count engraved around it.
 - **53 awards**, offline earnings (2 hours at 50%, better with parts and perks), save codes.
 - **Ads**: rewarded for Overtime ×2, doubling offline earnings and extra Hallmarks. One midgame ad after a finished
   watch, at most every 3 minutes.

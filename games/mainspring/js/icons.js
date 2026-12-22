@@ -39,5 +39,7 @@ const PATHS = {
   'layout-grid': "<rect width='7' height='7' x='3' y='3' rx='1'/><rect width='7' height='7' x='14' y='3' rx='1'/><rect width='7' height='7' x='14' y='14' rx='1'/><rect width='7' height='7' x='3' y='14' rx='1'/>",
   'scan-search': "<path d='M3 7V5a2 2 0 0 1 2-2h2'/><path d='M17 3h2a2 2 0 0 1 2 2v2'/><path d='M21 17v2a2 2 0 0 1-2 2h-2'/><path d='M7 21H5a2 2 0 0 1-2-2v-2'/><circle cx='12' cy='12' r='3'/><path d='m16 16-1.9-1.9'/>",
   'chevron-right': "<path d='m9 18 6-6-6-6'/>",
+  'chevron-left': "<path d='m15 18-6-6 6-6'/>",
+  'rotate-3d': "<path d='m15.194 13.707 3.814 1.86-1.86 3.814'/><path d='M16.47214 7.52786 A 5 10 0 1 0 13 21.79796'/><path d='M21.79796 11 A 10 5 0 1 0 19 15.57071'/>",
 };
 export const icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;

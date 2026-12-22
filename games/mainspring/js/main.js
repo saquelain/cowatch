@@ -5,7 +5,7 @@ import * as G from './sim.js';
 import * as Snd from './sound.js';
 import * as Stage from './stage.js';
 
-const { $, $$, el, toast, modal } = Kit, KEY = 'mainspring-v1', num = v => Fmt.num(v, v < 100 ? 1 : 0); const S = {}; let R, pics = [], tab = 'parts', cab = 'watches', cal = -1, uiT = 0, slowT = 0, busy = false, awayGain = null;
+const { $, $$, el, toast, modal } = Kit, KEY = 'mainspring-v1', num = v => Fmt.num(v, v < 100 ? 1 : 0); const S = {}; let R, pics = [], tab = 'parts', cab = 'watches', cal = -1, uiT = 0, slowT = 0, busy = false, seen = -1, awayGain = null;
 const set = (n, v) => { if (n && n.textContent !== v) n.textContent = v; }, html = (n, v) => { if (n && n._h !== v) { n._h = v; n.innerHTML = v; } }, mark = (n, c, v) => n && n.classList.toggle(c, !!v), able = (n, v) => { if (n && n.disabled === v) n.disabled = !v; };
 const own = n => Object.keys(n).length;
 
@@ -14,7 +14,7 @@ const pops = []; let popI = 0;
 function pop(text, x, y, big) { const p = pops[popI++ % pops.length]; p.textContent = text; p.className = big ? 'big' : ''; const dx = (Math.random() - 0.5) * 40; p.animate([{ opacity: 0, transform: `translate(${x + dx * 0.3}px, ${y - 24}px) translate(-50%, -50%)` }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.6 }, { opacity: 0, transform: `translate(${x + dx}px, ${y - 92}px) translate(-50%, -50%)` }], { duration: big ? 1500 : 900, easing: 'ease-out' }); }
 
 // ---- playing ----
-function wind(x, y) { if (busy) return; const r = G.wind(S, R); Stage.wound(); Snd.play(r.lucky ? 'lucky' : 'wind'); pop('+' + num(r.v), x, y, r.lucky); if (!hintDone && S.stats.taps > 4) hint(); }
+function wind(x, y) { if (busy || seen >= 0) return; const r = G.wind(S, R); Stage.wound(); Snd.play(r.lucky ? 'lucky' : 'wind'); pop('+' + num(r.v), x, y, r.lucky); if (!hintDone && S.stats.taps > 4) hint(); }
 function gem() { const p = Stage.jewelPos(), r = G.catchJewel(S, R); Stage.takeJewel(); Snd.play('jewel'); if (r.kind === 'ticks') pop('+' + num(r.v), ...p, true); else pop(r.kind === 'rush' ? `Everything ×${r.v}` : `Winding ×${r.v}`, ...p, true); R = G.rates(S); }
 /** How many one press on a part buys. The first one is always bought alone, because it puts a new part into the watch. */
 const amount = i => !S.parts[i] ? 1 : S.buy === 0 ? Math.max(1, G.canBuy(S, i)) : S.buy === -1 ? (G.nextStep(S.parts[i]) || S.parts[i] + 50) - S.parts[i] : S.buy;
@@ -29,7 +29,7 @@ function goalNow() { const far = farOf(); goal = G.nextPiece(S, far < 0 ? PARTS.
 const farOf = () => S.parts.findIndex((n, i) => i && !n && S.run < PARTS[i].cost * 0.35), needText = g => `${g.need === 1 && S.parts[g.i] === 0 ? 'Buy your first' : `Buy ${g.need} more`} ${g.need === 1 ? PARTS[g.i].name : PARTS[g.i].many}`;
 function tagFrame(dt) {
   const n = $('#tag'); tagT -= dt; if (tagT <= 0) { const w = news.shift(); if (w) { tagOn = w; tagT = news.length ? 1.3 : 3; n.classList.remove('new'); void n.offsetWidth; } else tagOn = null; }
-  const g = tagOn || goal, hide = busy || !hintDone || !g || Kit.modalOpen; mark(n, 'hidden', hide); if (hide) return; mark(n, 'new', tagOn); html(n.firstChild, tagOn ? `<small>Fitted</small><b>${piece(tagOn)}</b><span>${tagOn.text}</span>` : `<small>Next piece</small><b>${piece(g)}</b><span>${needText(g).replace('Buy ', '').replace('your first', 'First')}</span>`);
+  const g = tagOn || goal, hide = busy || seen >= 0 || !hintDone || !g || Kit.modalOpen; mark(n, 'hidden', hide); if (hide) return; mark(n, 'new', tagOn); html(n.firstChild, tagOn ? `<small>Fitted</small><b>${piece(tagOn)}</b><span>${tagOn.text}</span>` : `<small>Next piece</small><b>${piece(g)}</b><span>${needText(g).replace('Buy ', '').replace('your first', 'First')}</span>`);
   const p = Stage.pinPos(tagOn ? tagOn.part : g.i, g.piece); if (!p) return; const q = $('#stage').getBoundingClientRect(), w = n.firstChild.offsetWidth, h = n.firstChild.offsetHeight, x = p[0] - q.left, y = p[1] - q.top, low = $('#count').offsetHeight + $('#count').offsetTop + 6, right = x > q.width * 0.5; let bx = right ? x - w - 34 : x + 34, by = y - h - 30; if (by < low) by = Math.min(y + 26, q.height - h - 8); bx = Math.max(10, Math.min(q.width - w - 10, bx)); by = Math.max(low, Math.min(q.height - h - 8, by));
   n.firstChild.style.transform = `translate(${bx}px, ${by}px)`; const ex = right ? Math.min(bx + w, Math.max(bx, x)) : Math.max(bx, Math.min(bx + w, x)), ey = by + h < y ? by + h : by > y ? by : by + h / 2; $('#tag line').setAttribute('x1', ex); $('#tag line').setAttribute('y1', ey); $('#tag line').setAttribute('x2', x); $('#tag line').setAttribute('y2', y); $('#tag circle').setAttribute('cx', x); $('#tag circle').setAttribute('cy', y);
 }
@@ -66,9 +66,9 @@ function draw() {
   R = G.rates(S); set($('#ticks'), Fmt.num(S.ticks)); set($('#cps'), R.cps ? `${num(R.cps)} per second` : '');
   const ups = openUps(), can = ups.filter(u => u.cost <= S.ticks).length, done = S.orders.filter(o => G.orderAt(S, o) >= o.n).length, g = G.hallmarks(S), perks = PERKS.filter(p => (S.perks[p.id] || 0) < p.max && G.perkCost(S, p) <= S.marks).length; set(badge.upgrades, can ? String(can) : ''); set(badge.orders, done ? String(done) : ''); set(badge.workshop, perks ? String(perks) : g && g >= Math.max(8, S.marksAll * 0.4) ? '!' : '');
   const c = G.calibre(S), nx = CALIBRES[c + 1]; set($('#cal-name'), `${CALIBRES[c].name} calibre`); $('#cal-bar').style.width = nx ? Math.min(100, Math.log(1 + S.run / (CALIBRES[c].at || 1)) / Math.log(1 + nx.at / (CALIBRES[c].at || 1)) * 100) + '%' : '100%'; set($('#cal-next'), nx ? `${nx.name} at ${Fmt.num(nx.at)}` : 'The finest there is');
-  set($('#pw-n'), Math.round(S.power) + '%'); set($('#pw-s'), `+${Math.round((R.speed - 1) * 100)}% speed`); $('#pw').style.strokeDasharray = `${Math.max(0.01, S.power)} 100`;
+  set($('#pw-n'), Math.round(S.power) + '%'); html($('#pw-s'), `+${Math.round((R.speed - 1) * 100)}%<br>speed`); $('#pw').style.strokeDasharray = `${Math.max(0.01, S.power)} 100`;
   chips(); orderCard();
-  mark($('#stage'), 'near', Stage.near()); goalNow(); Stage.setNext(busy || !hintDone || news.length || (tagOn && tagT > 0.5) ? null : goal);
+  mark($('#stage'), 'near', Stage.near()); goalNow(); Stage.setNext(busy || seen >= 0 || !hintDone || news.length || (tagOn && tagT > 0.5) ? null : goal);
   if (tab === 'parts') {
     goalCard(); $$('.seg button', page.parts.p).forEach(b => mark(b, 'on', +b.dataset.n === S.buy)); const far = farOf();
     rows.forEach((r, i) => {
@@ -102,8 +102,23 @@ function workshop(g) {
 }
 function cabinet() {
   const p = page.cabinet.p, key = cab + own(S.watches) + '/' + own(S.awards) + Object.values(S.watches).join(''); if (p._k === key) return; p._k = key; p.replaceChildren(); const seg = el('div', 'seg'); [['watches', `Watches ${own(S.watches)}/${WATCHES.length}`], ['awards', `Awards ${own(S.awards)}/${AWARDS.length}`]].forEach(([k, t]) => { const b = el('button', cab === k ? 'on' : '', t); b.onclick = () => { cab = k; Snd.play('ui'); draw(); }; seg.append(b); }); p.append(seg);
-  if (cab === 'watches') { p.append(el('p', 'note', `Every different watch adds 4% speed, a full shelf 20% more. Yours add <b>${Math.round(G.watchBonus(S) * 100)}%</b>.`)); CALIBRES.forEach((c, i) => { p.append(el('h2', 'head', c.name)); const s = el('div', 'shelf'); WATCHES.filter(w => w.cal === i).forEach(w => { const n = S.watches[w.id]; s.append(el('div', '', n ? `<img src="${Stage.watchPicture(w.id)}" alt="">${w.name}${n > 1 ? ` <small>×${n}</small>` : ''}` : `<span class="pad">${icon('lock')}</span><small>${w.name}</small>`)); }); p.append(s); }); }
+  if (cab === 'watches') { p.append(el('p', 'note', `Every different watch adds 4% speed, a full shelf 20% more. Yours add <b>${Math.round(G.watchBonus(S) * 100)}%</b>. Your calibre picks the shelf. Once it is full, you get missing watches from lower shelves.`)); CALIBRES.forEach((c, i) => { p.append(el('h2', 'head', `${c.name}<small>${WATCHES.filter(w => w.cal === i && S.watches[w.id]).length} of 4</small>`)); const s = el('div', 'shelf'); WATCHES.filter(w => w.cal === i).forEach(w => { const n = S.watches[w.id]; const b = el(n ? 'button' : 'div', '', n ? `<img src="${Stage.watchPicture(w.id)}" alt="">${icon('rotate-3d')}${w.name}${n > 1 ? ` <small>×${n}</small>` : ''}` : `<span class="pad">${icon('lock')}</span><small>${w.name}</small>`); if (n) { b.setAttribute('aria-label', `Look at the ${w.name}`); b.onclick = () => view(w.id); } s.append(b); }); p.append(s); }); }
   else { p.append(el('p', 'note', 'Every award adds 1% speed, forever.')); [...AWARDS].sort((a, b) => (S.awards[b.id] || 0) - (S.awards[a.id] || 0)).forEach(a => p.append(el('div', 'aw' + (S.awards[a.id] ? ' on' : ''), `${icon(S.awards[a.id] ? 'award' : 'lock')}<div>${a.name}<small>${a.v ? `Earn ${Fmt.num(a.v)} ticks in total` : a.text}</small></div>`))); }
+}
+
+// ---- a watch from the cabinet, up close ----
+const mine = () => WATCHES.filter(w => S.watches[w.id]).map(w => w.id);
+function view(id) {
+  if (busy) return; const w = WATCHES[id], q = G.inside(S, id), c = CALIBRES[w.cal], v = $('#viewer'), all = mine(); seen = id; $('#app').classList.add('finish'); mark(v, 'hidden', false); Snd.play('turn'); mark($('#stage'), 'light', !c.dark); document.documentElement.style.setProperty('--acc', c.acc); $('#kit-toasts') && $('#kit-toasts').replaceChildren();
+  Stage.openWatch(id, w.cal, q.parts, [w.name, `${c.name} calibre`, '17 rubies', q.n ? `No. ${q.n}` : 'Made by hand', `${q.pieces} pieces`, 'Mainspring'].map(t => t.toUpperCase()));
+  set($('h2', v), w.name); html($('p', v), `${c.name} calibre${q.n ? `, watch no. ${q.n}` : ''}. ${q.old ? 'You finished it before the game wrote down the pieces, so this movement is a typical one.' : q.pieces === PIECES ? 'All 60 pieces are inside.' : `${q.pieces} of ${PIECES} pieces inside, just as you built it.`}`); for (const b of $$('.arrow', v)) mark(b, 'hidden', all.length < 2);
+}
+function leave() { if (seen < 0) return; seen = -1; $('#app').classList.remove('finish'); mark($('#viewer'), 'hidden', true); cal = -1; Stage.closeWatch(S, G.calibre(S)); calibre(true); Snd.play('ui'); draw(); }
+const step = d => { const l = mine(); view(l[(l.indexOf(seen) + d + l.length) % l.length]); };
+function buildViewer() {
+  const v = el('div', 'hidden', `<button class="arrow prev" aria-label="Previous watch">${icon('chevron-left')}</button><button class="arrow next2" aria-label="Next watch">${icon('chevron-right')}</button><button class="shut" aria-label="Back to the bench">${icon('x')}</button><div class="card"><div><h2></h2><p></p></div><button class="main"></button></div>`); v.id = 'viewer'; $('#stage').append(v);
+  $('.main', v).onclick = () => { Stage.turnOver(); Snd.play('turn'); }; $('.shut', v).onclick = leave; $('.prev', v).onclick = () => step(-1); $('.next2', v).onclick = () => step(1); $('.card', v).onpointerdown = e => e.stopPropagation();
+  addEventListener('keydown', e => { if (seen < 0 || Kit.modalOpen) return; if (e.code === 'Escape') leave(); else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') mine().length > 1 && step(e.code === 'ArrowLeft' ? -1 : 1); else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { Stage.turnOver(); Snd.play('turn'); } } else return; if (document.activeElement) document.activeElement.blur(); });
 }
 
 // ---- finishing a watch ----
@@ -129,10 +144,10 @@ function prefs() { Synth.setEnabled(S.sound); Snd.setMusic(S.music); Stage.setCa
 // ---- input ----
 function input() {
   const st = $('#stage'), pts = new Map(); let moved = 0, gap = 0, rep = 0; const stop = () => { clearInterval(rep); rep = 0; };
-  st.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; stop(); if (pts.size === 2) { const [a, b] = [...pts.values()]; gap = Math.hypot(a.x - b.x, a.y - b.y); return; } if (e.button === 2) return; if (Stage.jewelAt(e.clientX, e.clientY)) { gem(); return; } wind(e.clientX, e.clientY); rep = setInterval(() => { const p = pts.get(e.pointerId); if (!p || moved > 14) return stop(); if (Stage.jewelAt(p.x, p.y)) gem(); else wind(p.x, p.y); }, 230); });
+  st.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; stop(); if (pts.size === 2) { const [a, b] = [...pts.values()]; gap = Math.hypot(a.x - b.x, a.y - b.y); return; } if (e.button === 2) return; if (seen >= 0) return; if (Stage.jewelAt(e.clientX, e.clientY)) { gem(); return; } wind(e.clientX, e.clientY); rep = setInterval(() => { const p = pts.get(e.pointerId); if (!p || moved > 14) return stop(); if (Stage.jewelAt(p.x, p.y)) gem(); else wind(p.x, p.y); }, 230); });
   addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()], g = Math.hypot(a.x - b.x, a.y - b.y); if (gap) Stage.zoom(gap / g); gap = g; return; } moved += Math.hypot(dx, dy); if (moved > 8) Stage.look(dx, dy); });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { pts.delete(e.pointerId); stop(); }); addEventListener('blur', () => { pts.clear(); stop(); }); st.addEventListener('contextmenu', e => e.preventDefault()); st.addEventListener('wheel', e => { e.preventDefault(); Stage.zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
-  addEventListener('keydown', e => { if (e.code !== 'Space' || Kit.modalOpen || /TEXTAREA|INPUT|BUTTON/.test(document.activeElement.tagName)) return; e.preventDefault(); if (e.repeat && Math.random() < 0.7) return; wind(...Stage.toPage(7.8, 0, 0.5)); });
+  addEventListener('keydown', e => { if (e.code !== 'Space' || seen >= 0 || Kit.modalOpen || /TEXTAREA|INPUT|BUTTON/.test(document.activeElement.tagName)) return; e.preventDefault(); if (e.repeat && Math.random() < 0.7) return; wind(...Stage.toPage(7.8, 0, 0.5)); });
   $('#b-sound').onclick = e => { S.sound = !S.sound; prefs(); Snd.play('ui'); e.currentTarget.blur(); }; $('#b-home').innerHTML = icon('rotate-ccw'); $('#b-home').onclick = e => { Stage.home(); Snd.play('ui'); e.currentTarget.blur(); }; $('#b-set').innerHTML = icon('settings-2'); $('#b-set').onclick = () => { Snd.play('ui'); settings(); };
   $('#boost').onclick = async e => { e.currentTarget.blur(); if (S.boost > 1190) return; if (await Platform.rewarded()) { S.boost = Math.min(1800, S.boost + 600); S.stats.boosts++; Snd.play('order'); Kit.save(); draw(); } else toast(icon('clapperboard'), 'No ad right now', 'Please try again later'); };
   new ResizeObserver(() => Stage.resize(st.clientWidth, st.clientHeight)).observe(st);
@@ -145,13 +160,13 @@ Kit.boot({ saveKey: KEY, save: () => { if (locked) return null; S.last = Date.no
   async init() {
     await Promise.all([document.fonts.load('500 20px Jost'), document.fonts.load('300 20px Jost')]); Object.assign(S, Kit.loadSave(KEY, G.fresh())); while (S.parts.length < PARTS.length) S.parts.push(0); G.fillOrders(S); R = G.rates(S);
     await Stage.init($('#view')); pics = Stage.partPictures(); for (let i = 0; i < 16; i++) { const p = el('span'); $('#pops').append(p); pops.push(p); }
-    buildPanel(); prefs(); input(); Stage.resize($('#stage').clientWidth, $('#stage').clientHeight); calibre(true); Stage.sync(S, true); if (S.last) awayGift((Date.now() - S.last) / 1000); G.newAwards(S); open('parts'); hint();
-    Stage.hooks.tick = k => { if (R.base) Snd.beat(k); }; Stage.hooks.land = () => Snd.play('fit'); goalNow(); if (location.hostname === 'localhost') window.GAME = { S, G, Stage, draw, after, calibre, doFinish, open, gem };
+    buildPanel(); buildViewer(); prefs(); input(); Stage.resize($('#stage').clientWidth, $('#stage').clientHeight); calibre(true); Stage.sync(S, true); if (S.last) awayGift((Date.now() - S.last) / 1000); G.newAwards(S); open('parts'); hint();
+    Stage.hooks.tick = k => { if (R.base) Snd.beat(k); }; Stage.hooks.land = () => Snd.play('fit'); goalNow(); if (location.hostname === 'localhost') window.GAME = { S, G, Stage, draw, after, calibre, doFinish, open, gem, view, leave };
     setTimeout(showAway, 700);
   },
   onAway(sec) { awayGift(sec); showAway(); },
   frame(dt) {
-    if (!busy) { const e = G.step(S, dt, R); if (e.jewel) Stage.dropJewel(); if (e.auto) Stage.wound(); if (e.chime) { Stage.chime(); Snd.play('chime'); pop('+' + num(e.chime), ...Stage.partPos(11), true); } if ((S.boost + S.rush + S.hot > 0) !== R.b) { R = G.rates(S); R.b = S.boost + S.rush + S.hot > 0; } calibre(); }
+    if (!busy) { const e = G.step(S, dt, R); if (e.jewel) { if (seen >= 0) S.jewelT = 5; else Stage.dropJewel(); } if (e.auto) Stage.wound(); if (e.chime && seen < 0) { Stage.chime(); Snd.play('chime'); pop('+' + num(e.chime), ...Stage.partPos(11), true); } if ((S.boost + S.rush + S.hot > 0) !== R.b) { R = G.rates(S); R.b = S.boost + S.rush + S.hot > 0; } if (seen < 0) calibre(); else html($('#viewer .main'), `${icon('rotate-3d')}${Stage.backShown() ? 'See the dial' : 'See the movement'}`); }
     Stage.frame(dt, S, S.rush > 0 ? 1.8 : 1); tagFrame(dt); Snd.musicFrame(); uiT += dt; slowT += dt; if (uiT > 0.1) { uiT = 0; if (!busy) draw(); if (!hintDone) hint(); }
-    if (slowT > 1) { slowT = 0; if (!busy) { const l = G.newAwards(S); l.slice(0, 2).forEach(a => toast(icon('award'), a.name, '+1% speed, forever')); if (l.length) Snd.play('award'); } }
+    if (slowT > 1) { slowT = 0; if (!busy && seen < 0) { const l = G.newAwards(S); l.slice(0, 2).forEach(a => toast(icon('award'), a.name, '+1% speed, forever')); if (l.length) Snd.play('award'); } }
   } });

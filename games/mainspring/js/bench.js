@@ -33,7 +33,7 @@ export function desk() {
   const along = (pts, seg = 32) => { const q = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), seg); q.rotateZ(-Math.PI / 2); return q; };
   const driver = (col, w) => { const h = group(mesh(along([[0, 0], [0.2, 0.02], [0.24, 0.12], [0.3, 0.2], [0.3, 0.5], [0.2, 0.62], [0.27, 0.8], [0.27, 3.2], [0.18, 3.35], [0.12, 3.9], [0.1, 3.95]]), M.holder), mesh(along([[0.275, 0.95], [0.29, 0.98], [0.29, 1.4], [0.275, 1.43]]), col), mesh(along([[0.09, 3.9], [w, 4.0], [w, 5.5], [0, 5.5]], 20), M.polish), mesh(new THREE.BoxGeometry(0.5, w * 2, 0.05), M.polish, 5.65, 0, 0)); return h; };
   lay(driver(M.blue, 0.09), -13.6, -3.6, 0.3, 1.22); lay(driver(M.gold, 0.07), -15.0, -3.2, 0.3, 1.3);
-  lay(driver(M.blue, 0.08), -4.4, 12.6, 0.3, 0.06);
+  lay(driver(M.blue, 0.08), -2.2, 13.2, 0.3, 0.06);
   // tweezers: two springy arms from one end
   const tw = new THREE.Group(); for (const k of [-1, 1]) { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(1.2, 0.06, 2.4, 0.62, 4.2, 0.5); s.bezierCurveTo(5.6, 0.4, 6.4, 0.2, 7.4, 0.05); s.lineTo(7.4, 0.0); s.bezierCurveTo(6.4, 0.1, 5.6, 0.28, 4.2, 0.38); s.bezierCurveTo(2.4, 0.5, 1.2, -0.06, 0, -0.08); s.closePath(); const m = mesh(cut(s, 0.42, 4, 0.02, 24), M.steel); if (k < 0) { m.scale.y = -1; m.material = M.steel.clone(); m.material.side = THREE.DoubleSide; } tw.add(m); } lay(tw, 11.0, -6.6, 0.02, 1.25); const tw2 = tw.clone(); lay(tw2, -3.2, -11.3, 0.02, 0.1);
   // loupe
