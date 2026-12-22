@@ -9,6 +9,7 @@ no frameworks, no build step during development, no image or sound files needed.
 | Hamster Blast | Launch & upgrade (physics) | [`hamster-blast/`](hamster-blast/) |
 | Hold Still! | 3D stealth comedy (pose to hide) | [`hold-still/`](hold-still/) |
 | Mainspring | Idle / incremental (mechanical watch, 3D) | [`mainspring/`](mainspring/) |
+| Steepfall | 3D downhill ski escape | [`steepfall/`](steepfall/) |
 
 ## Folder layout
 
@@ -103,3 +104,4 @@ Fill in after each release and check weekly. Put more work into the games that p
 | Hamster Blast | | Launch & upgrade | | | | |
 | Hold Still! | | 3D stealth comedy | | | | |
 | Mainspring | | Idle (3D) | | | | |
+| Steepfall | | Ski escape (3D) | | | | |

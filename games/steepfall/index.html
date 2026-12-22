@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Steepfall</title>
+<meta name="description" content="Ski for your life. An avalanche is right behind you.">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="view" aria-label="A skier on a snowy mountain"></canvas>
+<div id="powder" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div>
+<div id="touch" class="hidden"></div>
+
+<section id="hud" class="hidden">
+  <div class="tl"><div class="dist"><b id="h-dist">0</b><i>m</i></div><div class="sub"><span id="h-speed"></span><span id="h-best"></span></div></div>
+  <div id="mirror"><div class="glass"></div><div class="gap"><b id="h-gap"></b><span id="h-gapt"></span></div></div>
+  <div class="tr"><div class="fl"><span id="h-flags"></span></div><div class="mult"><b id="h-mult"></b><i><em id="h-flow"></em></i></div><div id="h-style"></div></div>
+  <button id="b-pause" aria-label="Pause"></button>
+  <div id="place"></div><div id="pops"></div><div id="tip"></div>
+</section>
+
+<section id="menu" class="hidden">
+  <header><h1>Steepfall</h1><p id="m-best"></p></header>
+  <div id="bar"><span class="purse" id="purse"></span><button id="b-sound" aria-label="Sound"></button><button id="b-set" aria-label="Settings"></button></div>
+  <div class="goalbox" id="goals"></div>
+  <nav><button id="b-go" class="go"></button><div class="row"><button id="b-courses"></button><button id="b-daily"></button><button id="b-shop"></button></div></nav>
+</section>
+
+<section id="shop" class="hidden"><div class="panel"><header><button class="back" aria-label="Back"></button><h2>Gear</h2><span class="purse"></span></header><div class="tabs" id="s-tabs"></div><div class="list" id="s-list"></div></div></section>
+<section id="courses" class="hidden"><div class="panel wide"><header><button class="back" aria-label="Back"></button><h2>Courses</h2><span id="c-count"></span></header><div class="list grid" id="c-list"></div></div></section>
+<section id="result" class="hidden"><div class="panel" id="r-body"></div></section>
+
+<div id="loading"><h1>Steepfall</h1><div class="load-line"><i></i></div><div class="load-sub">Snow is falling</div></div>
+<script src="../shared/format.js"></script>
+<script src="../shared/synth.js"></script>
+<script src="../shared/platform.js"></script>
+<script src="../shared/kit.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
