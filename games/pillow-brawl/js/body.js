@@ -9,6 +9,7 @@ import * as THREE from './three-shim.js';
 import { personAssets, P, HIPS, CHEST, HEAD, UAL, FAL, HAL, UAR, FAR, HAR, THL, SHL, FTL, THR, SHR, FTR } from './people.js';
 import { Lump, soft, sph, cap, tor, cone } from './build.js';
 import { buildPillow, setBend } from './pillow.js';
+import { getModel } from './model.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QQ = () => new THREE.Quaternion();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
@@ -59,7 +60,7 @@ const DAMP = [46, 44, 40, 20, 38, 22, 24, 38, 22, 24, 46, 38, 44, 46, 38, 44];
 
 export class Body {
   /** look from data.js; pillow: PILLOWS entry; model: a loaded Mixamo model (model.js) to use instead of the made-up body */
-  constructor(look, pillow, model = null) {
+  constructor(look, pillow, model = look.model ? getModel(look.model) : null) {
     this.look = look; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false;
     this.model = model ? model.instance(look) : null;
     const A = this.A = this.model ? null : personAssets(look);
@@ -348,11 +349,12 @@ export class Body {
   }
   setMood(m, time = 0.8) { this.mood = m; this.moodT = time; }
   updateFace(dt, f) {
-    if (this.model || !this.pupils) return;
+    if (!this.model && !this.pupils) return;
     this.moodT -= dt; if (this.moodT <= 0 && this.mood !== 'asleep') this.mood = f.state === 'wind' ? 'fierce' : f.state === 'swing' ? 'yell' : f.state === 'hurt' ? 'ouch' : f.state === 'teeter' ? 'scared' : 'calm';
     const m = this.asleep ? 'asleep' : this.mood, tired = f.tired || 0;
     this.blink -= dt; if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3.5;
     const target = m === 'asleep' ? 1 : m === 'ouch' ? 0.8 : m === 'scared' || m === 'yell' ? 0 : m === 'fierce' ? 0.3 : m === 'smug' ? 0.45 : Math.max(this.blink < 0 ? 1 : 0, 0.14 + tired * 0.5);
+    if (this.model) { this.model.face(m, this.blink < 0); return; }
     this.lid += (target - this.lid) * Math.min(1, dt * 22);
     const px = clamp(f.lookX || 0, -1, 1) * 0.07, py = clamp(f.lookY || 0, -1, 1) * 0.06, sm = m === 'scared' ? 0.65 : m === 'ouch' ? 0.7 : 1;
     for (const e of this.pupils) { const h = e.userData.home; e.position.set(h[0] + px + (m === 'dizzy' ? Math.sin(this.t * 12) * 0.09 : 0), h[1] + py + (m === 'dizzy' ? Math.cos(this.t * 12) * 0.09 : 0), h[2] - Math.abs(px) * 0.4); e.scale.setScalar(sm); }
@@ -367,5 +369,5 @@ export class Body {
   }
   /** World position above the head. */
   headTop(out) { return out.copy(this.pos[P.head]).add(a1.set(0, this.hr * 1.5, 0)); }
-  dispose() { this.root.removeFromParent(); }
+  dispose() { this.root.removeFromParent(); if (this.model) this.model.dispose(); }
 }

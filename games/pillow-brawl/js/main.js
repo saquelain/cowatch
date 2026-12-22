@@ -2,8 +2,9 @@
 import { Stage } from './stage.js';
 import { Fighter, Match, BASE, TAP } from './sim.js';
 import { loadMoves } from './body.js';
+import { fetchModel } from './model.js';
 import { sfx, music } from './audio.js';
-import { ARENAS, OPPONENTS, UPGRADES, MAX_LEVEL, upgradeCost, playerStats, opponentStats, PILLOWS, SUPERS, OUTFITS, playerLook, PLAYER2_LOOK, winCoins, DAILY, TWISTS, QUESTS } from './data.js';
+import { ARENAS, OPPONENTS, UPGRADES, MAX_LEVEL, upgradeCost, playerStats, opponentStats, PILLOWS, SUPERS, OUTFITS, playerLook, MODELS, PLAYER2_LOOK, winCoins, DAILY, TWISTS, QUESTS } from './data.js';
 
 const { $, $$ } = Kit, ico = icon, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KEY = 'pillow-brawl-1', END = OPPONENTS.length;
@@ -16,7 +17,7 @@ const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 const seedOf = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const find = (L, id) => L.find(x => x.id === id) || L[0];
 const outfit = () => find(OUTFITS, S.outfit), pillow = () => find(PILLOWS, S.pillow);
-const FACE = { me: () => 30 + OUTFITS.indexOf(outfit()), p2: () => 51 };
+const FACE = { outfit: i => (i < 10 ? 30 + i : 42 + i), me: () => FACE.outfit(OUTFITS.indexOf(outfit())), p2: () => 51 };
 const pic = (i, px) => `<span class="face" style="width:${px}px;height:${px}px;background-size:${px * 10}px ${px * 6}px;background-position:${-(i % 10) * px}px ${-Math.floor(i / 10) * px}px"></span>`;
 const bed = (i, w) => `<i class="bed" style="width:${w}px;height:${w * 0.5}px;background-size:${w}px ${w * 3}px;background-position:0 ${-i * w * 0.5}px"></i>`;
 const coin = n => `${ico('two-coins')} ${num(n)}`, coins = () => `<span class="coins">${ico('two-coins')}<span id="coins">${num(S.coins)}</span></span>`;
@@ -43,8 +44,9 @@ const todayDot = () => S.taught && (dailyReady() || S.quests.list.some(q => !q.g
 function challenge() { const h = seedOf(day() + 'c'), top = Math.min(END, S.at + 1); return { i: h % top, twist: TWISTS[(h >>> 8) % TWISTS.length], arena: ARENAS[(h >>> 16) % ARENAS.length], reward: 150 + S.at * 22 }; }
 
 // ---- title ----------------------------------------------------------------------------------------------------
+let sulk = false;   // lost the last fight: hang your head on the menu
 function menu() {
-  game = null; stage.paused = false; rollDay(); music.play('menu'); landscape = innerWidth / innerHeight > 1.05; stage.showcase(playerLook(outfit()), pillow(), { shift: -1 });
+  game = null; stage.paused = false; rollDay(); music.play('menu'); landscape = innerWidth / innerHeight > 1.05; stage.showcase(playerLook(outfit()), pillow(), { shift: -1, move: sulk ? 'rejected' : null }); sulk = false;
   const o = OPPONENTS[S.at], end = !o;
   show('menu', `<div class="top"><span class="grow"></span>${coins()}<button class="round" id="b-set" aria-label="Settings">${ico('cog')}</button></div>
     <div class="title"><div class="logo"><span>Pillow</span><span class="l2">Brawl</span></div><div class="acts" style="display:grid;gap:13px">
@@ -73,7 +75,7 @@ function shop(tab, back = menu) {
     up: () => UPGRADES.map(u => { const l = S.up[u.id] || 0, c = upgradeCost(l); return `<div class="item"><span class="ic">${ico(u.icon)}</span><div class="txt"><b>${u.name}</b><span>${u.what}</span><div class="lv">${Array.from({ length: MAX_LEVEL }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>${l >= MAX_LEVEL ? '<button class="btn eq" disabled>Max</button>' : `<button class="btn ${c <= S.coins ? '' : 'off'}" data-buy="${u.id}">${coin(c)}</button>`}</div>`; }),
     pillow: () => PILLOWS.map((p, i) => `<div class="item ${S.pillow === p.id ? 'on' : ''}">${pic(40 + i, 54)}<div class="txt"><b>${p.name}</b><div class="chips">${pct(p.power, 'power') + pct(p.reach, 'reach') + pct(2 - p.wind, 'speed') + pct(p.kb, 'knockback') || '<em>Good old pillow</em>'}</div></div>${buy(S.pillows.includes(p.id), S.pillow === p.id, p.price, p.id)}</div>`),
     sup: () => SUPERS.map(p => `<div class="item ${S.sup === p.id ? 'on' : ''}"><span class="ic">${ico(p.icon)}</span><div class="txt"><b>${p.name}</b><span>${p.what}</span></div>${buy(S.sups.includes(p.id), S.sup === p.id, p.price, p.id)}</div>`),
-    outfit: () => OUTFITS.map((p, i) => `<div class="item ${S.outfit === p.id ? 'on' : ''}">${pic(30 + i, 54)}<div class="txt"><b>${p.name}</b><span>Just for looks</span></div>${buy(S.outfits.includes(p.id), S.outfit === p.id, p.price, p.id)}</div>`),
+    outfit: () => OUTFITS.map((p, i) => `<div class="item ${S.outfit === p.id ? 'on' : ''}">${pic(FACE.outfit(i), 54)}<div class="txt"><b>${p.name}</b><span>Just for looks</span></div>${buy(S.outfits.includes(p.id), S.outfit === p.id, p.price, p.id)}</div>`),
   }[tab]();
   show('shop', topbar('Shop') + `<div class="shop"><div class="card panel"><div class="tabs">${T.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-id="${k}">${n}</button>`).join('')}</div><div class="items">${L.join('')}</div></div></div>`);
   if (!fresh && old) $('.items').scrollTop = old; guard = 0; $('#b-back').onclick = () => { sfx('ui'); back(); }; on('.tab', id => shop(id, back));
@@ -125,15 +127,15 @@ const me = () => ({ look: playerLook(outfit()), pillow: pillow() });
 const theirPillow = i => (OPPONENTS[i].boss ? PILLOWS[3 + (i * 3) % 7] : PILLOWS[(i * 7 + 2) % 10]);
 function career(i) {
   const o = OPPONENTS[i], teach = i === 0 && !S.taught, first = i >= S.met; S.met = Math.max(S.met, i + 1);
-  fight({ kind: 'career', i, need: 2, arena: ARENAS[o.league], names: ['You', o.name], faces: [FACE.me(), i], stats: [playerStats(S), opponentStats(i)], opts: [{ superKind: S.sup }, { ai: o.ai, quirk: o.quirk, superKind: o.super }], looks: [me(), { look: o.look, pillow: theirPillow(i) }], intro: teach ? 0.35 : first ? 2.6 : 0.9, teach, plate: teach || !first ? null : o });
+  fight({ kind: 'career', i, need: 2, arena: ARENAS[o.league], names: ['You', o.name], faces: [FACE.me(), i], stats: [playerStats(S), opponentStats(i)], opts: [{ superKind: S.sup }, { ai: o.ai, quirk: o.quirk, superKind: o.super }], looks: [me(), { look: o.look, taunt: o.taunt, pillow: theirPillow(i) }], intro: teach ? 0.35 : first ? 2.6 : 0.9, teach, plate: teach || !first ? null : o });
 }
 function fightChallenge(C) {
   const o = OPPONENTS[C.i], t = C.twist, a = { ...C.arena, sim: { ...C.arena.sim, ...t.arena } }, both = s => { const r = { ...s }; for (const k in t.both || {}) r[k] = (r[k] === undefined ? 1 : r[k]) * t.both[k]; if (t.both && t.both.hop) r.hopX *= 1.1; return r; };
-  fight({ kind: 'chal', C, i: C.i, need: 2, arena: a, names: ['You', o.name], faces: [FACE.me(), C.i], stats: [both(playerStats(S)), both(opponentStats(C.i, Math.min(29, S.at)))], opts: [{ superKind: S.sup }, { ai: o.ai, quirk: o.quirk, superKind: o.super }], looks: [me(), { look: o.look, pillow: theirPillow(C.i) }], intro: 2.4, plate: { ...o, line: `${t.name}: ${t.what}` } });
+  fight({ kind: 'chal', C, i: C.i, need: 2, arena: a, names: ['You', o.name], faces: [FACE.me(), C.i], stats: [both(playerStats(S)), both(opponentStats(C.i, Math.min(29, S.at)))], opts: [{ superKind: S.sup }, { ai: o.ai, quirk: o.quirk, superKind: o.super }], looks: [me(), { look: o.look, taunt: o.taunt, pillow: theirPillow(C.i) }], intro: 2.4, plate: { ...o, line: `${t.name}: ${t.what}` } });
 }
 function endless() {
   const n = S.streak, i = seedOf(`${S.fights}e${n}`) % END, o = OPPONENTS[i];
-  fight({ kind: 'endless', i, need: 1, arena: ARENAS[(n + S.fights) % 6], names: ['You', o.name], faces: [FACE.me(), i], stats: [playerStats(S), opponentStats(i, 26 + n * 1.6)], opts: [{ superKind: S.sup }, { ai: { ...o.ai, react: Math.min(o.ai.react, 0.3), aim: Math.max(o.ai.aim, 0.6) }, quirk: o.quirk, superKind: o.super }], looks: [me(), { look: o.look, pillow: theirPillow(i) }], intro: 1.8, plate: { ...o, line: n ? `${n} in a row. Keep going!` : 'One round each. How long can you stay awake?' } });
+  fight({ kind: 'endless', i, need: 1, arena: ARENAS[(n + S.fights) % 6], names: ['You', o.name], faces: [FACE.me(), i], stats: [playerStats(S), opponentStats(i, 26 + n * 1.6)], opts: [{ superKind: S.sup }, { ai: { ...o.ai, react: Math.min(o.ai.react, 0.3), aim: Math.max(o.ai.aim, 0.6) }, quirk: o.quirk, superKind: o.super }], looks: [me(), { look: o.look, taunt: o.taunt, pillow: theirPillow(i) }], intro: 1.8, plate: { ...o, line: n ? `${n} in a row. Keep going!` : 'One round each. How long can you stay awake?' } });
 }
 
 const lag = [1, 1], cache = {};
@@ -181,6 +183,7 @@ function finish() {
     on('#b-re', () => fight(g)); on('#b-other', twoBack); on('#b-home', menu); return;
   }
   const i = g.i, o = OPPONENTS[i], news = g.kind === 'career' && win && i === S.at; let earn, title, text, nextL = '', next = null;
+  sulk = !win;
   if (g.kind === 'career') {
     earn = Math.round((winCoins(i) * (win ? (i < S.at && !news ? 0.5 : 1) : 0.3)) / 5) * 5 + g.coins; if (news) { S.at++; S.losses = 0; }
     const n = OPPONENTS[Math.min(S.at, END - 1)], leagueUp = news && o.boss;
@@ -239,6 +242,8 @@ Kit.boot({
   async init() {
     S = Kit.loadSave(KEY, FRESH); applySound(); $$('[data-icon]').forEach(e => { e.innerHTML = ico(e.dataset.icon); });
     await loadMoves(window.PB_MOVES || new URL('../assets/moves.bin', import.meta.url).href); try { await Promise.race([Promise.all([document.fonts.load('20px "Lilita One"'), document.fonts.load('500 16px Fredoka')]), new Promise(r => setTimeout(r, 2500))]); } catch (_) { /* system font */ }
+    // characters needed right away first; the others load behind the menu
+    await Promise.all([outfit().model, OPPONENTS[Math.min(S.at, OPPONENTS.length - 1)].look.model].filter(Boolean).map(fetchModel)); setTimeout(() => MODELS.forEach(fetchModel), 400);
     stage = new Stage($('#cv'), $('#words')); setupInput(); rollDay(); if (S.taught) menu(); else career(0);
     window.PB = { stage, get game() { return game; }, get save() { return S; }, career, menu, shop, map, today, twoPlayers, endless, tick, TAP };
   },

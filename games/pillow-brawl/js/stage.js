@@ -10,7 +10,7 @@ import { sfx, music } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[(Math.random() * a.length) | 0];
 const v1 = V(), v2 = V();
-const WIN_MOVES = ['silly', 'hiphop', 'chicken', 'salsa', 'pump', 'cheer', 'flex', 'victory', 'laugh'], TAUNTS = ['laugh', 'flex', 'angry', 'yawn', 'silly', 'no', 'pump', 'think', 'yell', 'bow'];
+const WIN_MOVES = ['silly', 'hiphop', 'chicken', 'salsa', 'pump', 'cheer', 'flex', 'victory', 'laugh', 'swing', 'loser', 'taunt'], TAUNTS = ['taunt', 'loser', 'boxing', 'laugh', 'flex', 'angry', 'yawn', 'silly', 'no', 'pump', 'think', 'yell', 'bow'];
 
 export class Stage {
   constructor(canvas, layer) {
@@ -50,7 +50,7 @@ export class Stage {
   addBody(look, pillow, model) { const b = new Body(look, pillow, model); b.floor = (x, z) => this.floorAt(x, z); this.scene.add(b.root); this.bodies.push(b); return b; }
 
   /** One character alone on the bed: title screen and shop. */
-  showcase(look, pillow, { arena = 'bedroom', model = null, shift = 0, move = null } = {}) {
+  showcase(look, pillow, { arena = 'bedroom', model, shift = 0, move = null } = {}) {
     this.match = null; this.mode = 'show'; this.setArena(arena); this.clearBodies(); const b = this.addBody(look, pillow, model); b.place(0, 0, 0.1, 1, 0.28); b.reset(); this.show = { t: 2.4, shift, move }; if (move && hasMove(move)) b.play(move); this.freeze = this.slowmo = 0;
   }
   showDress(look, pillow) { const o = this.bodies[0]; this.bodies = []; const b = this.addBody(look, pillow); b.place(0, 0, 0.1, 1, 0.28); b.reset(); b.squashV = -3; if (o) o.dispose(); this.fx.puff(0, 0.7, 0.2, 14, 0.8); this.show.t = 1.6; b.setMood('happy', 1.2); sfx('poof'); }
@@ -64,7 +64,7 @@ export class Stage {
     if (match.arena.waves) this.arena.bed.offset = x => match.ground(x);
     if (match.arena.cat) this.buildCat();
     this.phase = 'intro'; this.pt = 0; this.introLen = opts.intro; this.setPositions(true); this.camCut = true;
-    if (opts.intro > 1.5) { const b = this.bodies[1]; b.play(pick(TAUNTS)); b.setMood('smug', 9); }
+    if (opts.intro > 1.5) { const b = this.bodies[1]; const t = opts.looks[1].taunt; b.play(t && hasMove(t) ? t : pick(TAUNTS)); b.setMood('smug', 9); }
   }
   setPositions(drop) {
     this.match.f.forEach((f, i) => { const b = this.bodies[i]; b.place(f.x, f.y, 0, f.face); b.reset(); b.dropY = drop ? 2.6 + i * 0.5 : 1.4 + i * 0.3; b.dropV = 0; b.offDone = false; b.asleep = false; b.zT = 0; });
@@ -87,7 +87,7 @@ export class Stage {
   }
   showFrame(d) {
     const b = this.bodies[0], s = this.show; if (!b) return; s.t -= d; b.onBed = true;
-    if (b.moveDone && b.move) b.stopMove(); if (s.t < 0) { if (b.move) { b.stopMove(); s.t = 1.6; } else { const m = pick(['wave', 'silly', 'chicken', 'yawn', 'pump', 'hiphop', 'drink', 'salsa', 'think']); if (hasMove(m)) b.play(m); s.t = 4.2; b.setMood(m === 'yawn' ? 'dizzy' : 'happy', m === 'yawn' ? 3 : 2.5); } }
+    if (b.moveDone && b.move) b.stopMove(); if (s.t < 0) { if (b.move) { b.stopMove(); s.t = 1.6; } else { const m = pick(['wave', 'silly', 'chicken', 'yawn', 'pump', 'hiphop', 'drink', 'salsa', 'think', 'swing', 'boxing']); if (hasMove(m)) b.play(m); s.t = 4.2; b.setMood(m === 'yawn' ? 'dizzy' : 'happy', m === 'yawn' ? 3 : 2.5); } }
     b.update(d, { state: 'idle', vx: 0, vy: 0, lookX: 0.2, lookY: 0.1 });
   }
   fight(d, real) {

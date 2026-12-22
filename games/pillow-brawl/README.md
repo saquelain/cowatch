@@ -8,7 +8,7 @@ A one-button 3D pillow fight for the browser (desktop and phone, landscape and p
 - Fill the blue bar, then charge all the way for a super move.
 - **2 players:** W and ↑ on one keyboard, or the two halves of one touch screen.
 
-30 opponents in six rooms (each bed has a trick), five upgrades, 11 pillows, 4 super moves, 10 outfits,
+30 opponents in six rooms (each bed has a trick), five upgrades, 11 pillows, 4 super moves, 12 outfits,
 a daily gift, a daily challenge, three daily goals, and an endless mode after the last boss.
 
 ## Files
@@ -20,10 +20,11 @@ a daily gift, a daily challenge, three daily goals, and an endless mode after th
 | `js/stage.js` | Shows a fight: camera, effects, slow motion, knockouts. |
 | `js/arena.js` | The six rooms and the springy mattress. |
 | `js/body.js`, `js/people.js`, `js/build.js`, `js/pillow.js` | Characters, ragdoll physics and pillows, all modelled in code. |
-| `js/model.js` | Puts a Mixamo character (GLB) on the same skeleton. Not used by the current cast. |
+| `js/model.js` | Puts a Mixamo character (GLB) on the same skeleton, with cartoon faces from its picture sheet: Auntie Curlers and Big Vegas, as opponents and outfits. |
 | `js/fx.js`, `js/audio.js` | Feathers and effects; sounds and music (synthesised). |
 | `js/main.js`, `css/game.css` | Menus, career, shop, daily things, input. |
-| `assets/moves.bin` | 30 dances and gestures baked from Mixamo animations (`tools/bake-moves.mjs`). |
+| `assets/moves.bin` | 36 dances and gestures baked from Mixamo animations (`tools/bake-moves.mjs`). |
+| `assets/models/*.glb` | The two Mixamo characters (`tools/convert-mixamo.cjs`, from `mixamo/*.fbx`). The Pirate is kept in `mixamo/` but not used: too realistic next to the toys. |
 | `assets/faces.webp` | Portraits (`tools/render-faces.js`). |
 
 ## Work on it
@@ -38,4 +39,4 @@ CrazyGames wants the files, not the zip: drop the contents of `dist/pillow-brawl
 
 ## Credits
 
-Icons: game-icons.net (CC BY 3.0). Fonts: Lilita One, Fredoka (OFL). Animations: Mixamo. 3D engine: three.js (MIT).
+Icons: game-icons.net (CC BY 3.0). Fonts: Lilita One, Fredoka (OFL). Animations, Sporty Granny and Big Vegas: Mixamo. 3D engine: three.js (MIT).

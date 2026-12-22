@@ -28,7 +28,10 @@ const MOVES = {
   scared: ['thief', 'Terrified', 0, 3.5, 0], no: ['thief', 'Shaking Head No', 0, 1.8, 0], bow: ['thief', 'Quick Formal Bow', 0, 2.7, 0],
   salute: ['thief', 'Salute', 0, 2.8, 0], think: ['thief', 'Thinking', 0, 4.2, 1], surprised: ['thief', 'Surprised', 0, 2.6, 0], sit: ['thief', 'Sitting Idle', 0, 4.3, 1],
   clap: ['guard', 'Clapping', 0, 1.2, 1], dizzy: ['guard', 'Dizzy Idle', 0, 4.3, 1], drink: ['guard', 'Drinking', 0.5, 5.5, 0],
-  yell: ['guard', 'Yelling', 0, 4, 0], bashful: ['guard', 'Bashful', 0, 5, 0], sleep: ['guard', 'Sleeping Idle', 0, 4, 1], point: ['guard', 'Pointing Forward', 0, 3.2, 0],
+  yell: ['guard', 'Yelling', 0, 4, 0], bashful: ['guard', 'Bashful', 0, 5, 0], 
+  // made on The Boss, for Pillow Brawl
+  boxing: ['boss', 'Boxing', 0, 1.73, 1], loser: ['boss', 'Loser', 0, 3.2, 0], rejected: ['boss', 'Rejected', 0, 4.4, 0], swing: ['boss', 'Swing Dancing', 0, 6, 1], taunt: ['boss', 'Taunt', 0, 2.8, 0], zombie: ['boss', 'Zombie Idle', 0, 6, 1],
+  sleep: ['guard', 'Sleeping Idle', 0, 4, 1], point: ['guard', 'Pointing Forward', 0, 3.2, 0],
 };
 
 const cache = {};

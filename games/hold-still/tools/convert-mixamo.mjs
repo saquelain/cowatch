@@ -65,12 +65,20 @@ export async function convert(THREE, FBXLoader, GLTFExporter, BGU, Simplifier, b
 
   // parts: each mesh (and each material group of a mesh) goes to a part
   const byPart = new Map(M.order.map(p => [p, []]));
-  const texOf = {};
-  const shrink = (tex, size) => {
+  const texOf = {}, alphaOf = {};
+  /** alpha: a second texture whose brightness is the transparency, or true to keep the transparency the picture already has */
+  const shrink = (tex, size, alpha) => {
     const c = document.createElement('canvas'); c.width = c.height = size;
-    c.getContext('2d').drawImage(tex.image, 0, 0, size, size);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(tex.image, 0, 0, size, size);
+    if (alpha && alpha.image) {
+      const k = document.createElement('canvas'); k.width = k.height = size; const y = k.getContext('2d'); y.drawImage(alpha.image, 0, 0, size, size);
+      const a = y.getImageData(0, 0, size, size).data, d = x.getImageData(0, 0, size, size);
+      let flat = true; for (let i = 3; i < a.length; i += 4) if (a[i] < 250) { flat = false; break; }
+      for (let i = 0; i < a.length; i += 4) d.data[i + 3] = flat ? a[i] : a[i + 3];
+      x.putImageData(d, 0, 0);
+    }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = tex.flipY;
-    t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.userData.mimeType = 'image/jpeg'; t.name = tex.name;
+    t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.userData.mimeType = alpha ? 'image/png' : 'image/jpeg'; t.name = tex.name;
     return t;
   };
   for (const m of meshes) {
@@ -92,7 +100,7 @@ export async function convert(THREE, FBXLoader, GLTFExporter, BGU, Simplifier, b
       if (src.index) geo.setIndex(Array.from(src.index.array.slice(gr.start, gr.start + gr.count)));
       geo = BGU.mergeVertices(geo, 1e-4);
       byPart.get(part).push(geo);
-      if (!texOf[part]) texOf[part] = mat.map;
+      if (!texOf[part]) { texOf[part] = mat.map; if (M.alpha && M.alpha.includes(part)) alphaOf[part] = mat.alphaMap || true; }
     }
   }
   // Mixamo exports a copy of a texture per material: keep one copy of each distinct image
@@ -108,8 +116,8 @@ export async function convert(THREE, FBXLoader, GLTFExporter, BGU, Simplifier, b
     trisOut += geo.index.count / 3;
     geos.push(geo);
     const key = thumb(texOf[p]);
-    if (!atlas.has(key)) atlas.set(key, shrink(texOf[p], M.tex));
-    mats.push(new THREE.MeshStandardMaterial({ name: p, roughness: 1, metalness: 0, map: atlas.get(key) }));
+    if (!atlas.has(key)) atlas.set(key, shrink(texOf[p], M.tex, alphaOf[p]));
+    mats.push(new THREE.MeshStandardMaterial({ name: p, roughness: 1, metalness: 0, map: atlas.get(key), ...(alphaOf[p] ? { transparent: true } : {}) }));
   }
   log.push(`distinct textures ${atlas.size}, triangles ${trisIn} -> ${trisOut}`);
   const geo = BGU.mergeGeometries(geos, true);

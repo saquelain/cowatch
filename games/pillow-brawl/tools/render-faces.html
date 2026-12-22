@@ -1,16 +1,17 @@
 <!doctype html><meta charset=utf-8><title>Portrait sheet</title><body style="margin:0"><script type="module">
-// Draws the portrait sheet (30 opponents, 10 outfits, player 2, 11 pillows; 10 per row, 160 px each). Run with render-faces.js.
+// Draws the portrait sheet (30 opponents, 10 outfits, 11 pillows, player 2, the other outfits; 10 per row, 160 px each). Run with render-faces.js.
 import * as THREE from '../js/three-shim.js';
 import { Body, loadMoves } from '../js/body.js';
 import { buildPillow } from '../js/pillow.js';
-import { OPPONENTS, OUTFITS, PILLOWS, PLAYER2_LOOK, playerLook } from '../js/data.js';
+import { fetchModel } from '../js/model.js';
+import { MODELS, OPPONENTS, OUTFITS, PILLOWS, PLAYER2_LOOK, playerLook } from '../js/data.js';
 const C = 160, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(C * 2, C * 2); r.toneMapping = THREE.NeutralToneMapping; r.setClearColor(0, 0);
 const out = document.createElement('canvas'); out.width = C * 10; out.height = C * 6; const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; document.body.append(out);
-await loadMoves('../assets/moves.bin');
+await loadMoves('../assets/moves.bin'); await Promise.all(MODELS.map(fetchModel));
 const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50); s.add(new THREE.HemisphereLight(0xffffff, 0xc0a8c8, 1.7)); const d = new THREE.DirectionalLight(0xfff0dc, 2.2); d.position.set(2, 3, 4); s.add(d);
 const put = i => { r.render(s, cam); x.drawImage(r.domElement, (i % 10) * C, (i / 10 | 0) * C, C, C); }; const v = new THREE.Vector3();
-const face = (i, look, mood, model) => { const b = new Body(look, PILLOWS[0], model); s.add(b.root); b.place(0, 0, 0, 1, 0.35); b.reset(); b.setMood(mood, 99); for (let k = 0; k < 40; k++) b.update(1 / 60, { state: 'idle', vx: 0, vy: 0, lookX: 0, lookY: 0 }); if (b.pillow) (b.pillow.group || b.pillow).visible = false; b.headTop(v); const y = v.y - 0.31; cam.position.set(v.x + 0.15, y + 0.08, v.z + 2.5); cam.lookAt(v.x + 0.02, y, v.z); put(i); b.dispose(); b.root.removeFromParent(); };
-OPPONENTS.forEach((o, i) => face(i, o.look, o.boss || o.look.brow ? 'fierce' : 'calm')); OUTFITS.forEach((o, i) => face(30 + i, playerLook(o), 'happy')); face(51, PLAYER2_LOOK, 'happy');
+const face = (i, look, mood, model) => { const b = new Body(look, PILLOWS[0], model); s.add(b.root); b.place(0, 0, 0, 1, 0.35); b.reset(); b.setMood(mood, 99); for (let k = 0; k < 40; k++) b.update(1 / 60, { state: 'idle', vx: 0, vy: 0, lookX: 0, lookY: 0 }); if (b.pillow) (b.pillow.group || b.pillow).visible = false; b.headTop(v); const y = v.y - (look.model === 'granny' ? 0.22 : 0.31); cam.position.set(v.x + 0.15, y + 0.08, v.z + 2.5); cam.lookAt(v.x + 0.02, y, v.z); put(i); b.dispose(); b.root.removeFromParent(); };
+OPPONENTS.forEach((o, i) => face(i, o.look, o.boss || o.look.brow ? 'fierce' : 'calm')); OUTFITS.forEach((o, i) => face(i < 10 ? 30 + i : 42 + i, playerLook(o), 'happy')); face(51, PLAYER2_LOOK, 'happy');
 PILLOWS.forEach((p, i) => { const g = buildPillow(p), b = new THREE.Box3().setFromObject(g.group), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); g.group.rotation.z = -0.5; g.group.position.set(-c.x, -c.y, -c.z); const w = new THREE.Group(); w.add(g.group); g.group.rotation.z = 0; w.rotation.set(0.15, -0.35, -0.6); s.add(w); cam.position.set(0, 0, Math.max(z.x, z.y) * 3.3); cam.lookAt(0, 0, 0); put(40 + i); w.removeFromParent(); });
 window.done = 1;
 </script>
