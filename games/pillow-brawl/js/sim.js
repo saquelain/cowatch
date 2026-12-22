@@ -6,6 +6,8 @@
  *   tap            hop towards the opponent (tap again just as you land for a super bounce)
  *   hold           wind up (you shuffle back a little), let go to smack
  *   let go in the flash at full charge = PERFECT; smack someone who is winding up = COUNTER
+ * Hop over a swing = DODGE. A tap made a moment too early (before landing, or while stunned) is remembered.
+ * Snacks float down between the fighters: whoever touches one gets it (see SNACKS).
  * A round ends when someone runs out of energy and falls asleep, or falls off the bed.
  */
 export const STEP = 1 / 120;
@@ -14,6 +16,12 @@ export const PERFECT = 0.26;        // seconds the full-charge flash lasts
 const OVERHOLD = 1.5;               // seconds after full charge until the arms give up
 const SWING = 0.36, HIT_FROM = 0.07, HIT_TO = 0.2;
 const SUDDEN = 32;                  // seconds until sudden death
+const EARLY = 0.17;                 // how long an early tap is remembered
+/** What floats down. w: how often. */
+export const SNACKS = {
+  cookie: { w: 3, name: 'Cookie!', what: 'More energy' }, coffee: { w: 3, name: 'Espresso!', what: 'Wind up super fast' },
+  brick: { w: 3, name: 'Brick in the pillow!', what: 'The next hit is huge' }, clock: { w: 2, name: 'RIIING!', what: 'Startles the other one' }, soda: { w: 2, name: 'Fizzy soda!', what: 'Half a super move' },
+};
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -31,8 +39,8 @@ export class Fighter {
     this.ai = opts.ai ? new Brain(this, opts.ai) : null;
     this.name = opts.name || '';
     this.superM = 0;
-    this.stats = { perfect: 0, counter: 0, hits: 0, dmg: 0, stomp: 0, supers: 0, clash: 0 };
-    this.reset(0);
+    this.stats = { perfect: 0, counter: 0, hits: 0, dmg: 0, stomp: 0, supers: 0, clash: 0, dodge: 0, snacks: 0, best: 0, off: 0 };
+    this.wind0 = this.s.wind; this.reset(0);
   }
   reset(W) {
     this.x = this.side * W * 0.52; this.y = 0; this.vx = 0; this.vy = 0;
@@ -41,7 +49,8 @@ export class Fighter {
     this.state = 'idle'; this.t = 0;         // idle | wind | swing | hurt | ko | off
     this.down = false; this.held = 0; this.pressT = -9; this.landT = -9;
     this.charge = 0; this.sw = null; this.combo = 0; this.stun = 0;
-    this.grounded = true; this.blinkCd = 0; this.dbl = false; this.teeterT = 0;
+    this.grounded = true; this.blinkCd = 0; this.dbl = false; this.teeterT = 0; this.tapT = -9;
+    this.run = 0; this.brick = false; this.coffee = 0; this.s.wind = this.wind0;   // run: hits in a row
     if (this.ai) { this.ai.plan = null; this.ai.wait = 0.2 + this.ai.p.react; }
   }
   get alive() { return this.state !== 'ko' && this.state !== 'off'; }
@@ -50,7 +59,7 @@ export class Fighter {
 }
 
 export class Match {
-  /** arena: { W, g, tilt, waves, bumps, cat } */
+  /** arena: { W, g, tilt, waves, bumps, cat, snacks } */
   constructor(a, b, arena = {}, rnd = Math.random) {
     this.f = [a, b];
     this.arena = { W: 2.75, g: 12, ...arena };
@@ -59,7 +68,7 @@ export class Match {
     this.wins = [0, 0];
     this.round = 0;
     this.time = 0; this.acc = 0; this.live = false;
-    this.tilt = 0; this.tiltV = 0; this.wave = 0; this.bumpT = 5; this.catT = 6; this.cat = null;
+    this.tilt = 0; this.tiltV = 0; this.wave = 0; this.bumpT = 5; this.catT = 6; this.cat = null; this.item = null;
     this.startRound();
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -67,7 +76,7 @@ export class Match {
     this.round++;
     this.f.forEach(f => f.reset(this.arena.W));
     this.time = 0; this.live = false; this.over = null; this.sudden = false;
-    this.tilt = this.tiltV = 0; this.bumpT = 4.5 + this.rnd() * 2; this.catT = 5 + this.rnd() * 3; this.cat = null;
+    this.tilt = this.tiltV = 0; this.bumpT = 4.5 + this.rnd() * 2; this.catT = 5 + this.rnd() * 3; this.cat = null; this.item = null; this.itemT = 4 + this.rnd() * 3.5;
   }
   other(f) { return f === this.f[0] ? this.f[1] : this.f[0]; }
 
@@ -79,11 +88,13 @@ export class Match {
     f.down = false;
     if (!this.live || !f.alive) { f.charge = 0; if (f.state === 'wind') f.state = 'idle'; return; }
     if (f.state === 'wind') { if (f.held < TAP) { f.state = 'idle'; f.charge = 0; this.hop(f); } else this.swing(f); }
-    else if (f.held < TAP && f.state === 'idle') this.hop(f);
+    else if (f.held < TAP && f.state === 'idle' && (f.grounded || (f.quirk === 'doublehop' && !f.dbl))) this.hop(f);
+    else if (this.time - f.pressT < TAP + 0.03) f.tapT = this.time;      // too early: do it as soon as possible
     f.held = 0;
   }
 
   hop(f) {
+    f.tapT = -9;
     if (!f.grounded) {
       if (f.quirk === 'doublehop' && !f.dbl) { f.dbl = true; f.vy = f.s.hop * 0.9; f.vx = f.face * f.s.hopX; this.emit('hop', { f, power: 1, air: true }); }
       return;
@@ -154,6 +165,7 @@ export class Match {
       return;
     }
     if (sw.hit || t < from || t > to) return;
+    if (o.alive && o.y - f.y >= 0.62 && !o.grounded && Math.abs(o.x - f.x) < reach + 0.1) sw.over = true;   // sailed over it
     if (!this.canReach(f, o, reach)) return;
     // both swinging at each other: the pillows clash
     if (!sw.sup && o.state === 'swing' && !o.sw.sup && !o.sw.hit && o.t < HIT_TO && o.face === -f.face && Math.abs(o.t - f.t) < 0.13) {
@@ -185,12 +197,13 @@ export class Match {
     if (perfect) dmg *= 1.35;
     if (counter) dmg *= 1.35;
     if (air) dmg *= 1.2;
+    const brick = f.brick; if (brick) { dmg *= 1.6; kb *= 1.35; f.brick = false; }
     o.energy -= dmg;
     const dir = away ? Math.sign(o.x - f.x) || f.face : f.face;
     const push = (0.4 + 0.72 * c) * kb * f.s.kb * (perfect ? 1.2 : 1) * (this.sudden ? 1.5 : 1) * (1 + (1 - o.frac) * 0.8) / o.s.weight;
     o.vx = dir * push; o.vy = (1.3 + 1.7 * c) * Math.min(1.5, kb) / Math.sqrt(o.s.weight); o.grounded = false;
     o.state = 'hurt'; o.t = 0; o.stun = 0.26 + 0.24 * c + stun; o.charge = 0; o.held = 0; o.down = o.ai ? false : o.down; o.sw = null;
-    f.stats.hits++; f.stats.dmg += dmg;
+    f.stats.hits++; f.stats.dmg += dmg; f.run++; f.stats.best = Math.max(f.stats.best, f.run); o.run = 0;
     if (perfect) f.stats.perfect++;
     if (counter) f.stats.counter++;
     if (!sup) f.superM = Math.min(1, f.superM + dmg / (0.62 * o.s.energy));
@@ -201,7 +214,7 @@ export class Match {
       o.energy = 0; o.state = 'ko'; o.t = 0;
       o.vx *= 1.25; o.vy = Math.max(o.vy, 3.4) * 1.1;
     }
-    this.emit('hit', { f, o, dmg, c, perfect, counter, air, sup, ko, dir, x: o.x - dir * 0.2, y: o.y + 0.95 });
+    this.emit('hit', { f, o, dmg, c, perfect, counter, air, sup, ko, dir, brick, run: f.run, x: o.x - dir * 0.2, y: o.y + 0.95 });
     if (ko) this.finish(f, 'sleep');
   }
 
@@ -265,6 +278,7 @@ export class Match {
         this.emit('bump');
       }
     }
+    if (A.snacks) this.snackStep(dt);
     if (A.cat) {
       if (!this.cat) {
         this.catT -= dt;
@@ -282,12 +296,35 @@ export class Match {
       }
     }
   }
+  /** Snacks float down on little parachutes, always somewhere between the two. */
+  snackStep(dt) {
+    const it = this.item, [a, b] = this.f;
+    if (!it) {
+      this.itemT -= dt; if (this.itemT > 0) return;
+      let n = 0; for (const k in SNACKS) n += SNACKS[k].w; n *= this.rnd(); let kind = 'cookie'; for (const k in SNACKS) { n -= SNACKS[k].w; if (n <= 0) { kind = k; break; } }
+      const mid = (a.x + b.x) / 2, x = clamp(mid + (this.rnd() - 0.5) * Math.max(0.7, Math.abs(a.x - b.x) * 0.55), -this.arena.W + 0.6, this.arena.W - 0.6);
+      this.item = { kind, x, y: 3.6, t: 0, down: false }; this.emit('snack', { kind }); return;
+    }
+    it.t += dt; const g = this.ground(it.x);
+    if (!it.down) { it.y -= 1.35 * dt; if (it.y <= g + 0.02) { it.y = g; it.down = true; it.t = 0; this.emit('snackland', { x: it.x }); } } else { it.y = g; if (it.t > 5) { this.item = null; this.itemT = 5 + this.rnd() * 4; this.emit('snackgone', { x: it.x }); return; } }
+    const near = this.f.filter(f => f.alive && f.state !== 'hurt' && Math.abs(f.x - it.x) < 0.42 && it.y - f.y < 1.35 && f.y - it.y < 0.5).sort((p, q) => Math.abs(p.x - it.x) - Math.abs(q.x - it.x))[0];
+    if (!near) return;
+    const f = near, o = this.other(f); this.item = null; this.itemT = 6 + this.rnd() * 5; f.stats.snacks++;
+    if (it.kind === 'cookie') f.energy = Math.min(f.s.energy, f.energy + f.s.energy * 0.22);
+    if (it.kind === 'coffee') { f.coffee = 7; f.s.wind = f.wind0 * 0.55; }
+    if (it.kind === 'brick') f.brick = true;
+    if (it.kind === 'soda') f.superM = Math.min(1, f.superM + 0.5);
+    if (it.kind === 'clock' && o.alive) { o.state = 'hurt'; o.t = 0; o.stun = 0.85; o.charge = 0; o.held = 0; o.sw = null; if (o.ai) o.down = false; if (o.grounded) { o.vy = 3; o.vx = 0; o.grounded = false; } }
+    this.emit('grab', { f, o, kind: it.kind, x: it.x, y: it.y });
+  }
   fighterStep(f, o, dt) {
     const { W, g } = this.arena;
     f.t += dt;
     if (f.blinkCd > 0) f.blinkCd -= dt;
     if (this.live && f.alive) {
       if (f.s.regen && f.state === 'idle') f.energy = Math.min(f.s.energy, f.energy + f.s.regen * dt);
+      if (f.coffee > 0 && (f.coffee -= dt) <= 0) f.s.wind = f.wind0;
+      if (f.state === 'idle' && f.grounded && !f.down && this.time - f.tapT < EARLY) this.hop(f);
       if (f.state === 'idle' && f.down) { f.held += dt; if (f.held > 0.04) { f.state = 'wind'; f.t = 0; f.charge = 0; } }
       if (f.state === 'wind') {
         f.held += dt;
@@ -302,6 +339,7 @@ export class Match {
         if (f.state === 'swing' && f.t > f.sw.dur) {
           const miss = !f.sw.hit;
           if (miss) this.emit('miss', { f });
+          if (miss && f.sw.over && o.alive && o.state !== 'hurt') { o.stats.dodge++; o.superM = Math.min(1, o.superM + 0.13); this.emit('dodge', { f: o }); }
           f.state = 'idle'; f.t = 0;
           if (miss || f.sw.whiff) { f.state = 'hurt'; f.stun = 0.16 + 0.16 * f.sw.c; f.whiffed = true; }
           f.sw = null;
@@ -351,7 +389,7 @@ export class Match {
       if (f.y < -0.45 && f.state !== 'off' && Math.abs(f.x) > W - 0.05) {
         const was = f.state; f.state = 'off'; f.t = 0; f.down = false;
         this.emit('off', { f, side: Math.sign(f.x) });
-        if (was !== 'ko' && this.live) this.finish(o, 'off');
+        if (was !== 'ko' && this.live) { o.stats.off++; this.finish(o, 'off'); }
       }
     }
   }
@@ -384,6 +422,7 @@ export class Brain {
     const range = f.s.reach + 0.55;
     const edge = Math.abs(f.x) > m.arena.W - 0.75 && Math.sign(f.x) === -f.face;
     if (m.cat && Math.abs(m.cat.x - f.x) < 1.3 && Math.sign(f.x - m.cat.x) === m.cat.d && r() < 0.3 + p.dodge) return this.tap(m, i);
+    const it = m.item; if (it && it.y < 1.5 && (it.x - f.x) * f.face > 0.3 && Math.abs(it.x - f.x) < 1.7 && r() < 0.35 + p.aggro * 0.4) return this.tap(m, i);   // yum
     // a loaded opponent in range: hop it, or beat them to it
     if (o.state === 'wind' && o.charge > 0.35 && d < range + 0.3) {
       if (r() < p.dodge) return this.tap(m, i);

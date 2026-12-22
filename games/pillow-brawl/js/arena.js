@@ -83,10 +83,19 @@ function strand(g, l, pts, n, cols, bulb = 0.032) { // a string of lights along 
 }
 
 // ---- the arenas ---------------------------------------------------------------------------------------------
+/** Pools of light [x, y, z, size, colour, strength, flicker] in world space, and the colour of the dust in the air. */
+const GLOW = {
+  bedroom: [[[4.75, 0.97, -2.72, 2.3, 0xffc878, 0.75], [1.06, 2.5, -3.1, 2.4, 0x8fa4ff, 0.26], [0.4, 1.2, -2.6, 5.5, 0x5f7fff, 0.22]], 0xbfd0ff],
+  granny: [[[2.65, 1.06, -2.7, 2.5, 0xffb060, 0.7], [0.2, 0.0, -2.3, 3.0, 0xff7a2f, 0.4, 9], [-4.4, 0.8, -2.4, 3.6, 0xff9a50, 0.16]], 0xffd9a0],
+  hotel: [[[0, 3.6, -1.5, 5.2, 0xffd080, 0.6], [-4.8, 1.8, -2.4, 4.2, 0xffb060, 0.2], [4.8, 1.8, -2.4, 4.2, 0xffb060, 0.2], [0, -0.55, 1.2, 4.6, 0x4fc8ff, 0.3]], 0xffe2a8],
+  truck: [[], null],
+  pool: [[[-1.6, 3.6, -6.4, 3.4, 0xffc070, 0.3], [2.6, 3.4, -6.4, 3.4, 0xffc070, 0.3], [-9, 5.8, -40, 30, 0xffd890, 0.55]], 0xfff0c0],
+  cloud: [[[4.3, 4.6, -10.5, 9, 0xffe0a0, 0.5], [-4, 1.5, -8, 9, 0xff7fd0, 0.16], [2, -1, -8, 11, 0x7f9fff, 0.2], [-3.1, 0.08, 0.98, 0.9, 0xffe6a0, 0.6], [3.1, 0.08, 0.98, 0.9, 0xffe6a0, 0.6]], 0xfff0b0],
+};
 /** Returns { group, bed, light, fog, update(dt, m), floorY } for ARENAS[id]. W: half length of the bed. */
 export function buildArena(id, W) {
   const A = { id, group: new THREE.Group(), W, tick: [], edge: true, bg: 0x2a2350, light: {}, floorY: -BED_H, splash: false };
-  MAKE[id](A, W); A.group.position.y = -BED_H; // world y = 0 is the top of the mattress
+  MAKE[id](A, W); [A.glows, A.motes] = GLOW[id]; A.group.position.y = -BED_H; // world y = 0 is the top of the mattress
   A.update = (dt, m, t) => A.tick.forEach(f => f(dt, m, t));
   return A;
 }
@@ -107,12 +116,12 @@ const blanket = (pat, a, b, o = {}) => new THREE.MeshStandardMaterial({ map: pat
 const MAKE = {
   bedroom(A, W) {
     begin(A); const { l, g } = A, r = rnd(5);
-    room(A, { floor: printed('planks', '#c98f5e', '#7a4a2a', 5, 4), wall: printed('stars', '#4a5aa8', '#6576c4', 9, 4), skirt: '#eef0ff' });
-    makeBed(A, W, 1.9, blanket('quilt', '#8fbdf5', '#ffbd94'), '#e9edff');
+    room(A, { floor: printed('planks', '#c98f5e', '#7a4a2a', 5, 4), wall: printed('stars', '#3f4a6e', '#4a5680', 9, 4), skirt: '#d9dbe2' });
+    makeBed(A, W, 1.9, blanket('quilt', '#a9b8d2', '#e6dccd'), '#e9edff');
     // headboards at both ends, low enough to fall over
-    for (const s of [-1, 1]) { l.add(rbox(0.1, 0.42, 1.94, 0.05), '#e9edff', [s * (W + 0.19), 0.42, 0]); for (const z of [-1, 1]) { l.add(cyl(0.055, 0.055, 0.68, 16), '#ffb84f', [s * (W + 0.19), 0.36, z * 0.95]); l.add(sph(0.09), '#ff6f6f', [s * (W + 0.19), 0.72, z * 0.95]); } }
+    for (const s of [-1, 1]) { l.add(rbox(0.1, 0.42, 1.94, 0.05), '#e9edff', [s * (W + 0.19), 0.42, 0]); for (const z of [-1, 1]) { l.add(cyl(0.055, 0.055, 0.68, 16), '#b48a55', [s * (W + 0.19), 0.36, z * 0.95]); l.add(sph(0.075), '#d0a76a', [s * (W + 0.19), 0.72, z * 0.95]); } }
     // window with a night sky
-    A.group.add(plane(2.3, 1.9, nightSky(), [0.4, 2.75, A.z + 0.02])); windowFrame(l, 0.4, 2.75, A.z + 0.05, 2.3, 1.9); l.add(cyl(0.03, 0.03, 3.6), '#ffb84f', [0.4, 3.92, A.z + 0.22], [0, 0, S]); curtain(l, -1.3, 1.5, A.z + 0.22, 0.62, 2.4, '#ff8f8f', 1); curtain(l, 2.1, 1.5, A.z + 0.22, 0.62, 2.4, '#ff8f8f', -1);
+    A.group.add(plane(2.3, 1.9, nightSky(undefined, undefined, true, '#0d1733', '#45608c'), [0.4, 2.75, A.z + 0.02])); windowFrame(l, 0.4, 2.75, A.z + 0.05, 2.3, 1.9); l.add(cyl(0.03, 0.03, 3.6), '#b48a55', [0.4, 3.92, A.z + 0.22], [0, 0, S]); curtain(l, -1.3, 1.5, A.z + 0.22, 0.62, 2.4, '#b9786f', 1); curtain(l, 2.1, 1.5, A.z + 0.22, 0.62, 2.4, '#b9786f', -1);
     // book shelf
     l.at([-4.2, 0, A.z + 0.32], [0, 0, 0], 1, q => { q.add(rbox(1.9, 2.5, 0.08, 0.02), '#f0e3cf', [0, 1.25, -0.2]); for (const s of [-1, 1]) q.add(rbox(0.09, 2.5, 0.46, 0.02), '#f7ecd9', [s * 0.92, 1.25, 0]); for (let i = 0; i < 5; i++) q.add(rbox(1.8, 0.07, 0.44, 0.015), '#f7ecd9', [0, 0.06 + i * 0.6, 0]); const C = ['#e85a5a', '#4f9be8', '#ffc24a', '#5fbf7f', '#a06fe0', '#ff8fb8', '#f4f1ea']; book(q, -0.8, 0.7, 0.02, r, 14, C); book(q, -0.8, 1.3, 0.02, r, 9, C); book(q, 0.1, 1.9, 0.02, r, 12, C); teddy(q, 0.42, 1.29, 0.05, 0.62, '#c98a4f'); q.add(sph(0.17), '#e85a5a', [-0.55, 0.28, 0.02]); q.add(rbox(0.3, 0.24, 0.26, 0.03), '#4f9be8', [0.1, 0.22, 0.02]); q.add(rbox(0.24, 0.2, 0.24, 0.03), '#ffc24a', [0.45, 0.2, 0.02]); q.add(cone(0.12, 0.3, 4), '#5fbf7f', [0.45, 0.45, 0.02], [0, 0.78, 0]); for (let i = 0; i < 5; i++) q.add(tor(0.11 - i * 0.013, 0.035, 18), C[i], [-0.4, 1.94 + i * 0.06, 0.02], [S, 0, 0]); q.add(sph(0.2), '#7fd0ff', [-0.3, 2.72, 0]); q.add(cyl(0.03, 0.1, 0.12), '#8a5a34', [-0.3, 2.5, 0]); });
     // desk with lamp and a goldfish
@@ -123,7 +132,7 @@ const MAKE = {
     A.group.add(picture(1, 0.75, (x, w, h) => { x.fillStyle = '#8fe0c0'; x.fillRect(0, 0, w, h); x.fillStyle = '#3f8f6a'; x.beginPath(); x.ellipse(w * 0.45, h * 0.62, 66, 40, 0, 0, 7); x.fill(); x.fillRect(w * 0.6, h * 0.22, 22, 80); x.beginPath(); x.ellipse(w * 0.7, h * 0.24, 36, 20, 0, 0, 7); x.fill(); x.fillRect(w * 0.3, h * 0.7, 18, 40); x.fillRect(w * 0.52, h * 0.7, 18, 40); x.fillStyle = '#fff'; x.beginPath(); x.arc(w * 0.72, h * 0.21, 6, 0, 7); x.fill(); }, '#ffb84f', l, [3.35, 2.75, A.z + 0.04]));
     strand(g, l, [[-6.2, 4.4, A.z + 0.25], [-2.2, 4.5, A.z + 0.25], [2.2, 4.5, A.z + 0.25], [6.2, 4.4, A.z + 0.25]], 9, ['#ffe08a', '#ff9f8f', '#9fd8ff', '#c8a8ff']);
     // rug, toys on the floor
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w) => { ['#ff9f8f', '#ffe3a8', '#8fd0c8', '#f7f1e6', '#7a8fe0'].forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.arc(w / 2, w / 2, w / 2 * (1 - i * 0.2), 0, 7); x.fill(); }); }), roughness: 1 })); rug.rotation.x = -S; rug.position.set(0, 0.012, 1.4); rug.receiveShadow = true; A.group.add(rug);
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w) => { ['#9a6d66', '#cdbd9f', '#5f7f88', '#e6dfd2', '#56658f'].forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.arc(w / 2, w / 2, w / 2 * (1 - i * 0.2), 0, 7); x.fill(); }); }), roughness: 1 })); rug.rotation.x = -S; rug.position.set(0, 0.012, 1.4); rug.receiveShadow = true; A.group.add(rug);
     teddy(l, -4.3, 0, 0.1, 1.5, '#d9a05a', 0.7); teddy(l, 4.6, 0, 0.35, 1.15, '#b08fd8', -0.7); for (const [x, z, c, t] of [[-3.5, 1.7, '#e85a5a', 0.3], [-3.2, 1.4, '#4f9be8', 0.9], [-3.36, 1.55, '#ffc24a', 0.5]]) l.add(rbox(0.26, 0.26, 0.26, 0.03), c, [x, c === '#ffc24a' ? 0.39 : 0.13, z], [0, t, 0]); l.add(sph(0.24), '#ff6f6f', [3.7, 0.24, 1.7]); l.add(tor(0.241, 0.02, 30), '#ffffff', [3.7, 0.24, 1.7], [0.6, 0.3, 0]);
     A.light = { sky: 0xbcc8ff, ground: 0x8a6a7a, hemi: 1.15, key: 0xffdcae, keyI: 2.5, pos: [3.4, 6.5, 5], fill: 0x8fa8ff, fillI: 1.0, fillPos: [-5, 3, -1] }; A.bg = 0x232a5a;
     finish(A);
@@ -131,14 +140,14 @@ const MAKE = {
 
   granny(A, W) {
     begin(A); const { l, g } = A, r = rnd(11);
-    room(A, { floor: printed('planks', '#9a6240', '#5a3422', 5, 4), wall: printed('flowers', '#f3d9c4', '#e9a9a0', 11, 4.6), skirt: '#fff8ec' });
+    room(A, { floor: printed('planks', '#9a6240', '#5a3422', 5, 4), wall: printed('flowers', '#e4d3c1', '#d3aa9c', 11, 4.6), skirt: '#fff8ec' });
     l.add(rbox(13, 0.07, 0.06, 0.015), '#c98f6a', [0, 1.55, A.z + 0.04]); A.group.add(plane(13, 1.35, printed('stripes', '#a8c4a0', '#98b68f', 14, 1), [0, 0.88, A.z + 0.015]));
-    makeBed(A, W, 1.9, blanket('knit', '#e8788a', '#fff3e0'), '#8a5232'); for (const s of [-1, 1]) { l.add(rbox(0.1, 0.4, 1.94, 0.05), '#8a5232', [s * (W + 0.19), 0.42, 0]); for (const z of [-1, 1]) { l.add(lathe([[0, 0], [0.06, 0], [0.05, 0.2], [0.075, 0.3], [0.045, 0.4], [0.075, 0.55], [0.05, 0.6], [0.085, 0.72], [0, 0.8]], 18), '#7a4428', [s * (W + 0.19), 0, z * 0.95]); } }
+    makeBed(A, W, 1.9, blanket('knit', '#b0606c', '#e9d8c4'), '#8a5232'); for (const s of [-1, 1]) { l.add(rbox(0.1, 0.4, 1.94, 0.05), '#8a5232', [s * (W + 0.19), 0.42, 0]); for (const z of [-1, 1]) { l.add(lathe([[0, 0], [0.06, 0], [0.05, 0.2], [0.075, 0.3], [0.045, 0.4], [0.075, 0.55], [0.05, 0.6], [0.085, 0.72], [0, 0.8]], 18), '#7a4428', [s * (W + 0.19), 0, z * 0.95]); } }
     // fireplace
-    l.at([0.2, 0, A.z + 0.3], [0, 0, 0], 1, q => { for (const s of [-1, 1]) q.add(rbox(0.42, 1.7, 0.6, 0.03), '#c96a52', [s * 0.92, 0.85, 0]); q.add(rbox(2.3, 0.4, 0.6, 0.03), '#c96a52', [0, 1.6, 0]); q.add(rbox(2.7, 0.12, 0.78, 0.03), '#fff8ec', [0, 1.86, 0.02]); q.add(rbox(1.5, 1.4, 0.1, 0.01), '#2a1a1c', [0, 0.7, -0.2]); q.add(rbox(2.5, 0.08, 1.0, 0.02), '#8a8f9a', [0, 0.04, 0.2]); for (const s of [-1, 1]) q.add(cyl(0.09, 0.09, 0.9, 12), '#6a4028', [0, 0.17 + (s + 1) * 0.06, 0.05], [0, s * 0.35, S]);
-      for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) for (const s of [-1, 1]) if (i < 5) q.add(rbox(0.19, 0.11, 0.02, 0.01, 1), (i + j) % 3 ? '#b85a45' : '#d98068', [s * 0.92 + (j % 2 ? 0.1 : -0.1), 0.2 + i * 0.27 + (j % 2) * 0.13, 0.3]); });
-    const fl = []; for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(cone(0.13, 0.5, 10), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffc24a : 0xff7a2f, toneMapped: false })); m.position.set(0.2 + (i - 2) * 0.14, 0.5, A.z + 0.38 + (i % 2) * 0.05); A.group.add(m); fl.push(m); } const fire = new THREE.PointLight(0xff8a3a, 6, 6, 1.6); fire.position.set(0.2, 0.7, A.z + 0.9); A.group.add(fire);
-    A.tick.push((dt, m, t) => { fl.forEach((f, i) => { const k = 0.8 + Math.sin(t * (9 + i * 2) + i) * 0.25; f.scale.set(1, k, 1); f.position.y = 0.28 + 0.24 * k; }); fire.intensity = 5.5 + Math.sin(t * 13) * 0.8 + Math.sin(t * 7.3) * 0.8; });
+    l.at([0.2, 0, A.z + 0.3], [0, 0, 0], 1, q => { for (const s of [-1, 1]) q.add(rbox(0.42, 1.7, 0.6, 0.03), '#a5604e', [s * 0.92, 0.85, 0]); q.add(rbox(2.3, 0.4, 0.6, 0.03), '#a5604e', [0, 1.6, 0]); q.add(rbox(2.7, 0.12, 0.78, 0.03), '#fff8ec', [0, 1.86, 0.02]); q.add(rbox(1.5, 1.4, 0.1, 0.01), '#2a1a1c', [0, 0.7, -0.2]); q.add(rbox(2.5, 0.08, 1.0, 0.02), '#8a8f9a', [0, 0.04, 0.2]); for (const s of [-1, 1]) q.add(cyl(0.09, 0.09, 0.9, 12), '#6a4028', [0, 0.17 + (s + 1) * 0.06, 0.05], [0, s * 0.35, S]);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) for (const s of [-1, 1]) if (i < 5) q.add(rbox(0.19, 0.11, 0.02, 0.01, 1), (i + j) % 3 ? '#985545' : '#b87563', [s * 0.92 + (j % 2 ? 0.1 : -0.1), 0.2 + i * 0.27 + (j % 2) * 0.13, 0.3]); });
+    const fl = []; for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(cone(0.13, 0.5, 10), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffc24a : 0xff7a2f, toneMapped: false })); m.position.set(0.2 + (i - 2) * 0.14, 0.5, A.z + 0.38 + (i % 2) * 0.05); A.group.add(m); fl.push(m); } const fire = new THREE.PointLight(0xff9a55, 3.2, 6, 1.6); fire.position.set(0.2, 0.7, A.z + 0.9); A.group.add(fire);
+    A.tick.push((dt, m, t) => { fl.forEach((f, i) => { const k = 0.8 + Math.sin(t * (9 + i * 2) + i) * 0.25; f.scale.set(1, k, 1); f.position.y = 0.28 + 0.24 * k; }); fire.intensity = 3 + Math.sin(t * 13) * 0.45 + Math.sin(t * 7.3) * 0.45; });
     // mantelpiece: clock, photos, cat figurines
     l.add(rbox(0.5, 0.42, 0.18, 0.08), '#7a4428', [0.2, 2.14, A.z + 0.32]); l.add(cyl(0.15, 0.15, 0.03, 28), '#fff8e0', [0.2, 2.15, A.z + 0.42], [S, 0, 0]); l.add(rbox(0.02, 0.11, 0.01, 0.004), '#23181c', [0.2, 2.19, A.z + 0.44]); l.add(rbox(0.08, 0.02, 0.01, 0.004), '#23181c', [0.235, 2.15, A.z + 0.44]);
     for (const [x, c] of [[-0.75, '#ffc24a'], [1.1, '#a8c4e8']]) { l.add(rbox(0.3, 0.36, 0.04, 0.015), c, [x, 2.1, A.z + 0.34], [-0.12, 0, 0]); l.add(rbox(0.22, 0.27, 0.02, 0.01), '#fff8ec', [x, 2.1, A.z + 0.365], [-0.12, 0, 0]); l.add(sph(0.07), '#e8a88a', [x, 2.1, A.z + 0.375], [0, 0, 0], [1, 1.1, 0.3]); }

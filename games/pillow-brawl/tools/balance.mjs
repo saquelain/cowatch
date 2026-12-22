@@ -13,7 +13,7 @@ const SKILL = {
 function fight(ps, ai, i, need = 2) {
   const o = OPPONENTS[i];
   const a = new Fighter(-1, ps, { ai, superKind: 'mega' }), b = new Fighter(1, opponentStats(i), { ai: o.ai, quirk: o.quirk, superKind: o.super });
-  const m = new Match(a, b, ARENAS[o.league].sim);
+  const m = new Match(a, b, { ...ARENAS[o.league].sim, snacks: i >= 2 ? 1 : 0 });
   let time = 0; const ends = { sleep: 0, off: 0 }, rounds = [];
   while (Math.max(...m.wins) < need) {
     m.live = true;

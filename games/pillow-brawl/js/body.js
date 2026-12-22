@@ -7,14 +7,14 @@
  */
 import * as THREE from './three-shim.js';
 import { personAssets, P, HIPS, CHEST, HEAD, UAL, FAL, HAL, UAR, FAR, HAR, THL, SHL, FTL, THR, SHR, FTR } from './people.js';
-import { Lump, soft, sph, cap, tor, cone } from './build.js';
+import { rimPower, Lump, soft, sph, cap, tor, cone } from './build.js';
 import { buildPillow, setBend } from './pillow.js';
 import { getModel } from './model.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QQ = () => new THREE.Quaternion();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), q1 = QQ(), q2 = QQ(), m1 = new THREE.Matrix4(), E = new THREE.Euler();
-const UP = V(0, 1, 0);
+const UP = V(0, 1, 0), RIM = rimPower.value;
 
 // ---- Mixamo motions for any body --------------------------------------------------------------------
 let moves = null;
@@ -186,6 +186,8 @@ export class Body {
       const tk = up > 0 ? up : 0; fl = [0.15, mix(0.12, 0.3, tk), 0.16]; fr = [-0.15, mix(0.1, 0.22, tk), -0.14];
     } else if (f.state === 'hurt') {
       hipY = H * 0.86; hipZ = -0.05; hip = [-14, 0, 0]; chest = [-26, 10, 6]; head = [-20, 14, 10]; hr = [-0.42, 0.9, 0.16]; hl = [0.44, 0.96, 0.1]; pd = [-0.8, 0.5, -0.2]; both = 0; fl = [0.15, 0.13, 0.24]; fr = [-0.13, 0.075, -0.06];
+    } else if (f.state === 'splat') {   // flat against the camera
+      hipY = H * 0.96; hip = [4, 0, 0]; chest = [0, 0, 0]; head = [-4, 0, 12]; hr = [-0.62, 1.22, 0.22]; hl = [0.62, 1.16, 0.22]; pd = [-1, 0.2, 0]; both = 0; fl = [0.34, 0.16, 0.16]; fr = [-0.36, 0.08, 0.16];
     } else if (f.state === 'teeter') {
       const w = Math.sin(t * 17); hipY = H * 0.88; hip = [-10 + w * 8, 0, 0]; chest = [-22 - w * 14, 0, w * 12]; head = [-10, 0, -w * 12];
       hr = [-0.5, 0.9 + w * 0.3, Math.cos(t * 17) * 0.2]; hl = [0.5, 0.9 - w * 0.3, -Math.cos(t * 17) * 0.2]; pd = [-1, 0.4, 0]; both = 0; fl = [0.1, 0.075, 0.06]; fr = [-0.1, 0.2 + w * 0.08, 0.2];
@@ -347,6 +349,9 @@ export class Body {
     pw.group.matrix.copy(m1); pw.group.matrixWorldNeedsUpdate = true;
     const lag = clamp(this.pVel.dot(z) * -0.055, -0.6, 0.6), lagx = clamp(this.pVel.dot(x) * -0.03, -0.4, 0.4); setBend(pw, this.pLoose ? 0 : lagx, this.pLoose ? 0 : lag, this.pSq);
   }
+  /** A blink of light along the edges on a good hit. */
+  flash(sec) { this.flashT = sec + 0.06; rimPower.value = 1.5; }
+  unflash() { this.flashT = 0; rimPower.value = RIM; }
   setMood(m, time = 0.8) { this.mood = m; this.moodT = time; }
   updateFace(dt, f) {
     if (!this.model && !this.pupils) return;
@@ -369,5 +374,5 @@ export class Body {
   }
   /** World position above the head. */
   headTop(out) { return out.copy(this.pos[P.head]).add(a1.set(0, this.hr * 1.5, 0)); }
-  dispose() { this.root.removeFromParent(); if (this.model) this.model.dispose(); }
+  dispose() { this.unflash(); this.root.removeFromParent(); if (this.model) this.model.dispose(); }
 }

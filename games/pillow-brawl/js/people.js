@@ -43,7 +43,7 @@ export function personAssets(L) {
   const head = [
     { c: at(0, 0.1, 0), e: R3(0.94, 0.95, 0.9), bone: HEAD }, { c: at(0, -0.38, 0.08), e: R3(0.74, 0.55, 0.72), bone: HEAD },
     { a: at(0, -0.6, -0.05), b: [0, p('neck')[1] - 0.05, -0.005], r: hr * 0.36, r2: hr * 0.42, bone: HEAD },
-    { c: at(0.5, -0.28, 0.42), e: R3(0.34, 0.3, 0.3), bone: HEAD, color: L.cheeks && !L.mask ? '#f29a86' : null }, { c: at(-0.5, -0.28, 0.42), e: R3(0.34, 0.3, 0.3), bone: HEAD, color: L.cheeks && !L.mask ? '#f29a86' : null },
+    { c: at(0.5, -0.28, 0.42), e: R3(0.34, 0.3, 0.3), bone: HEAD, color: L.cheeks && !L.mask ? '#' + new THREE.Color(L.skin).lerp(new THREE.Color('#e27a68'), 0.38).getHexString() : null }, { c: at(-0.5, -0.28, 0.42), e: R3(0.34, 0.3, 0.3), bone: HEAD, color: L.cheeks && !L.mask ? '#' + new THREE.Color(L.skin).lerp(new THREE.Color('#e27a68'), 0.38).getHexString() : null },
   ];
   if (!L.mask) head.push(
     { c: at(0, -0.12, 0.88), e: R3(0.17 * nz, 0.15 * nz, 0.2 * nz), bone: HEAD, k: 0.02, color: mul(skin, nz > 1.1 ? 0.9 : 0.96) },

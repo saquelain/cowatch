@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>Room pictures</title><body style="margin:0"><script type="module">
+// Draws the six room pictures (assets/beds.webp, 480 x 240 each). Run with render-faces.js.
+import * as THREE from '../js/three-shim.js';
+import { TONE, graded, studio } from '../js/look.js';
+import { Body, loadMoves } from '../js/body.js';
+import { buildArena } from '../js/arena.js';
+import { OPPONENTS, OUTFITS, PILLOWS, ARENAS, playerLook } from '../js/data.js';
+const W = 480, H = 240, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W * 2, H * 2); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = TONE;
+const out = document.createElement('canvas'); out.width = W; out.height = H * 6; const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; document.body.append(out);
+await loadMoves('../assets/moves.bin');
+ARENAS.forEach((D, i) => {
+  const A = buildArena(D.id, D.sim.W || 2.75), L = A.light, s = new THREE.Scene(); s.environment = studio(); s.environmentIntensity = 0.42; s.background = graded(A.bg); if (A.fog) s.fog = new THREE.Fog(graded(A.fog[0]), ...A.fog.slice(1)); s.add(A.group, new THREE.HemisphereLight(L.sky, L.ground, L.hemi * 0.62));
+  const d = new THREE.DirectionalLight(L.key, L.keyI * 1.12); d.position.set(...L.pos); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, { left: -6, right: 6, top: 5, bottom: -4, far: 25 }); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.03; const f = new THREE.DirectionalLight(L.fill, L.fillI); f.position.set(...L.fillPos); s.add(d, f);
+  const a = new Body(playerLook(OUTFITS[i]), PILLOWS[i]), b = new Body(OPPONENTS[i * 5 + 4].look, PILLOWS[(i * 2 + 3) % 11]); s.add(a.root, b.root); a.place(-1.1, 0, 0, 1); b.place(1.1, 0, 0, -1); a.reset(); b.reset();
+  for (let k = 0; k < 60; k++) { a.update(1 / 60, { state: 'idle' }); b.update(1 / 60, { state: 'wind', charge: 1 }); A.update(1 / 60, null, k / 60); A.bed.update(1 / 60, [{ x: -1.1, z: 0, w: 1 }, { x: 1.1, z: 0, w: 1.4 }]); }
+  const c = new THREE.PerspectiveCamera(27, W / H, 0.1, 90); c.position.set(0, 1.75, 8.2); c.lookAt(0, 0.85, 0); r.render(s, c); x.drawImage(r.domElement, 0, i * H, W, H);
+});
+window.done = 1;
+</script>

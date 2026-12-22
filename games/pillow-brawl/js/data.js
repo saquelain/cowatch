@@ -108,6 +108,9 @@ export const PILLOWS = [
   { id: 'donut', name: 'Giant Donut', price: 3400, shape: 'donut', a: '#e3a765', b: '#ff8fc0', pat: 'donut', power: 1.2, wind: 0.95, reach: 1.04, kb: 1.1 },
   { id: 'star', name: 'Fallen Star', price: 4600, shape: 'star', a: '#ffe06b', b: '#ffffff', pat: 'plain', power: 1.28, wind: 0.9, reach: 1.06, kb: 1.08, glow: 1 },
   { id: 'gold', name: 'Golden Goose', price: 6500, shape: 'pillow', a: '#ffc93c', b: '#fff3b0', pat: 'stars', power: 1.36, wind: 0.9, reach: 1.1, kb: 1.1, metal: 1 },
+  // not for sale: prizes for stars
+  { id: 'chicken', name: 'Rubber Chicken', price: 0, stars: 20, shape: 'chicken', a: '#ffd23c', b: '#e8483f', pat: 'plain', power: 1.16, wind: 0.9, reach: 1.12, kb: 1.08 },
+  { id: 'anvil', name: 'Plush Anvil', price: 0, stars: 60, shape: 'anvil', a: '#6f7590', b: '#aab2cc', pat: 'plain', power: 1.42, wind: 0.96, reach: 1.04, kb: 1.16 },
 ];
 
 export const SUPERS = [
@@ -160,3 +163,26 @@ export const QUESTS = [
   { id: 'supers', text: n => `Use ${n} super moves`, n: 3, r: 80 },
   { id: 'dmg', text: n => `Deal ${n} damage`, n: 600, r: 80 },
 ];
+
+// ---- stars: three per opponent (win, win without losing a round, and one trick) ---------------------------
+export const GOALS = {
+  perfect: { n: 3, text: n => `Land ${n} perfect smacks`, got: t => t.perfect }, counter: { n: 2, text: n => `Counter ${n} times`, got: t => t.counter },
+  dodge: { n: 2, text: n => `Hop over ${n} swings`, got: t => t.dodge }, stomp: { n: 1, text: () => 'Bounce on their head', got: t => t.stomp },
+  off: { n: 1, text: () => 'Knock them off the bed', got: t => t.off }, combo: { n: 4, text: n => `Hit ${n} times in a row`, got: t => t.best },
+  supers: { n: 1, text: () => 'Use a super move', got: t => t.supers }, snacks: { n: 2, text: n => `Grab ${n} snacks`, got: t => t.snacks },
+};
+const TRICKS = ['off', 'perfect', 'combo', 'counter', 'supers', 'snacks', 'stomp', 'dodge', 'perfect', 'combo', 'dodge', 'off', 'counter', 'snacks', 'supers'];
+export const trickOf = i => { const k = TRICKS[i % 15], g = GOALS[k], n = g.n + (i >= 15 && g.n > 1 ? 1 : 0); return { k, n, text: g.text(n), got: t => g.got(t) >= n }; };
+/** What the stars buy: at so many stars you get this. */
+export const PRIZES = [{ at: 10, coins: 400 }, { at: 20, pillow: 'chicken' }, { at: 35, coins: 1500 }, { at: 60, pillow: 'anvil' }, { at: 90, coins: 10000 }];
+
+// ---- what they shout: [when they hit you, when you hit them, when they win a round] ------------------------------
+const SAY = {
+  benny: ['Sorry!', 'I am telling Mum!', 'Can I sleep now?'], pippa: ['WHEEE!', 'My sodas!', 'AGAIN! AGAIN!'], max: ['Yummy!', 'My tummy!', 'Got any snacks?'], dot: ['Bedtime!', 'I want a raise!', 'Lights out!'], boris: ['MY room!', 'MUUUM!', 'Loser!'],
+  gramps: ['Gotcha, sonny!', 'My hip!', 'Zzz... did I win?'], curlers: ['Take that, dearie!', 'Not the hair!', 'Fabulous!'], catdad: ['Meow!', 'Mind the cats!', 'Whiskers was right!'], nora: ['Purl one!', 'That is hand made!', 'All natural!'], granny: ['Eat your greens!', 'How rude!', 'Good night, dear.'],
+  basil: ['Room service!', 'Oh my buttons!', 'That needs a tip!'], souffle: ['Bon appetit!', 'My souffle!', 'Chef\u2019s kiss!'], rita: ['Fresh towels!', 'Do not disturb!', 'Checked out!'], vegas: ['Thank you, thank you!', 'Not the suit!', 'What a show!'], kumo: ['BOING!', 'Hmpf.', 'More springs!'],
+  jack: ['TIMBER!', 'My beard!', 'Chop chop!'], barb: ['Vroom!', 'Flat tyre!', 'Eat my dust!'], keith: ['Mind your head!', 'Safety first!', 'Road closed!'], tess: ['Honk honk!', 'My coffee!', 'Delivered!'], nod: ['Stop right there!', 'That is illegal!', 'Case closed.'],
+  larry: ['No running!', 'Foul!', 'Everybody out!'], drool: ['Arrr!', 'Me good eye!', 'Walk the plank!'], doug: ['Boogie!', 'Not the hair!', 'Groovy!'], inga: ['VALHALLA!', 'By my braids!', 'Skol!'], shadow: ['...!', '...?', '...'],
+  sal: ['Mmmf!', 'Five more minutes...', 'Zzzzz.'], napula: ['Bleh!', 'My cape!', 'Fangs a lot!'], prof: ['As calculated!', 'Impossible!', 'Q.E.D.'], don: ['Nothing personal.', 'You break my heart.', 'Capisce?'], sandman: ['SLEEP.', 'Insolence!', 'Sweet dreams.'],
+};
+OPPONENTS.forEach(o => { o.say = SAY[o.id]; });
