@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Pillow Brawl</title>
+  <meta name="description" content="Pillow Brawl – a one-button 3D pillow fight. Hop, wind up, and smack 30 sleepy opponents off the bed. Upgrade your fighter, collect silly pillows, or fight a friend on the same screen.">
+  <link rel="stylesheet" href="../shared/kit.css">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="cv" aria-label="Pillow fight"></canvas>
+    <div id="words"></div>
+    <div id="hud" class="hidden">
+      <div class="side left" id="side0"></div>
+      <div class="mid"><button class="round" id="btn-pause" aria-label="Pause"><span data-icon="pause-button"></span></button><b id="need"></b></div>
+      <div class="side right" id="side1"></div>
+      <div id="note"></div>
+      <div id="call"></div>
+      <div id="hint"></div>
+      <div id="intro"></div>
+    </div>
+    <div id="screen" class="hidden"></div>
+  </div>
+  <div id="loading"><div class="load-title">Pillow Brawl</div><div class="load-sub">Fluffing the pillows…</div></div>
+
+  <!-- shared kit (copied into the zip by tools/build.py) -->
+  <script src="../shared/format.js"></script>
+  <script src="../shared/platform.js"></script>
+  <script src="../shared/synth.js"></script>
+  <script src="../shared/kit.js"></script>
+  <script src="js/icons.js"></script>
+  <!-- game -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

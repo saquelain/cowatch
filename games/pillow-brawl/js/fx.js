@@ -6,7 +6,7 @@ const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler()
 
 function featherGeo() {
   const g = new THREE.PlaneGeometry(0.075, 0.2, 2, 7), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.2 + 0.5, w = Math.sin(Math.PI * Math.pow(y, 0.62)) * (y > 0.93 ? 0.6 : 1); p.setX(i, p.getX(i) * (0.12 + w)); p.setZ(i, Math.abs(p.getX(i)) * 0.35 + (y - 0.5) ** 2 * 0.09); }
+  for (let i = 0; i < p.count; i++) { const y = Math.max(0, p.getY(i) / 0.2 + 0.5), w = Math.sin(Math.PI * Math.pow(y, 0.62)) * (y > 0.93 ? 0.6 : 1); p.setX(i, p.getX(i) * (0.12 + w)); p.setZ(i, Math.abs(p.getX(i)) * 0.35 + (y - 0.5) ** 2 * 0.09); }
   g.computeVertexNormals(); return g;
 }
 class Pool {
@@ -22,7 +22,7 @@ function glowTex(draw, s = 128) { const k = document.createElement('canvas'); k.
 export class Fx {
   constructor(scene) {
     this.scene = scene; this.t = 0; this.surface = () => -9; this.floorY = -9; this.wind = 0;
-    this.feathers = new Pool(scene, featherGeo(), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.12 }), 420);
+    this.feathers = new Pool(scene, featherGeo(), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, emissive: 0xcfd6ee, emissiveIntensity: 0.5 }), 420);
     this.drops = new Pool(scene, new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.15, transparent: true, opacity: 0.85 }), 160);
     this.conf = new Pool(scene, new THREE.PlaneGeometry(0.09, 0.055), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 170);
     const sm = o => new THREE.SpriteMaterial({ depthWrite: false, transparent: true, ...o });
@@ -42,7 +42,7 @@ export class Fx {
     for (let i = 0; i < n; i++) { const a = R(3.14), el = R(1.4, -0.3), sp = (0.8 + Math.random() * 3.4) * power; this.feathers.add({ life: 7 + Math.random() * 6, x: x + R(0.12), y: y + R(0.15), z: z + R(0.12), vx: Math.cos(a) * Math.cos(el) * sp + dir * 2.4 * power * Math.random(), vy: Math.sin(el) * sp + 1.2 * power, vz: Math.sin(a) * Math.cos(el) * sp * 0.7 + 0.3, a: R(3), b: R(3), c: R(3), s: 0.65 + Math.random() * 0.7, o: Math.random() * 9, rest: false }, colors ? colors[i % colors.length] : i % 6 ? '#ffffff' : '#e9eefc'); }
   }
   hit(x, y, z, k, color = 0xffffff, big = false) {
-    this.sprite('burst', x, y, z, { size: 0.5 + k * 0.7, grow: 5 + k * 3, life: 0.13 + k * 0.05, color, rot: R(3) }); if (big) this.sprite('burst', x, y, z - 0.02, { size: 1.1 + k, grow: 8, life: 0.2, color: 0xffffff, rot: R(3) });
+    this.sprite('burst', x, y, z, { size: 0.45 + Math.min(1, k) * 0.45, grow: 5, life: 0.1 + Math.min(1, k) * 0.03, color, rot: R(3) }); if (big) this.sprite('burst', x, y, z - 0.02, { size: 0.8 + Math.min(1, k) * 0.4, grow: 5, life: 0.12, color: 0xffffff, rot: R(3) });
     for (let i = 0; i < 3 + k * 5; i++) { const a = R(3.14), s = 2 + Math.random() * 3; this.sprite('star', x, y, z + 0.1, { size: 0.12 + Math.random() * 0.14, life: 0.35 + Math.random() * 0.3, color: i % 2 ? 0xffd84a : 0xffffff, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 1, g: 7, spin: R(9) }); }
   }
   ring(x, y, z, size, color = 0xffffff, flat = true, life = 0.4) { const r = this.rings.find(o => o.life <= 0) || this.rings[0]; r.visible = true; r.life = r.max = life; r.size = size; r.position.set(x, y, z); r.rotation.set(flat ? -1.5708 : 0, 0, 0); r.material.color.set(color); r.scale.setScalar(0.05); }

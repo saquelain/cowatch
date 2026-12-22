@@ -18,7 +18,7 @@ const UP = V(0, 1, 0);
 // ---- Mixamo motions for any body --------------------------------------------------------------------
 let moves = null;
 export async function loadMoves(url) {
-  const buf = await (await fetch(url)).arrayBuffer(); parseMoves(buf);
+  parseMoves(url instanceof ArrayBuffer ? url : await (await fetch(url)).arrayBuffer());
 }
 export function parseMoves(buf) {
   const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), D = new Int16Array(buf, 4 + n);

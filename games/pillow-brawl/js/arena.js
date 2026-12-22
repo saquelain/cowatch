@@ -92,8 +92,10 @@ export function buildArena(id, W) {
 }
 /** Room shell: floor, back wall with a skirting board, side walls. */
 function room(A, { w = 13, h = 5.2, d = 7.5, floor, wall, side, skirt = '#ffffff', z = -3.2 }) {
-  const g = A.group; g.add(plane(w, d + 3, floor, [0, 0, z + (d + 3) / 2], [-S, 0, 0])); g.add(plane(w, h, wall, [0, h / 2, z])); const sw = side || wall;
-  g.add(plane(d, h, sw, [-w / 2, h / 2, z + d / 2], [0, S, 0])); g.add(plane(d, h, sw, [w / 2, h / 2, z + d / 2], [0, -S, 0]));
+  // walls and floor run on past the edge of a tall phone screen (the pattern keeps its size)
+  const tall = 2.6, long = 2, big = (m, u, v0, v1) => { const a = m.geometry.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, v0 + a.getY(i) * (v1 - v0)); return m; };
+  const g = A.group, fd = d + 3, H = h * tall; g.add(big(plane(w, fd * long, floor, [0, 0, z + fd * long / 2], [-S, 0, 0]), 1, 1 - long, 1)); g.add(big(plane(w, H, wall, [0, H / 2, z]), 1, 0, tall)); const sw = side || wall;
+  g.add(big(plane(d, H, sw, [-w / 2, H / 2, z + d / 2], [0, S, 0]), d / w, 0, tall)); g.add(big(plane(d, H, sw, [w / 2, H / 2, z + d / 2], [0, -S, 0]), d / w, 0, tall));
   A.l.add(rbox(w, 0.22, 0.06, 0.015), skirt, [0, 0.11, z + 0.03]); for (const s of [-1, 1]) A.l.add(rbox(0.06, 0.22, d, 0.015), skirt, [s * (w / 2 - 0.03), 0.11, z + d / 2]);
   A.z = z;
 }
@@ -106,7 +108,7 @@ const MAKE = {
   bedroom(A, W) {
     begin(A); const { l, g } = A, r = rnd(5);
     room(A, { floor: printed('planks', '#c98f5e', '#7a4a2a', 5, 4), wall: printed('stars', '#4a5aa8', '#6576c4', 9, 4), skirt: '#eef0ff' });
-    makeBed(A, W, 1.9, blanket('quilt', '#6fa8f0', '#ff9f6b'), '#e9edff');
+    makeBed(A, W, 1.9, blanket('quilt', '#8fbdf5', '#ffbd94'), '#e9edff');
     // headboards at both ends, low enough to fall over
     for (const s of [-1, 1]) { l.add(rbox(0.1, 0.42, 1.94, 0.05), '#e9edff', [s * (W + 0.19), 0.42, 0]); for (const z of [-1, 1]) { l.add(cyl(0.055, 0.055, 0.68, 16), '#ffb84f', [s * (W + 0.19), 0.36, z * 0.95]); l.add(sph(0.09), '#ff6f6f', [s * (W + 0.19), 0.72, z * 0.95]); } }
     // window with a night sky
@@ -205,7 +207,7 @@ const MAKE = {
     const am = new THREE.MeshPhysicalMaterial({ map: canvasTex(256, 256, (x, w) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ff6f91' : '#fff4f6'; x.fillRect(i * 32, 0, 32, w); x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(i * 32, 0, 5, w); } }, [1, 1]), roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.2 });
     A.raft = new THREE.Group(); A.group.add(A.raft); A.raft.position.y = BED_H; A.bed = new Mattress({ W, D: 1.95, thick: 0.4, mat: am, round: 0.19 }); A.raft.add(A.bed.mesh);
     // palms, umbrellas, loungers, bar
-    const palm = (x, z, s, a) => l.at([x, 0, z], [0, a, 0], s, q => { let px = 0, py = 0; for (let i = 0; i < 9; i++) { const t = i * 0.05; q.add(cyl(0.13 - i * 0.006, 0.16 - i * 0.006, 0.48, 12), i % 2 ? '#a8784a' : '#96683e', [px, py + 0.22, 0], [0, 0, -t]); px += Math.sin(t) * 0.42; py += Math.cos(t) * 0.42; } for (let i = 0; i < 9; i++) { const t = i / 9 * TAU; for (let k = 0; k < 4; k++) q.add(sph(0.3), i % 2 ? '#4fae5f' : '#3f9a55', [px + Math.cos(t) * (0.3 + k * 0.42), py + 0.12 - k * k * 0.085, Math.sin(t) * (0.3 + k * 0.42)], [0, -t, -0.25 - k * 0.28], [1.25, 0.12, 0.42 - k * 0.07]); } for (let i = 0; i < 3; i++) q.add(sph(0.14), '#7a4a2a', [px + Math.cos(i * 2.1) * 0.18, py - 0.05, Math.sin(i * 2.1) * 0.18]); });
+    const palm = (x, z, s, a) => l.at([x, 0, z], [0, a, 0], s, q => { let px = 0, py = 0; for (let i = 0; i < 9; i++) { const t = i * 0.05; q.add(cyl(0.13 - i * 0.006, 0.16 - i * 0.006, 0.48, 12), i % 2 ? '#a8784a' : '#96683e', [px, py + 0.22, 0], [0, 0, -t]); px += Math.sin(t) * 0.42; py += Math.cos(t) * 0.42; } for (let i = 0; i < 9; i++) { const t = i / 9 * TAU; for (let k = 0; k < 4; k++) q.add(sph(0.3, 10, 6), i % 2 ? '#4fae5f' : '#3f9a55', [px + Math.cos(t) * (0.3 + k * 0.42), py + 0.12 - k * k * 0.085, Math.sin(t) * (0.3 + k * 0.42)], [0, -t, -0.25 - k * 0.28], [1.25, 0.12, 0.42 - k * 0.07]); } for (let i = 0; i < 3; i++) q.add(sph(0.14), '#7a4a2a', [px + Math.cos(i * 2.1) * 0.18, py - 0.05, Math.sin(i * 2.1) * 0.18]); });
     palm(-6.4, -5.2, 1.15, 0.2); palm(6.9, -5.6, 1.3, 2.6); palm(-1.6, -8.2, 1.35, 0.4); palm(10.5, -8, 1.3, 3); palm(-11, -8.5, 1.3, 0);
     const umb = (x, z, c) => { l.add(cyl(0.035, 0.035, 2.3, 10), '#ffffff', [x, 1.15, z]); for (let i = 0; i < 8; i++) l.add(new THREE.ConeGeometry(1.25, 0.55, 3, 1, true, i / 8 * TAU, TAU / 8), i % 2 ? '#ffffff' : c, [x, 2.45, z]); l.add(sph(0.06), c, [x, 2.76, z]); }; umb(-3.7, -5.1, '#ff6f61'); umb(3.6, -5.0, '#ffc24a');
     for (const [x, c] of [[-4.6, '#4fc4c0'], [-2.8, '#4fc4c0'], [2.7, '#ff8fb0'], [4.5, '#ff8fb0']]) l.at([x, 0, -5.0], [0, 0, 0], 1, q => { q.add(rbox(0.62, 0.1, 1.2, 0.04), c, [0, 0.36, 0.2]); q.add(rbox(0.62, 0.1, 0.85, 0.04), c, [0, 0.62, -0.62], [0.72, 0, 0]); for (const s of [-1, 1]) for (const z of [-0.3, 0.7]) q.add(cyl(0.03, 0.03, 0.34, 8), '#ffffff', [s * 0.26, 0.17, z]); });

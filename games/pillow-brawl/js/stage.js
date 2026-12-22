@@ -59,7 +59,7 @@ export class Stage {
    * Run a match. opts: { looks:[{look,pillow,model}], humans:[index], intro: seconds, onEvent(e), onRound(over), onMatch(), need, quick }
    */
   startMatch(match, opts) {
-    this.match = match; this.opts = opts; this.mode = 'fight'; this.setArena(opts.arena, match.arena.W); this.clearBodies();
+    this.match = match; this.opts = opts; this.after = null; this.koCam = null; this.slowmo = this.freeze = 0; this.mode = 'fight'; this.setArena(opts.arena, match.arena.W); this.clearBodies();
     opts.looks.forEach((l, i) => { const b = this.addBody(l.look, l.pillow, l.model); b.gravity = match.arena.g; this.dials.push(new Dial(this.scene, i ? '#ff6f91' : '#59d0ff')); });
     if (match.arena.waves) this.arena.bed.offset = x => match.ground(x);
     if (match.arena.cat) this.buildCat();
@@ -69,7 +69,7 @@ export class Stage {
   setPositions(drop) {
     this.match.f.forEach((f, i) => { const b = this.bodies[i]; b.place(f.x, f.y, 0, f.face); b.reset(); b.dropY = drop ? 2.6 + i * 0.5 : 1.4 + i * 0.3; b.dropV = 0; b.offDone = false; b.asleep = false; b.zT = 0; });
   }
-  nextRound() { this.match.startRound(); this.fx.sprites.length && 0; this.setPositions(false); this.phase = 'ready'; this.pt = 0; this.readyLen = 1.0; this.slowmo = 0; this.koCam = null; music.setBoost(0); }
+  nextRound() { this.match.startRound(); this.after = null; this.setPositions(false); this.phase = 'ready'; this.pt = 0; this.readyLen = 1.0; this.slowmo = 0; this.koCam = null; music.setBoost(0); }
   go() { this.phase = 'live'; this.match.live = true; this.pt = 0; }
 
   // ---- per frame ----
@@ -94,20 +94,22 @@ export class Stage {
     const m = this.match, o = this.opts; this.pt += real;
     if (this.phase === 'intro' && this.pt > this.introLen) { this.phase = 'ready'; this.pt = 0; this.readyLen = 0.9; this.bodies.forEach(b => b.stopMove()); o.onReady && o.onReady(m.round); }
     if (this.phase === 'ready' && this.pt > this.readyLen) { this.go(); o.onGo && o.onGo(); }
-    if (this.phase === 'over' && this.pt > (m.over && m.over.how === 'off' ? 2.5 : 2.7)) { this.phase = 'wait'; o.onRound(m.over); }
+    if (this.phase === 'over') this.epilogue();
+    if (this.phase === 'over' && this.pt > ((this.after && this.after.at) || 1.9) + 2.0) { this.phase = 'wait'; o.onRound(m.over); }
     m.update(d); this.events();
     m.f.forEach((f, i) => {
       const b = this.bodies[i], other = m.f[1 - i];
       if (b.dropY > 0) { b.dropV += 15 * d; b.dropY -= b.dropV * d; if (b.dropY <= 0) { b.dropY = 0; this.landFx(f.x, b.dropV, b); } }
       const dent = this.arena.bed.at(f.x, 0) * 0.8, y = f.y + (f.grounded ? dent : 0) + (b.dropY || 0);
       b.onBed = f.grounded && !b.dropY && f.alive;
-      if (!b.ragdoll) b.place(f.x, y, 0, f.face);
+      if (!b.ragdoll) b.place(f.x, y, 0, f.face, b.move ? f.face * 0.32 : null);
       const st = f.state === 'ko' || f.state === 'off' ? 'hurt' : b.dropY > 0.05 ? 'air' : f.state === 'idle' ? (!f.grounded ? 'air' : f.teeterT > 0 ? 'teeter' : 'idle') : f.state === 'hurt' && f.whiffed ? 'idle' : f.state;
       const sw = f.sw; b.pWant = sw && sw.sup === 'mega' ? 2.7 : f.state === 'wind' && f.superReady ? 1.25 : sw && sw.sup === 'bomb' && sw.hit ? 0.02 : 1;
-      if (b.pLoose || b.ragdoll) b.pWant = 1;
+      if (b.pLoose || b.ragdoll || (this.phase !== 'live' && this.scale > 0.8)) b.pWant = 1;
       b.update(d, { state: st, charge: f.charge, full: f.charge >= 1, u: sw ? clamp(f.t / sw.dur, 0, 1) : 0, time: f.t, sup: sw && sw.sup, hopV: b.dropY ? -3 : f.vy, vx: b.ragdoll ? 0 : f.vx, vy: b.ragdoll || b.dropY ? 0 : f.vy, tired: 1 - f.frac, lookX: 0.8 * f.face * Math.sign(b.yaw || 1) * (Math.abs(b.yaw) > 0.6 ? 0.5 : 1), lookY: clamp(other.y - f.y, -1, 1) });
       if (sw && sw.sup === 'tornado' && Math.random() < d * 40) this.fx.puff(f.x, f.y + 0.6, 0, 1, 1);
       if (b.ragdoll) { const h = b.pos[P.hip]; if (!b.offDone && h.y < this.arena.floorY + (this.arena.splash ? 0.25 : 0.3) && Math.abs(h.x) > this.arena.W - 0.1) { b.offDone = true; if (this.arena.splash) { this.fx.splash(h.x, this.arena.floorY + 0.02, h.z); sfx('splash'); } else if (this.arena.floorY > -5) { sfx('thud'); this.shake = 0.25; this.fx.puff(h.x, h.y, h.z, 8, 0.7); } } if (this.arena.id === 'truck' && b.offDone) { h.x -= 0; for (const p of b.pos) p.x -= 9 * d; if (b.pGrip) b.pGrip.x -= 9 * d; } }
+      if (b.ragdoll && this.arena.floorY > -1 && !this.arena.splash && this.arena.id !== 'truck') for (const p of b.pos) if (Math.abs(p.x) > 5.9) p.x = 5.9 * Math.sign(p.x);   // walls
       if (b.asleep) { b.zT = (b.zT || 0) - d; if (b.zT < 0) { b.zT = 0.55; b.headTop(v1); this.fx.zzz(v1.x, v1.y, v1.z + 0.2); if (Math.random() < 0.34) sfx('snore'); } }
       if (this.dials[i]) { b.headTop(v1); this.dials[i].update(real, f, v1); }
     });
@@ -157,8 +159,13 @@ export class Stage {
   }
   endRound(e) {
     const w = this.bodies[e.winner], l = this.bodies[1 - e.winner]; this.phase = 'over'; this.pt = 0; if (e.how === 'off') { this.slowmo = 0.55; this.koCam = l; }
-    setTimeout(() => { if (this.match && this.match.over && l) { if (e.how === 'sleep') l.asleep = true; } }, 900);
-    setTimeout(() => { if (this.match && this.match.over && !w.ragdoll) { const f = this.match.f[e.winner]; if (f.alive) { w.play(pick(WIN_MOVES)); w.setMood('happy', 5); this.koCam = w; w.yawT = f.face * 0.45; w.keepYaw = true; } } }, 1000);
+    this.after = { w, l, how: e.how, side: e.winner, slept: false, danced: false };
+  }
+  /** The loser starts to snore, then the winner shows off. */
+  epilogue() {
+    const a = this.after; if (!a) return;
+    if (!a.slept && ((this.pt > 0.9 && a.l.pos[P.hip].y < 0.45) || this.pt > 1.9)) { a.slept = true; a.at = this.pt; if (a.how === 'sleep') { a.l.asleep = true; this.fx.gust(a.l.pos[P.hip].x, 0, 1.2, 0.9); } }
+    if (a.slept && !a.danced && this.pt > a.at + 0.45) { a.danced = true; if (!a.w.ragdoll && this.match.f[a.side].alive) { a.w.play(pick(WIN_MOVES)); a.w.setMood('happy', 5); this.koCam = a.w; } }
   }
 
   // ---- the cat ----
@@ -172,9 +179,9 @@ export class Stage {
   camera(dt) {
     const a = this.cam.aspect, tan = Math.tan(this.cam.fov * Math.PI / 360); let aim = v1.set(0, 0.62, 0), pos = v2, rate = 4; const fit = (w, h) => Math.max(w / 2 / (tan * a), h / 2 / tan);
     if (this.mode === 'fight' && this.match) {
-      const [f, g] = this.match.f, x0 = Math.min(f.x, g.x), x1 = Math.max(f.x, g.x); let mid = clamp((x0 + x1) / 2, -1.6, 1.6), w = clamp(x1 - x0, 1.4, 6) + (a < 1 ? 1.7 : 2.6), h = 3.1 + clamp(Math.max(f.y, g.y), 0, 1.8) * 0.8;
+      const [f, g] = this.match.f, x0 = Math.min(f.x, g.x), x1 = Math.max(f.x, g.x); let mid = clamp((x0 + x1) / 2, -1.6, 1.6), w = clamp(x1 - x0, 1.4, 6) + (a < 1 ? 1.35 : 2.6), h = 3.1 + clamp(Math.max(f.y, g.y), 0, 1.8) * 0.8;
       if (this.phase === 'intro' && this.introLen > 1.5) { const u = this.pt / this.introLen, b = this.bodies[1]; aim.set(b.x * (a < 1 ? 1 : 0.8), 0.85, 0); const D = fit(a < 1 ? 1.7 : 3, 2.5) + 0.6 - u * 0.5; pos.set(b.x + 0.5 - u * 0.9, 1.05 + u * 0.1, D); rate = 5; }
-      else if (this.koCam && (this.phase === 'over' || this.phase === 'wait' || this.slowmo > 0)) { const p = this.koCam.pos[P.hip]; aim.set(clamp(p.x, -4.2, 4.2), clamp(p.y, -0.5, 1.4) + 0.25, 0); const D = fit(a < 1 ? 2.4 : 3.4, 2.8); pos.set(aim.x * 0.82 + Math.sin(this.t * 0.5) * 0.4, aim.y + 0.85, D); rate = 3.2; }
+      else if (this.koCam && (this.phase === 'over' || this.phase === 'wait' || this.slowmo > 0)) { const p = this.koCam.pos[P.hip]; aim.set(clamp(p.x, -5, 5), clamp(p.y, -0.5, 1.4) + 0.25, 0); const D = fit(a < 1 ? 2.4 : 3.4, 2.8); pos.set(aim.x * 0.82 + Math.sin(this.t * 0.5) * 0.4, aim.y + 0.85, D); rate = 4.5; }
       else { const D = fit(w, h) + 0.4; aim.set(mid, 0.62 + (h - 3.1) * 0.35 + (a < 1 ? 0.05 : 0), 0); pos.set(mid * 0.86, 1.28 + D * 0.07, D); }
     } else { const s = this.show || { shift: 0 }, land = a > 1.05; const D = land ? 5.6 : fit(2.5, 3.6); aim.set(land ? s.shift * 1.15 : 0, land ? 0.78 : 0.78 + (s.shift ? -0.55 : 0.02), 0); pos.set(aim.x + Math.sin(this.t * 0.35) * 0.25, 1.25, D); rate = 3; }
     const k = this.camCut ? 1 : 1 - Math.exp(-dt * rate); this.camCut = false; this.camPos.lerp(pos, k); this.camAim.lerp(aim, k);
@@ -182,8 +189,8 @@ export class Stage {
   }
 
   // ---- words that pop out of the action (DOM) ----
-  word(text, x, y, cls = '', big = false) { const n = document.createElement('div'); n.className = `pop ${cls}${big ? ' big' : ''}`; n.innerHTML = `<b>${text}</b>`; n.style.setProperty('--r', `${(Math.random() * 14 - 7).toFixed(1)}deg`); this.layer.appendChild(n); this.pops.push({ n, x, y, t: 0, life: big ? 1.0 : 0.75 }); if (this.pops.length > 9) this.pops.shift().n.remove(); }
-  placeWords(dt) { for (let i = this.pops.length - 1; i >= 0; i--) { const p = this.pops[i]; p.t += dt; if (p.t > p.life) { p.n.remove(); this.pops.splice(i, 1); continue; } v1.set(p.x, p.y + p.t * 0.45, 0.2).project(this.cam); const m = 60, sx = clamp((v1.x * 0.5 + 0.5) * this.w, m, this.w - m), sy = clamp((-v1.y * 0.5 + 0.5) * this.h, 90, this.h - 40); p.n.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; p.n.style.opacity = p.t > p.life - 0.2 ? (p.life - p.t) / 0.2 : 1; } }
+  word(text, x, y, cls = '', big = false) { if (big) this.pops = this.pops.filter(p => { if (p.big) p.n.remove(); return !p.big; }); const n = document.createElement('div'); n.className = `pop ${cls}${big ? ' big' : ''}`; n.innerHTML = `<b>${text}</b>`; n.style.setProperty('--r', `${(Math.random() * 14 - 7).toFixed(1)}deg`); this.layer.appendChild(n); this.pops.push({ n, x, y, big, sub: cls.startsWith('num'), t: 0, life: big ? 1.0 : 0.75 }); if (this.pops.length > 9) this.pops.shift().n.remove(); }
+  placeWords(dt) { for (let i = this.pops.length - 1; i >= 0; i--) { const p = this.pops[i]; p.t += dt; if (p.t > p.life) { p.n.remove(); this.pops.splice(i, 1); continue; } v1.set(p.x, p.y + p.t * 0.45, 0.2).project(this.cam); const m = 60, sx = clamp((v1.x * 0.5 + 0.5) * this.w, m, this.w - m), sy = clamp((-v1.y * 0.5 + 0.5) * this.h, Math.min(150, this.h * 0.27) + (p.sub ? 48 : 0), this.h - 40); p.n.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; p.n.style.opacity = p.t > p.life - 0.2 ? (p.life - p.t) / 0.2 : 1; } }
   screenOf(i) { const b = this.bodies[i]; b.headTop(v1).project(this.cam); return [(v1.x * 0.5 + 0.5) * this.w, (-v1.y * 0.5 + 0.5) * this.h]; }
 }
 void BED_H;

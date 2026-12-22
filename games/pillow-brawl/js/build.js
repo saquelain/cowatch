@@ -134,7 +134,7 @@ export function rbox(w, h, d, r = 0.03, seg = 3) {
     return g;
   });
 }
-export const sph = (r = 1, w = 20, h = 14) => G(`s${r},${w}`, () => new THREE.SphereGeometry(r, w, h));
+export const sph = (r = 1, w = r < 0.06 ? 10 : r < 0.16 ? 14 : 20, h = Math.round(w * 0.7)) => G(`s${r},${w}`, () => new THREE.SphereGeometry(r, w, h));
 export const cyl = (a, b, h, n = 20) => G(`y${a},${b},${h},${n}`, () => new THREE.CylinderGeometry(a, b, h, n));
 export const cone = (r, h, n = 20) => G(`k${r},${h},${n}`, () => new THREE.ConeGeometry(r, h, n));
 export const tor = (R, r, n = 28, arc = Math.PI * 2) => G(`t${R},${r},${n},${arc}`, () => new THREE.TorusGeometry(R, r, 10, n, arc));
