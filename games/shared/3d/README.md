@@ -17,6 +17,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `jet.js` | `createJet()`: a fighter jet whose stick, wheels, canopy, air brake and engine nozzle all work |
 | `pinball.js` | `createPinball()`: a pinball table you can really play. `pinball-play.js` has the ball, the rules and the lamps without any graphics; `pinball-art.js` has the drawings |
 | `tank.js` | `createTank()`: a battle tank with fourteen sprung wheels, tracks that follow them, a steadied gun and an automatic loader |
+| `watch.js` | `createWatch()`: a hand-wound tourbillon wristwatch with true tooth counts from the mainspring to the hands |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -71,6 +72,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Jet | about 510,000 | about 285,000 |
 | Pinball table | about 188,000 | about 105,000 |
 | Tank | about 333,000 | about 182,000 |
+| Watch | about 218,000 | about 166,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -242,6 +244,28 @@ tank.start(); tank.throttle = 0.6; tank.steer = -0.4; tank.fire();
 - events: `start`, `stop`, `shift` (gear), `fire`, `breech` (`'open'` or `'shut'`), `stub`, `ram`, `chain`, `loaded`
 - `hatches` 0 to 1, `lights`, `jolt(pitch, roll)` for a hit, `paint(first, second, third)`
 - sound: `const note = tankSound(Synth.context, Synth.output)`, then `note.set(tank.rpm, load, tank.speed, turret)` every frame, with `load` and `turret` from 0 to 1; `tankSounds(Synth)` has the short ones, all starting with `tank-`
+
+## Watch
+
+```js
+import { createWatch } from '../../shared/3d/watch.js';
+import { watchSound, watchSounds } from '../../shared/3d/sounds.js';
+
+const watch = createWatch({ metal: 'rose', dial: '#0d1a33', name: 'MAINSPRING' });
+scene.add(watch.object);
+watch.now();            // the time of this device
+watch.winding = true;   // while the player holds a button
+```
+
+- built in millimetres, given in metres: 47 mm wide and 49 mm high. Scale the group round it to show it large (the showroom uses 86)
+- `winding = true`: turns the crown and tightens the spring until it is full. `hours` is what is left, 0 to 48; at 0 the watch stops
+- `setting`: -1 to 1 pulls the crown out, stops the balance and turns the hands; 0 pushes it in and the watch goes on
+- `time`: seconds since midnight or noon. `now()` takes the time of the device, `shift(seconds)` moves only the hands
+- `rate`: 1 is real time, about 0.05 shows the escapement, 60 shows the wheels turning. Above 3 the balance is drawn as a blur
+- `paint(metal)`: `steel`, `rose`, `gold` or `black`
+- events: `beat` (six a second), `click`, `full`, `pull`, `push`, `stop`
+- everything follows from the beats counted since `time` was set, so the wheels never drift apart. The cage turns once a minute and its blue arrow shows the seconds
+- sound: `const tick = watchSound(Synth.context, Synth.output)`, then `tick.set(watch.rate, watch.running ? 1 : 0)` every frame; `watchSounds(Synth)` has the short ones, all starting with `watch-`. Below half speed play `watch-tick` for every `beat`
 
 ## Adding a machine
 

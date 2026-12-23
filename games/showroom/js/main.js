@@ -13,12 +13,13 @@ import { createMotorbike } from '../../shared/3d/motorbike.js';
 import { createJet } from '../../shared/3d/jet.js';
 import { createPinball } from '../../shared/3d/pinball.js';
 import { createTank } from '../../shared/3d/tank.js';
-import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds } from '../../shared/3d/sounds.js';
-import { CALM, PHONE, column, cradle, createStage, heap, mount, posts, rollers, treadmill } from './stage.js';
+import { createWatch } from '../../shared/3d/watch.js';
+import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
+import { CALM, PHONE, column, cradle, createStage, heap, mount, posts, rollers, treadmill, watchStand } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); watchSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -212,6 +213,27 @@ const ITEMS = [{
     const m = this.model; if (mode === 'apart' && m.running) { m.stop(); this.go(); } const h = this.high, y0 = m.yaw; m.lights = m.running; this.high += ((this.on && mode !== 'apart' ? 1 : 0) - h) * (1 - Math.exp(-dt * 3)); this.way += m.speed * dt; this.belt.run(m.speed * this.K * dt); this.place(); const on = m.update(dt) || Math.abs(this.high - h) > 0.0005, turret = Math.min(1, Math.abs(m.yaw - y0) / dt / 0.9 + Math.abs(m.aim.y) * 0.4);
     this.gas.say(!m.running ? 'Off' : `${Math.round(Math.abs(m.speed) * 3.6)} km/h`); this.shoot.disabled = !m.loaded || mode === 'apart'; if (sound && (m.rpm > 0 || turret > 0.02) && item === this && !document.hidden && !this.sing && S.context) this.sing = tankSound(S.context, S.output); if (this.sing) this.sing.set(m.rpm, clamp(Math.abs(m.throttle * 18.5 - m.speed) / 5), m.speed, turret, sound ? 0.9 : 0); this.note = this.sing && { set: () => this.sing.set(0, 0, 0, 0, 0) }; if (on) stage.touch(); return on;
   },
+}, {
+  id: 'watch', inner: ['barrel', 'train', 'fixed'], tab: 'Watch', title: 'Tourbillon watch', text: 'It shows your own time. Hold Wind and watch the spring tighten, or turn it over to see the wheels from behind.',
+  views: { whole: { yaw: 0.42, pitch: 0.09, r: 2.55, at: [0, 3.02, 0], fit: 0.8 }, heart: { yaw: 0.36, pitch: 0.16, r: 1.05, at: [0, 2.36, 0.1], fit: 0.85 }, inside: { yaw: 0.5, pitch: 0.12, r: 1.9, at: [0, 3.2, 0], fit: 0.8 }, apart: { yaw: 0.95, pitch: 0.16, r: 3.8, at: [0, 3.05, 0.45], fit: 0.62 } },
+  build() {
+    const m = this.model = createWatch({ detail }), w = this.spin = new THREE.Group(), g = new THREE.Group(); g.scale.setScalar(86); g.position.y = 1.12; g.add(m.object); w.add(g, watchStand(1.12 + 1.9 * 0.086, -4.3 * 0.086)); this.object = new THREE.Group(); this.object.add(w); this.shadow = [3.4, 3]; this.over = false; this.a = 0;
+    m.on('click', () => S.play('watch-click')); m.on('full', () => S.play('watch-full')); m.on('pull', () => S.play('watch-pull')); m.on('push', () => S.play('watch-push')); m.on('beat', () => { if (m.rate < 0.5 && item === this) S.play('watch-tick'); });
+  },
+  clock() { const d = new Date(); return d.getHours() % 12 * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; },
+  leave() { const m = this.model; m.winding = false; m.setting = 0; m.rate = 1; if (this.sing) this.sing.set(0, 0); },
+  onMode(k) { if (k === 'heart' && this.over) this.turn(false); },
+  turn(v) { this.over = v; stage.touch(); },
+  controls() {
+    const m = this.model; m.rate = 1; m.now(); this.fix = this.mine = false; const set = this.set = slider('Set', v => { m.setting = Math.abs(v - 0.5) < 0.05 ? 0 : v * 2 - 1; this.fix = false; this.mine = true; stage.touch(); }), home = () => { set.set(0.5); m.setting = 0; stage.touch(); }; set.classList.add('short', 'mid'); set.set(0.5); set.input.addEventListener('pointerup', home); set.input.addEventListener('blur', home);
+    this.power = meter('Power'); this.power.classList.add('short'); const slow = toggle('Slow motion', false, v => { m.rate = v ? 0.06 : 1; fast.set(false); stage.touch(); }), fast = toggle('Fast', false, v => { m.rate = v ? 60 : 1; slow.set(false); stage.touch(); });
+    const all = [holder('main', 'Wind', v => { m.winding = v; stage.touch(); }), this.power, set, this.flip = button('plain turner', '', () => { S.play('tick'); if (mode === 'heart') { setMode('whole'); this.seg.set('whole'); } this.turn(!this.over); }), this.seg = segment('View', [MODES[0], ['heart', 'Heart'], MODES[1], MODES[2]], mode, setMode), slow, fast, paints('Case', [['Steel', '#c3c7ca'], ['Rose gold', '#d49a7a'], ['Gold', '#dcb263'], ['Black', '#2b2d30']], c => m.paint({ '#c3c7ca': 'steel', '#d49a7a': 'rose', '#dcb263': 'gold', '#2b2d30': 'black' }[c]))]; this.flip.append('Turn', el('em', '', ' over')); this.flip.setAttribute('aria-label', 'Turn over'); return all;
+  },
+  update(dt) {
+    const m = this.model, to = this.over ? Math.PI : 0, a0 = this.a; this.a += (to - a0) * (1 - Math.exp(-dt * 4.2)); if (Math.abs(to - this.a) < 0.001) this.a = to; this.spin.rotation.y = this.a; const d = ((this.clock() - m.time) % 43200 + 64800) % 43200 - 21600; if (!this.mine && m.rate === 1 && m.running && Math.abs(d) > 2) this.fix = true; if (this.fix && m.rate === 1) { const s = clamp(d * 4 * dt, -7200 * dt, 7200 * dt); if (Math.abs(d) < 0.5) { m.now(); this.fix = false; } else m.shift(s); }
+    const on = m.update(dt) || this.a !== a0, t = m.time, h = Math.floor(t / 3600) || 12; this.power.set(m.hours / 48); this.power.say(`${Math.round(m.hours)} h`); this.set.say(`${h}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`);
+    if (sound && m.running && item === this && !document.hidden && !this.sing && S.context) this.sing = watchSound(S.context, S.output); if (this.sing) this.sing.set(m.rate, m.running && sound && item === this ? (mode === 'heart' ? 1 : 0.6) : 0); this.note = this.sing && { set: () => this.sing.set(0, 0) }; if (on) stage.touch(); return on;
+  },
 }];
 
 // ---- parts ----
@@ -224,7 +246,7 @@ stage.onTap(o => { let p = null; for (; o && !p; o = o.parent) p = item.model.pa
 
 // ---- views ----
 let glass = 0, apart = 0;
-function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
+function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'heart' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
   if (want === next) return; document.body.classList.remove('playing'); want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {

@@ -47,6 +47,8 @@ export function createStage(canvas) {
 
 /** A museum mount that holds a small object at height y by its back. */
 export function mount(y, back) { return group(mesh(lathe([[0, 0], [1.05, 0], [1.05, 0.1], [0.98, 0.16], [0, 0.16]], 64), mat('steel'), 0, 0, back - 0.55), mesh(rod(0.11, 0.1, y + 0.2, 28), mat('steel'), 0, 0, back - 0.55), mesh(alongZ(rod(0.16, 0, 0.55, 28)), mat('castDark'), 0, y, back - 0.6), mesh(alongZ(rod(0.55, 0, 0.1, 40)), mat('castDark'), 0, y, back - 0.1)); }
+/** A slim stand that holds a watch by the bar between its lower lugs, at height y and depth z. */
+export function watchStand(y, z) { return group(mesh(lathe([[0, 0], [1.02, 0], [1.05, 0.03], [1.05, 0.1], [1.0, 0.16], [0.3, 0.17], [0.16, 0.22], [0.1, 0.34], [0, 0.34]], 96), mat('steel')), mesh(lathe([[0, 0.3], [0.1, 0.3], [0.075, 0.5], [0.075, y - 0.26], [0.12, y - 0.16], [0, y - 0.16]], 32), mat('polish')), mesh(cut(rect(1.36, 0.13, 0.05), 0.42, 0.03), mat('steel'), 0, y - 0.13, z - 0.14), mesh(cut(rect(1.3, 0.1, 0.04), 0.2, 0.03), mat('rubber'), 0, y - 0.02, z - 0.24), mesh(cut(rect(1.3, 0.12, 0.04), 0.1, 0.03), mat('rubber'), 0, y - 0.01, z + 0.09)); }
 /** A low steel cradle for something heavy. */
 export function cradle(w, l) { return group([-1, 1].flatMap(s => [mesh(cut(rect(0.22, 0.42, 0.05), l, 0.03), mat('castDark'), s * w / 2, 0.21, -l / 2), ...[-1, 1].map(k => mesh(rod(0.12, 0.4, 0.55, 20), mat('rubber'), s * w / 2, 0, k * l * 0.36))]), [-1, 1].map(k => at(mesh(cut(rect(w, 0.2, 0.05), 0.24, 0.03), mat('castDark')), 0, 0.14, k * l * 0.36 - 0.12))); }
 
