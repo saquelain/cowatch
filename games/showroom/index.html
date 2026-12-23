@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machine showroom</title>
+<meta name="claude:search" content="A 3D showroom of working machines, built in code for later games. It holds a V8 engine that runs, revs, turns to glass and comes apart, and a six-pin padlock whose key lifts the pins before it can turn. Turn, zoom, pick a part to read what it does.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/showroom.css">
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="3D model. Drag to turn it, scroll or pinch to zoom, arrow keys also turn it."></canvas>
+<div id="pin" hidden><i></i><b></b></div>
+<header>
+  <nav id="tabs" role="tablist" aria-label="Machines"></nav>
+  <button id="sound" class="round" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
+</header>
+<section id="info" aria-live="polite"><h1></h1><p></p></section>
+<aside id="parts" aria-label="Parts"><h2>Parts</h2><ul></ul></aside>
+<div id="dock" role="group" aria-label="Controls"></div>
+<div id="load"><p>Building the engine</p><div><i></i></div></div>
+<script src="../shared/synth.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -8,6 +8,7 @@ Build a game into an upload-ready zip for CrazyGames (or any HTML5 portal).
 What it does:
   1. Copies games/<game>/ into dist/<game>/ (skipping README.md, marketing/, mixamo/, tools/ and dot-files).
   2. Copies the shared kit files the game uses into dist/<game>/shared/
+     (and whatever those files import from shared/)
      and rewrites "../shared/" to "shared/" in .html/.css/.js files.
   3. Checks that every local <script src> and <link href> in index.html exists.
   4. Writes dist/<game>.zip with index.html at the root.
@@ -65,13 +66,22 @@ def build(game):
             else:
                 shutil.copy2(s, d)
 
-    for rel in sorted(used_shared):
+    done = set()
+    while used_shared - done:
+        rel = min(used_shared - done)
+        done.add(rel)
         s = os.path.join(SHARED, rel)
         if not os.path.exists(s):
             sys.exit(f'{game}: references missing shared file "{rel}"')
         d = os.path.join(out, 'shared', rel)
         os.makedirs(os.path.dirname(d), exist_ok=True)
         shutil.copy2(s, d)
+        if rel.endswith('.js') and '/vendor/' not in rel:  # shared modules may import other shared modules
+            with open(s, encoding='utf-8') as f:
+                for imp in re.findall(r"from '(\.{1,2}/[\w./-]+)'", f.read()):
+                    used_shared.add(os.path.normpath(os.path.join(os.path.dirname(rel), imp)).replace(os.sep, '/'))
+            if rel.startswith('3d/'):
+                used_shared.add('3d/vendor/LICENSE-three.txt')
 
     # check local references in index.html
     with open(os.path.join(out, 'index.html'), encoding='utf-8') as f:

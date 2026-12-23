@@ -9,6 +9,7 @@ no frameworks, no build step during development, no image or sound files needed.
 | Hamster Blast | Launch & upgrade (physics) | [`hamster-blast/`](hamster-blast/) |
 | Hold Still! | 3D stealth comedy (pose to hide) | [`hold-still/`](hold-still/) |
 | Mainspring | Idle / incremental (mechanical watch, 3D) | [`mainspring/`](mainspring/) |
+| Machine showroom | Not a game: 3D machines to reuse ([how](shared/3d/README.md)) | [`showroom/`](showroom/) |
 | Steepfall | 3D downhill ski escape | [`steepfall/`](steepfall/) |
 
 ## Folder layout

@@ -1,0 +1,51 @@
+/* The room: camera, light, floor, picking and highlighting. It knows nothing about the machines on show. */
+import { THREE } from '../../shared/3d/three.js';
+import { mat, setup, studioLight } from '../../shared/3d/studio.js';
+import { cut, group, lathe, mesh, rect, rod, at, alongZ } from '../../shared/3d/shapes.js';
+
+export const PHONE = matchMedia('(pointer: coarse)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function createStage(canvas) {
+  const gl = setup(new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 1, 120), sun = new THREE.DirectionalLight('#fff1dc', 2.3), rim = new THREE.DirectionalLight('#dfe9ff', 0.7), holder = new THREE.Group();
+  scene.environment = studioLight(gl); scene.environmentIntensity = 0.95; sun.position.set(-9, 17, 11); sun.castShadow = true; sun.shadow.mapSize.setScalar(PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 13, bottom: -10, near: 1, far: 50 }); sun.shadow.normalBias = 0.03; sun.shadow.bias = -0.0004; sun.shadow.radius = PHONE ? 3 : 5; rim.position.set(10, 8, -12); scene.add(sun, rim, holder); gl.shadowMap.autoUpdate = false;
+  // floor: only its shadow is seen, so the page's own background shows through
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(26, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.26, color: '#1a2226' })); floor.receiveShadow = true; floor.position.y = -0.36; scene.add(floor);
+  const plinth = group(mesh(lathe([[0, -0.36], [4.55, -0.36], [4.62, -0.3], [4.62, -0.07], [4.55, 0], [0, 0]], 120), new THREE.MeshStandardMaterial({ color: '#84898a', roughness: 0.7 })), mesh(lathe([[4.625, -0.2], [4.64, -0.2], [4.64, -0.15], [4.625, -0.15]], 120), mat('polish'))); scene.add(plinth);
+  const soft = document.createElement('canvas'); soft.width = soft.height = 128; { const x = soft.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(18,22,25,.62)'); g.addColorStop(0.55, 'rgba(18,22,25,.34)'); g.addColorStop(1, 'rgba(18,22,25,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+  const blobs = [[13, 13, -0.35, 0.75], [1, 1, 0.012, 0.9]].map(([w, d, y, o]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(soft), transparent: true, opacity: o, depthWrite: false })); m.position.y = y; scene.add(m); return m; });
+
+  let W = 1, H = 1, free = [0, 0, 1, 1], dirty = true, shadow = true, ratio = Math.min(devicePixelRatio, PHONE ? 1.75 : 2); const top = ratio, now = { yaw: 0.6, pitch: 0.2, r: 6, x: 0, y: 3, z: 0, cx: 0, cy: 0, zoom: 1 }, to = { ...now }; let last = 0, spin = 0, touched = false;
+  const place = () => { const fw = Math.max(60, free[2] - free[0]), fh = Math.max(60, free[3] - free[1]), d = now.r / now.zoom / Math.tan(cam.fov * Math.PI / 360) * H / Math.min(fh, fw * 0.88); now.d = d; cam.position.set(now.x + Math.sin(now.yaw) * Math.cos(now.pitch) * d, now.y + Math.sin(now.pitch) * d, now.z + Math.cos(now.yaw) * Math.cos(now.pitch) * d); cam.lookAt(now.x, now.y, now.z); cam.near = Math.max(0.3, d - 16); cam.far = d + 45; cam.setViewOffset(W, H, -((free[0] + free[2] - W) / 2), -((free[1] + free[3] - H) / 2), W, H); };
+  const resize = () => { W = canvas.clientWidth; H = canvas.clientHeight; cam.aspect = W / H; gl.setPixelRatio(ratio); gl.setSize(W, H, false); dirty = true; };
+
+  // ---- turning and zooming ----
+  const fingers = new Map(); let moved = 0, pinch = 0, tap = null; const turn = (dx, dy) => { to.yaw -= dx; to.pitch = Math.max(-0.12, Math.min(1.35, to.pitch + dy)); touched = true; dirty = true; }, zoom = k => { to.zoom = Math.max(0.7, Math.min(5, to.zoom * k)); touched = true; dirty = true; };
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; canvas.classList.add('hold'); if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); moved = 99; } });
+  canvas.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (fingers.size === 1) { if (moved > 5) turn(dx * 0.0075, dy * 0.006); } else { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom(d / pinch); pinch = d; } });
+  const up = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('hold'); if (e.type === 'pointerup' && moved < 6 && tap) tap(hit(e.clientX, e.clientY)); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.0022)); }, { passive: false });
+  canvas.addEventListener('keydown', e => { const k = { ArrowLeft: [0.14, 0], ArrowRight: [-0.14, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key]; if (k) turn(...k); else if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15); else return; e.preventDefault(); });
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), hit = (x, y) => { const b = canvas.getBoundingClientRect(); v2.set((x - b.left) / W * 2 - 1, 1 - (y - b.top) / H * 2); ray.setFromCamera(v2, cam); const seen = ray.intersectObject(holder, true).find(h => { if (h.object.userData.glow) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; const g = h.object.material.userData.ghost; return !(g && g.value > 0.5); }); return seen ? seen.object : null; };
+
+  // ---- marking one part ----
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#d8202a', transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); let glows = [], beat = 0;
+  const mark = o => { glows.forEach(g => { g.removeFromParent(); if (g.isInstancedMesh) { g.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(16), 16); g.dispose(); } }); glows = []; if (o) o.traverse(m => { if (!m.isMesh || m.material.blending === THREE.AdditiveBlending) return; let g; if (m.isInstancedMesh) { g = new THREE.InstancedMesh(m.geometry, glowMat, m.count); g.instanceMatrix = m.instanceMatrix; g.frustumCulled = false; } else g = new THREE.Mesh(m.geometry, glowMat); g.userData.glow = true; g.renderOrder = 5; glows.push([m, g]); }); glows = glows.map(([m, g]) => { m.add(g); return g; }); beat = o ? 1 : 0; dirty = true; };
+
+  // ---- drawing, only when something changed ----
+  let slowFor = 0, quick = 0; const p = new THREE.Vector3(), api = {
+    gl, scene, holder, get touched() { return touched; }, set touched(v) { touched = v; }, onTap(f) { tap = f; }, touch(withShadow = true) { dirty = true; shadow = shadow || withShadow; }, mark, resize, setFree(...f) { free = f; dirty = true; },
+    /** Moves the camera to a view: { yaw, pitch, r, at: [x, y, z] }. */ view(v, now_ = false) { if (v.yaw !== undefined) { to.yaw = v.yaw; now.yaw += Math.round((to.yaw - now.yaw) / (Math.PI * 2)) * Math.PI * 2; } if (v.pitch !== undefined) to.pitch = v.pitch; if (v.r) to.r = v.r; if (v.at) [to.x, to.y, to.z] = v.at; to.zoom = v.zoom || 1; if (now_) Object.assign(now, to); dirty = true; }, get at() { return to; }, now,
+    ground(w, d) { blobs[1].scale.set(w, 1, d); dirty = shadow = true; }, screen(world) { p.copy(world).project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H, p.z < 1]; },
+    draw(dt, active) {
+      if (!touched && !CALM) to.yaw += dt * 0.09; const e = CALM ? 1 : 1 - Math.exp(-dt * 6.5); let far = 0; for (const k of ['yaw', 'pitch', 'r', 'x', 'y', 'z', 'zoom']) { const d = to[k] - now[k]; far = Math.max(far, Math.abs(d)); now[k] += d * e; }
+      if (beat > 0) { beat = Math.max(0, beat - dt * 0.8); glowMat.opacity = 0.16 + 0.4 * beat * beat; } if (far < 0.0004 && !dirty && !active && beat <= 0) return false;
+      if (active && dt < 0.2) { if (dt > 0.03) { slowFor += dt; quick = 0; } else { quick += dt; slowFor = Math.max(0, slowFor - dt); } if (slowFor > 0.8 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.84); slowFor = 0; resize(); } else if (quick > 9 && ratio < top) { ratio = Math.min(top, ratio * 1.12); quick = 0; resize(); } }
+      place(); gl.shadowMap.needsUpdate = shadow; gl.render(scene, cam); dirty = shadow = false; return true;
+    },
+  };
+  resize(); return api;
+}
+
+/** A museum mount that holds a small object at height y by its back. */
+export function mount(y, back) { return group(mesh(lathe([[0, 0], [1.05, 0], [1.05, 0.1], [0.98, 0.16], [0, 0.16]], 64), mat('steel'), 0, 0, back - 0.55), mesh(rod(0.11, 0.1, y + 0.2, 28), mat('steel'), 0, 0, back - 0.55), mesh(alongZ(rod(0.16, 0, 0.55, 28)), mat('castDark'), 0, y, back - 0.6), mesh(alongZ(rod(0.55, 0, 0.1, 40)), mat('castDark'), 0, y, back - 0.1)); }
+/** A low steel cradle for something heavy. */
+export function cradle(w, l) { return group([-1, 1].flatMap(s => [mesh(cut(rect(0.22, 0.42, 0.05), l, 0.03), mat('castDark'), s * w / 2, 0.21, -l / 2), ...[-1, 1].map(k => mesh(rod(0.12, 0.4, 0.55, 20), mat('rubber'), s * w / 2, 0, k * l * 0.36))]), [-1, 1].map(k => at(mesh(cut(rect(w, 0.2, 0.05), 0.24, 0.03), mat('castDark')), 0, 0.14, k * l * 0.36 - 0.12))); }
