@@ -36,7 +36,7 @@ const ITEMS = [{
   },
 }, {
   id: 'lock', inner: ['spring', 'plug', 'keyPins', 'drivers', 'springs', 'cam', 'balls'], tab: 'Lock', title: 'Padlock', text: 'The key lifts six pins to one line. Only then can it turn, and the shackle springs up.',
-  views: { whole: { yaw: 0.45, pitch: 0.1, r: 4.5, at: [0, 4.75, 0] }, inside: { yaw: 0.2, pitch: 0.06, r: 3.75, at: [0, 6, 0] }, apart: { yaw: 0.3, pitch: 0.12, r: 5.5, at: [-0.7, 5.3, 0] } },
+  views: { whole: { yaw: 0.45, pitch: 0.1, r: 4.95, at: [0, 5.35, 0] }, inside: { yaw: 0.2, pitch: 0.06, r: 4.15, at: [0, 6.2, 0] }, apart: { yaw: 0.3, pitch: 0.12, r: 5.5, at: [-0.7, 5.3, 0] } },
   build() { this.object = new THREE.Group(); this.hang = new THREE.Group(); this.hang.scale.setScalar(LS); this.hang.position.y = LOCKY; this.object.add(this.hang, mount(LOCKY + 1.45, -0.66)); this.shadow = [2.9, 2.9]; this.good = this.make(); this.use(this.good); },
   make(keyCuts) { const m = createLock({ detail, keyCuts }); for (const e of ['pin', 'in', 'out', 'turn', 'pop', 'shut', 'jam']) m.on(e, () => S.play('lock-' + e)); m.on('jam', () => { if (!chosen) say('The cuts are wrong', 'The pins stop at the wrong height and block the plug, so the key cannot turn.'); }); return m; },
   use(m) { if (this.model) this.hang.remove(this.model.object); this.model = m; this.hang.add(m.object); if (this.colour) m.colour(this.colour); },
