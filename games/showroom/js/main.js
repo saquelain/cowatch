@@ -14,12 +14,13 @@ import { createJet } from '../../shared/3d/jet.js';
 import { createPinball } from '../../shared/3d/pinball.js';
 import { createTank } from '../../shared/3d/tank.js';
 import { createWatch } from '../../shared/3d/watch.js';
-import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
-import { CALM, PHONE, column, cradle, createStage, heap, mount, posts, rollers, treadmill, watchStand } from './stage.js';
+import { createTypewriter } from '../../shared/3d/typewriter.js';
+import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, typeSlide, typeSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
+import { CALM, PHONE, column, cradle, createStage, deskPad, heap, mount, posts, rollers, treadmill, watchStand } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); watchSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); watchSounds(S); typeSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -234,6 +235,31 @@ const ITEMS = [{
     const on = m.update(dt) || this.a !== a0, t = m.time, h = Math.floor(t / 3600) || 12; this.power.set(m.hours / 48); this.power.say(`${Math.round(m.hours)} h`); this.set.say(`${h}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`);
     if (sound && m.running && item === this && !document.hidden && !this.sing && S.context) this.sing = watchSound(S.context, S.output); if (this.sing) this.sing.set(m.rate, m.running && sound && item === this ? (mode === 'heart' ? 1 : 0.6) : 0); this.note = this.sing && { set: () => this.sing.set(0, 0) }; if (on) stage.touch(); return on;
   },
+}, {
+  id: 'typewriter', inner: ['links', 'levers', 'escapement', 'drum', 'bell', 'tray'], tab: 'Typewriter', title: 'Typewriter', text: PHONE ? 'Tap its keys to type. Or press Write and watch it write a letter by itself.' : 'Type on your own keyboard, or click its keys. Or press Write and watch it write a letter by itself.',
+  views: { whole: { yaw: 0.42, pitch: 0.34, r: 2.15, at: [0, 1.42, 0.05], fit: 0.86 }, type: { yaw: 0, pitch: 0.7, r: 1.78, at: [0, 1.28, 0.3], fit: 1.2 }, inside: { yaw: -0.62, pitch: 0.3, r: 2.2, at: [0, 1.3, 0.1], fit: 0.9 }, apart: { yaw: 0.6, pitch: 0.24, r: 3.5, at: [0, 2.2, 0.2], fit: 0.72 } },
+  letter: 'Dear visitor,\n\nnobody touched a key, and yet this\nletter writes itself. Every letter\nhas its own steel arm. It swings up,\nhits the ribbon and leaves its ink.\n\nDo you hear the bell? It means the\nline is nearly full.\n\nNow it is your turn. Press any key!\n',
+  build() {
+    const m = this.model = createTypewriter({ detail }), w = this.big = new THREE.Group(), pad = deskPad(4.3, 3.9); w.scale.setScalar(9.6); w.position.y = 0.05; w.add(m.object); this.object = new THREE.Group(); this.object.add(w, pad); this.shadow = [3.7, 3.4]; this.near = m.spots(); this.v = new THREE.Vector3();
+    const heard = { strike: 'strike', space: 'space', bell: 'bell', feed: 'feed', home: 'home', stuck: 'stuck', up: 'up', down: 'down', sheet: 'sheet' }; for (const [e, n] of Object.entries(heard)) m.on(e, () => { if (item === this) S.play('type-' + n); }); m.on('slide', t => { if (item === this) typeSlide(S, Math.min(1.5, t)); });
+    let byTab = false; addEventListener('pointerdown', () => { byTab = false; }, true); addEventListener('keydown', e => {
+      if (e.key === 'Tab') byTab = true; if (item !== this || mode === 'apart' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Shift') { if (!e.repeat) { m.shift(true); stage.touch(); } return; } const a = document.activeElement, press = e.key === ' ' || e.key === 'Enter'; if (press && byTab && a && a.tagName === 'BUTTON') return; const ch = { Enter: '\n', Backspace: '\b' }[e.key] || (e.key.length === 1 ? e.key : ''); if (!ch) return;
+      e.preventDefault(); e.stopPropagation(); this.put(ch); }, true); addEventListener('keyup', e => { if (e.key === 'Shift' && item === this) { m.shift(false); stage.touch(); } }, true); addEventListener('blur', () => m.shift(false));
+    stage.onPress((_, x, y) => { const k = item === this && mode !== 'apart' && this.under(x, y); if (!k) return null; this.tap(k.id); return () => {}; });
+  },
+  /** The key under a finger, or the nearest one if it is close. */
+  under(x, y) { if (Math.cos(stage.now.yaw) < 0.3 || stage.now.pitch < 0.12) return null; const p = k => stage.screen(this.model.object.localToWorld(this.v.copy(k.at))), a = p(this.near.find(k => k.id === 'q')), b = p(this.near.find(k => k.id === 'w')); let best = null, d = Math.max(9, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.72); for (const k of this.near) { const s = p(k), q = Math.hypot(s[0] - x, s[1] - y); if (q < d) { d = q; best = k; } } return best; },
+  tap(id) { const m = this.model; if (id === 'lock') { this.caps = m.lock(); S.play(this.caps ? 'type-up' : 'type-down'); stage.touch(); return; } if (id === 'shiftL' || id === 'shiftR') { this.once = !this.once; m.shift(this.once); stage.touch(); return; } if (id === 'space') return this.put(' '); if (id === 'back') return this.put('\b'); const c = m.check.keys.find(k => k.id === id).c; this.put(this.once || this.caps ? c.up : c.low); if (this.once) { this.once = false; m.shift(false); } },
+  put(ch) { const m = this.model; if (m.writing) m.stop(); stage.touched = true; if (chosen) choose(null, false); if (m.type(ch) && ch === '\b') S.play('type-back'); stage.touch(); },
+  leave() { this.model.stop(); this.model.shift(false); this.once = false; },
+  onMode(k) { if (k === 'apart') this.model.stop(); },
+  controls() {
+    const m = this.model; m.rate = 1; const go = button('main', 'Write', () => { S.play('tick'); if (m.writing) m.stop(); else { if (mode === 'apart') { setMode('whole'); this.seg.set('whole'); } if (m.line + 11 > 23 || m.col > 0) m.sheet(); m.write(this.letter); } stage.touch(); }); go.style.minWidth = '92px'; this.label = () => { const t = m.writing ? 'Stop' : 'Write'; if (go.textContent !== t) { go.textContent = t; go.classList.toggle('on', m.writing); } this.ret.classList.toggle('on', m.full); };
+    const fresh = button('plain', 'New', () => { m.stop(); m.sheet(); stage.touch(); }); fresh.append(el('em', '', ' sheet')); fresh.setAttribute('aria-label', 'New sheet'); this.ret = button('plain typer', 'Return', () => { this.put('\n'); }); return [go, this.ret, fresh, this.seg = segment('View', [MODES[0], ['type', 'Type'], MODES[1], MODES[2]], mode, setMode), toggle('Red ink', m.ink === 'red', v => { m.ink = v ? 'red' : 'black'; }), toggle('Slow motion', false, v => { m.rate = v ? 0.07 : 1; }), paints('Paint', [['Black', '#17181b'], ['Green', '#1c4438'], ['Wine red', '#56121c'], ['Cream', '#d9cfb8']], c => m.paint(c))];
+  },
+  update(dt) {
+    const m = this.model, on = m.update(dt); this.label(); if (!chosen) { const t = m.full ? (PHONE ? 'The line is full. Press Return and the carriage runs back.' : 'The line is full. Press Return or Enter and the carriage runs back.') : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } if (on) stage.touch(); return on;
+  },
 }];
 
 // ---- parts ----
@@ -246,7 +272,7 @@ stage.onTap(o => { let p = null; for (; o && !p; o = o.parent) p = item.model.pa
 
 // ---- views ----
 let glass = 0, apart = 0;
-function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'heart' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
+function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'heart' || k === 'type' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
   if (want === next) return; document.body.classList.remove('playing'); want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {

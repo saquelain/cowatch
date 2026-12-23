@@ -17,6 +17,7 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Pinball table: play it with the arrow keys and the space bar, the buttons, or taps on the table; table view, see inside, apart, paint. It plays by itself when nobody does
 - Tank: start, speed, aim, fire, bumps, hatches; track view, see inside, apart, paint
 - Watch: wind, set the hands, turn over, slow motion, fast; close view of the balance, see inside, apart, case metal. It shows the time of the visitor's device until they set it
+- Typewriter: type on the keyboard or tap its keys, write a letter by itself, return, new sheet, red ink, slow motion; view from the chair, see inside, apart, paint. The ink uses the font Special Elite (Apache 2.0, licence in `assets/fonts`)
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 

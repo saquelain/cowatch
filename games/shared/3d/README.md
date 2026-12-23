@@ -18,6 +18,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `pinball.js` | `createPinball()`: a pinball table you can really play. `pinball-play.js` has the ball, the rules and the lamps without any graphics; `pinball-art.js` has the drawings |
 | `tank.js` | `createTank()`: a battle tank with fourteen sprung wheels, tracks that follow them, a steadied gun and an automatic loader |
 | `watch.js` | `createWatch()`: a hand-wound tourbillon wristwatch with true tooth counts from the mainspring to the hands |
+| `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -73,6 +74,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Pinball table | about 188,000 | about 105,000 |
 | Tank | about 333,000 | about 182,000 |
 | Watch | about 218,000 | about 166,000 |
+| Typewriter | about 154,000 | about 116,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -266,6 +268,27 @@ watch.winding = true;   // while the player holds a button
 - events: `beat` (six a second), `click`, `full`, `pull`, `push`, `stop`
 - everything follows from the beats counted since `time` was set, so the wheels never drift apart. The cage turns once a minute and its blue arrow shows the seconds
 - sound: `const tick = watchSound(Synth.context, Synth.output)`, then `tick.set(watch.rate, watch.running ? 1 : 0)` every frame; `watchSounds(Synth)` has the short ones, all starting with `watch-`. Below half speed play `watch-tick` for every `beat`
+
+## Typewriter
+
+```js
+import { createTypewriter } from '../../shared/3d/typewriter.js';
+import { typeSlide, typeSounds } from '../../shared/3d/sounds.js';
+
+const tw = createTypewriter({ paint: '#17181b', name: 'LARKSPUR' });
+tw.type('a'); tw.type('A'); tw.enter(); tw.back(); tw.sheet();
+tw.write('Dear visitor,\nthis types itself.');   // stop() ends it
+```
+
+- `type(sign)`: every sign on a US keyboard except ``[ ] { } \ | ` ~``; it returns `false` for those. `'\n'` returns the carriage, `'\b'` steps back without rubbing anything out. Signs wait their turn, so any typing speed works
+- 36 signs a line and 23 lines a sheet. The bell rings six signs before the end; at the end the machine locks (`full`) until `enter()`. A full sheet is changed by itself
+- `lines`: the text on the sheet; `line`, `col`, `busy`, `writing`
+- `shift(true)` lifts the carriage and `lock()` turns Shift Lock on or off. Signs that need the carriage up lift it by themselves
+- `ink`: `black` or `red`. `rate`: 1 is real speed, 0.07 shows an arm on its way
+- `spots()`: the middle of every key top, for taps. Turn the points into the scene with `tw.object.localToWorld`
+- the ink font is `font`; load `Special Elite` in the page's css (the showroom has the file), otherwise Courier is used
+- events: `strike` (with the sign), `key`, `space`, `step`, `bell`, `end`, `stuck`, `return`, `feed`, `slide` (with its seconds), `home`, `up`, `down`, `sheet`, `fresh`, `done`
+- sound: `typeSounds(Synth)` has the short ones, all starting with `type-`; `typeSlide(Synth, seconds)` is the carriage running back
 
 ## Adding a machine
 

@@ -127,3 +127,17 @@ export const watchSounds = S => S.define({
   'watch-click': { minGap: 34, play() { const k = 0.94 + Math.random() * 0.12; S.noise(0.014, { vol: 0.68, from: 6500 * k, to: 1800 }); S.tone(2300 * k, 0.022, { type: 'triangle', vol: 0.26, slide: 1500 }); } },
   'watch-full'() { S.noise(0.03, { vol: 0.6, from: 2400, to: 400 }); S.tone(330, 0.09, { type: 'triangle', vol: 0.4, slide: 210 }); }, 'watch-pull'() { S.noise(0.02, { vol: 0.7, from: 5200, to: 1200 }); S.tone(900, 0.04, { type: 'triangle', vol: 0.32, slide: 1300 }); }, 'watch-push'() { S.noise(0.025, { vol: 0.8, from: 3600, to: 700 }); S.tone(1100, 0.05, { type: 'triangle', vol: 0.36, slide: 600 }); },
 });
+
+/** A typewriter's sounds: typeSounds(Synth), then play 'type-strike', 'type-space', 'type-bell', 'type-feed', 'type-home', 'type-stuck', 'type-up', 'type-down', 'type-back' and 'type-sheet'. typeSlide(Synth, seconds) is the carriage running back. */
+export const typeSounds = S => S.define({
+  'type-strike'() { const k = 0.93 + Math.random() * 0.14; S.noise(0.012, { vol: 0.5, from: 9000, to: 3200 }); S.noise(0.045, { vol: 0.62, from: 3600 * k, to: 420 }); S.tone(196 * k, 0.07, { type: 'triangle', vol: 0.34, slide: 96 }); S.tone(1480 * k, 0.03, { type: 'triangle', vol: 0.09, slide: 900 }); S.noise(0.014, { vol: 0.2, from: 5200, to: 1700, when: 0.045 }); S.tone(2500 * k, 0.03, { type: 'triangle', vol: 0.05, slide: 1900, when: 0.044 }); },
+  'type-space'() { S.noise(0.05, { vol: 0.42, from: 1300, to: 240 }); S.tone(150, 0.07, { type: 'triangle', vol: 0.26, slide: 92 }); S.noise(0.014, { vol: 0.24, from: 5200, to: 1700, when: 0.03 }); },
+  'type-back'() { S.noise(0.03, { vol: 0.34, from: 2600, to: 500 }); S.noise(0.014, { vol: 0.26, from: 5600, to: 1900, when: 0.05 }); },
+  'type-bell'() { for (const [f, v, d] of [[2180, 0.24, 1.7], [4390, 0.1, 0.9], [5930, 0.07, 0.5], [2193, 0.12, 1.5]]) S.tone(f, d, { vol: v }); S.noise(0.01, { vol: 0.3, from: 9000, to: 4000 }); },
+  'type-feed'() { for (const w of [0, 0.045]) { S.noise(0.016, { vol: 0.4, from: 4600, to: 1200, when: w }); S.tone(1250, 0.025, { type: 'triangle', vol: 0.1, slide: 800, when: w }); } },
+  'type-home'() { S.noise(0.07, { vol: 0.7, from: 1500, to: 160 }); S.tone(118, 0.16, { type: 'triangle', vol: 0.5, slide: 58 }); S.tone(760, 0.05, { type: 'triangle', vol: 0.12, slide: 420 }); },
+  'type-stuck': { minGap: 50, play() { S.noise(0.05, { vol: 0.42, from: 900, to: 160 }); S.tone(130, 0.06, { type: 'triangle', vol: 0.3, slide: 88 }); } },
+  'type-up': { minGap: 60, play() { S.noise(0.04, { vol: 0.34, from: 1500, to: 260 }); S.tone(210, 0.06, { type: 'triangle', vol: 0.2, slide: 150 }); } }, 'type-down': { minGap: 60, play() { S.noise(0.05, { vol: 0.4, from: 1100, to: 180 }); S.tone(150, 0.08, { type: 'triangle', vol: 0.28, slide: 84 }); } },
+  'type-sheet'() { S.noise(0.5, { vol: 0.2, from: 2400, to: 5200, type: 'highpass' }); for (let i = 0; i < 16; i++) S.noise(0.012, { vol: 0.26, from: 4800, to: 1500, when: i * i * 0.0021 }); for (let i = 0; i < 12; i++) S.noise(0.014, { vol: 0.26, from: 4300, to: 1300, when: 0.68 + i * 0.045 }); },
+});
+export function typeSlide(S, len) { if (S.silent) return; const n = Math.max(2, Math.round(len * 46)); S.noise(len, { vol: 0.16, from: 900, to: 2600 }); for (let i = 0; i < n; i++) S.noise(0.01, { vol: 0.2, from: 5200, to: 2000, when: len * Math.sqrt(i / n) }); }
