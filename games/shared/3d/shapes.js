@@ -3,7 +3,7 @@ import { THREE } from './three.js';
 export const TAU = Math.PI * 2, V2 = (x, y) => new THREE.Vector2(x, y), V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k), rad = d => d * Math.PI / 180;
 
 export const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m; };
-export const group = (...a) => { const g = new THREE.Group(); a.flat(4).forEach(m => m && g.add(m)); return g; };
+export const group = (...a) => { const g = new THREE.Group(); a.flat(Infinity).forEach(m => m && g.add(m)); return g; };
 export const at = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
 
 /** Smooth over soft bends, sharp at real edges: what makes a part look machined. */

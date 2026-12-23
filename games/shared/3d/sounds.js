@@ -24,6 +24,24 @@ export const rifleSounds = S => S.define({
   'rifle-bolt'() { for (const t of [0, 0.19]) { S.noise(0.045, { vol: 0.45, from: 4600, to: 600, when: t }); S.tone(1500, 0.05, { type: 'triangle', vol: 0.05, when: t, slide: 700 }); } }, 'rifle-ready'() { S.tone(260, 0.5, { type: 'triangle', vol: 0.09, slide: 1050 }); S.tone(1570, 0.1, { vol: 0.05, when: 0.42 }); },
 });
 
+/** A safe: safeSounds(Synth), then for each event e: safe.on(e, () => Synth.play('safe-' + e)). */
+export const safeSounds = S => S.define({
+  'safe-tick': { minGap: 28, play() { S.tone(1750 + Math.random() * 160, 0.018, { type: 'triangle', vol: 0.05 }); S.noise(0.012, { vol: 0.05, from: 6000, to: 2600, type: 'highpass' }); } }, 'safe-pick': { minGap: 60, play() { S.noise(0.03, { vol: 0.24, from: 2600, to: 700 }); S.tone(520, 0.05, { type: 'triangle', vol: 0.12, slide: 330 }); } },
+  'safe-drop'() { S.noise(0.05, { vol: 0.5, from: 3000, to: 400 }); S.tone(300, 0.1, { type: 'triangle', vol: 0.28, slide: 130 }); S.tone(2350, 0.3, { vol: 0.025, when: 0.01 }); }, 'safe-lift'() { S.noise(0.03, { vol: 0.2, from: 2400, to: 600 }); },
+  'safe-bolts'() { S.noise(0.07, { vol: 0.7, from: 2600, to: 200 }); S.tone(120, 0.2, { type: 'triangle', vol: 0.45, slide: 52 }); S.tone(1480, 0.4, { vol: 0.025 }); }, 'safe-shot'() { S.noise(0.08, { vol: 0.8, from: 2200, to: 160 }); S.tone(100, 0.24, { type: 'triangle', vol: 0.5, slide: 44 }); },
+  'safe-jam'() { for (const t of [0, 0.11, 0.21]) { S.noise(0.04, { vol: 0.45, from: 1700, to: 260, when: t }); S.tone(170, 0.06, { type: 'triangle', vol: 0.25, when: t, slide: 95 }); } }, 'safe-door'() { S.tone(74, 1.1, { type: 'triangle', vol: 0.12, slide: 58 }); S.noise(1, { vol: 0.05, from: 500, to: 200 }); }, 'safe-shut'() { S.noise(0.1, { vol: 0.9, from: 1300, to: 90 }); S.tone(78, 0.36, { type: 'triangle', vol: 0.6, slide: 36 }); },
+});
+
+/** An excavator: 'digger-bite' and 'digger-dump' for its events 'bite' and 'dump', 'digger-stop' when a ram reaches its end. Its diesel can use engineSound at 800 to 1400 rpm. */
+export const diggerSounds = S => S.define({
+  'digger-bite'() { S.noise(0.9, { vol: 0.34, from: 900, to: 180 }); S.noise(0.12, { vol: 0.4, from: 2600, to: 300 }); S.tone(70, 0.4, { type: 'triangle', vol: 0.3, slide: 40 }); }, 'digger-dump'() { for (let i = 0; i < 7; i++) { S.noise(0.12, { vol: 0.16 + Math.random() * 0.16, from: 1100, to: 140, when: i * 0.075 + Math.random() * 0.04 }); S.tone(95 + Math.random() * 40, 0.1, { type: 'triangle', vol: 0.12, slide: 50, when: i * 0.08 }); } },
+  'digger-stop': { minGap: 300, play() { S.noise(0.05, { vol: 0.4, from: 1500, to: 200 }); S.tone(110, 0.14, { type: 'triangle', vol: 0.3, slide: 55 }); } },
+});
+
+/** Steam: locoSounds(Synth), then loco.on('chuff', v => locoChuff(Synth, v)) and loco.on('whistle', () => Synth.play('loco-whistle')). */
+export const locoSounds = S => S.define({ 'loco-whistle': { minGap: 700, play() { for (const [f, v] of [[587, 0.075], [698, 0.065], [880, 0.05]]) { S.tone(f * 0.94, 0.12, { type: 'triangle', vol: v, slide: f }); S.tone(f, 1.15, { type: 'triangle', vol: v, when: 0.09 }); S.tone(f * 2.01, 1, { vol: v * 0.2, when: 0.09 }); } S.noise(1.25, { vol: 0.07, from: 5200, to: 3000, type: 'bandpass' }); } } });
+export function locoChuff(S, speed = 1) { const k = Math.min(1, speed / 14), n = 0.3 - k * 0.19; S.noise(n, { vol: 0.5 - k * 0.2, from: 1500 + k * 900, to: 240 }); S.noise(0.05, { vol: 0.16, from: 4200, to: 1500, type: 'bandpass' }); S.tone(92, n * 0.6, { type: 'triangle', vol: 0.24 - k * 0.1, slide: 48 }); }
+
 /** Clicks for a lock: lockSounds(Synth) defines them, then lock.on('pin', () => Synth.play('lock-pin')) and so on. */
 export const lockSounds = S => S.define({
   'lock-pin': { minGap: 25, play() { S.tone(2600 + Math.random() * 500, 0.03, { type: 'triangle', vol: 0.09 }); S.noise(0.02, { vol: 0.14, from: 7000, to: 3000, type: 'highpass' }); } },

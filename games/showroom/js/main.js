@@ -5,12 +5,15 @@ import { createLock } from '../../shared/3d/lock.js';
 import { createRobot } from '../../shared/3d/robot.js';
 import { createRifle } from '../../shared/3d/rifle.js';
 import { createRacer } from '../../shared/3d/racer.js';
-import { engineSound, lockSounds, rifleSounds, robotSounds } from '../../shared/3d/sounds.js';
-import { CALM, PHONE, cradle, createStage, mount, posts, treadmill } from './stage.js';
+import { createSafe } from '../../shared/3d/safe.js';
+import { createExcavator } from '../../shared/3d/excavator.js';
+import { createLocomotive } from '../../shared/3d/locomotive.js';
+import { diggerSounds, engineSound, lockSounds, locoChuff, locoSounds, rifleSounds, robotSounds, safeSounds } from '../../shared/3d/sounds.js';
+import { CALM, PHONE, cradle, createStage, heap, mount, posts, rollers, treadmill } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -22,6 +25,8 @@ const meter = label => { const w = el('div', 'slide meter'), o = el('output'), b
 const starter = m => { const b = button('main', 'Start', () => { if (m.running) m.stop(); else { S.play('starter'); b.disabled = true; setTimeout(() => { m.start(); b.disabled = false; label(); b.focus({ preventScroll: true }); }, 480); } label(); }), label = () => { b.textContent = m.running ? 'Stop' : 'Start'; b.classList.toggle('on', m.running); }; label(); return b; };
 /** The engine note of an item, heard only while it is on show. */
 const hum = (it, rpm, throttle, slow) => { if (sound && rpm > 0 && item === it && !document.hidden && !it.note && S.context) it.note = engineSound(S.context, S.output); if (it.note) it.note.set(item === it && sound ? rpm : 0, throttle, slow < 1 ? 0 : 0.9); };
+/** A button that works for as long as it is held down. */
+const holder = (cls, text, f) => { const b = button(cls, text), set = v => { if (b.held === v) return; b.held = v; b.classList.toggle('on', v); f(v); }; b.held = false; b.onclick = null; b.onpointerdown = e => { if (e.button === 0) { b.setPointerCapture(e.pointerId); set(true); } }; b.onpointerup = b.onpointercancel = b.onblur = () => set(false); b.oncontextmenu = e => e.preventDefault(); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(true); } }; b.onkeyup = () => set(false); return b; };
 const MODES = [['whole', 'Whole'], ['inside', 'See inside'], ['apart', 'Apart']];
 
 // ---- the machines ----
@@ -79,6 +84,45 @@ const ITEMS = [{
     return [starter(m), this.gas, steer, this.seg = segment('View', MODES, mode, setMode), paints('Body colour', [['Green', '#0d3b2a'], ['Red', '#9c1016'], ['Blue', '#123a78'], ['Silver', '#a9adb0']], c => m.paint(c))];
   },
   update(dt) { const m = this.model, was = m.steer; m.brake = !m.running ? 0.8 : m.throttle < 0.02 ? 0.35 : 0; const on = m.update(dt); this.gas.say(!m.running ? 'Off' : m.speed < 0.3 ? 'Idling' : `${Math.round(m.speed * 3.6)} km/h, gear ${m.gear}`); hum(this, m.rpm, m.engine.throttle, 1); if (was !== this.seen) { this.seen = was; this.turning = 1; } if (this.turning > 0) { this.turning -= dt; stage.touch(); } return on; },
+}, {
+  id: 'safe', inner: ['lock', 'bolts'], tab: 'Safe', title: 'Bank safe', text: 'The code is 32 left, 71 right, 15 left, then right until it stops. Turn the dial yourself, or press Open and watch.',
+  views: { whole: { yaw: -0.3, pitch: 0.1, r: 4.15, at: [0, 3.45, 0.4] }, inside: { yaw: 0.3, pitch: 0.08, r: 3.5, at: [0, 3.5, 1] }, apart: { yaw: 0.85, pitch: 0.14, r: 5.2, at: [0, 3.5, 2.6] } },
+  build() { const m = this.model = createSafe({ detail }), w = new THREE.Group(); w.scale.setScalar(8); w.add(m.object); w.position.z = -0.4; this.object = new THREE.Group(); this.object.add(w); this.shadow = [7.4, 7.4]; for (const e of ['tick', 'pick', 'drop', 'lift', 'jam', 'bolts', 'shot', 'door', 'shut']) m.on(e, () => S.play('safe-' + e)); m.on('jam', () => { if (!chosen && item === this) say('Still locked', 'The notches in the three wheels are not in line, so the handle cannot pull the bolts back.'); }); m.on('done', () => this.label && this.label()); const look = v => { if (item === this && mode === 'whole' && !chosen) { stage.touched = true; stage.view(v); } }; m.on('door', () => look({ yaw: -0.62, pitch: 0.1, r: 4.7, at: [0.9, 3.4, 0.9], fit: 0.8 })); m.on('shut', () => look(this.views.whole)); this.way = 0; this.fast = 0; },
+  leave() { this.way = 0; },
+  controls() {
+    const m = this.model, go = button('main', 'Open', () => { if (m.busy) return; if (m.door > 0) m.close(); else { if (!chosen) say(this.title, this.text); if (this.bad && m.unlocked) m.turn(1); m.open(this.bad ? [58, 9, 40] : undefined); } this.label(); stage.touch(); }); this.label = () => { go.textContent = m.door > 0 ? 'Close' : 'Open'; go.classList.toggle('on', m.door > 0); go.disabled = m.busy; }; this.label();
+    this.num = meter('Dial'); this.num.classList.add('short'); const l = this.left = holder('plain', 'Left', v => { this.way = v ? 1 : 0; this.fast = 0; stage.touch(); }), r = this.right = holder('plain', 'Right', v => { this.way = v ? -1 : 0; this.fast = 0; stage.touch(); });
+    return [go, l, this.num, r, this.seg = segment('View', MODES, mode, setMode), segment('Code', [['good', 'Right code'], ['bad', 'Wrong code']], this.bad ? 'bad' : 'good', k => { this.bad = k === 'bad'; if (!chosen) say(this.title, this.text); }), paints('Body colour', [['Blue', '#1d2935'], ['Green', '#1c3a2c'], ['Grey', '#5b6064'], ['Red', '#6a1216']], c => m.paint(c))];
+  },
+  update(dt) {
+    const m = this.model; if (this.way && !m.busy && m.handle === 0) { this.fast += dt; m.turn(this.way * dt * Math.min(110, 5 + Math.max(0, this.fast - 0.35) * 55)); } const on = m.update(dt) || this.way !== 0, n = Math.floor(m.dial + 0.02) % 100, shut = m.busy || m.handle > 0; this.num.set(m.dial / 100); this.num.say(String(n)); this.left.disabled = this.right.disabled = shut; if (this.was !== m.busy) { this.was = m.busy; this.label(); } if (on) stage.touch(); return on;
+  },
+}, {
+  id: 'excavator', inner: ['works'], tab: 'Excavator', title: 'Excavator', text: 'Hydraulic rams move the arm from pin to pin. Press Dig to move the heap, one bucket at a time.',
+  views: { whole: { yaw: 1.0, pitch: 0.17, r: 3.5, at: [0.3, 2.3, 0.4], fit: 0.74 }, inside: { yaw: 1.15, pitch: 0.14, r: 3.4, at: [0, 2.3, 0.3], fit: 0.62 }, apart: { yaw: 1.05, pitch: 0.18, r: 4.4, at: [0, 3, 0.6], fit: 0.62 } },
+  build() {
+    const m = this.model = createExcavator({ detail }), w = new THREE.Group(), K = 0.8, Z = -1.15, A = 0.1, B = 1.35, D = 4.8; this.belt = treadmill(2.5, 3.7); this.belt.object.position.z = Z; w.scale.setScalar(K); w.position.set(0, 0.42, Z); w.add(m.object); this.object = new THREE.Group(); this.heaps = [A, B].map((a, i) => { const h = heap(1.12, 0.95, i + 2); h.object.position.set(Math.sin(a) * D * K, 0, Z + Math.cos(a) * D * K); this.object.add(h.object); return h; }); this.object.add(w, this.belt.object); this.shadow = [6, 7]; this.at = [A, B]; this.D = D; this.full = [1, 0]; this.aim = null; this.rev = 0;
+    m.on('bite', () => S.play('digger-bite')); m.on('stop', () => S.play('digger-stop')); this.fill();
+  },
+  fill() { this.heaps.forEach((h, i) => h.fill(this.full[i])); },
+  dig() { const m = this.model; if (m.busy) return; if (this.full[0] < 0.02) this.from = 1; else if (this.full[1] < 0.02) this.from = 0; this.from = this.from || 0; this.aim = null; m.dig({ at: this.at[this.from], to: this.at[1 - this.from], distance: this.D }); },
+  controls() {
+    const m = this.model, L = m.limits.boom, turn = this.turn = slider('Turn', v => { this.aim = this.aim || { swing: m.angles.swing, boom: m.angles.boom }; this.aim.swing = (0.5 - v) * 5; stage.touch(); }), arm = this.arm = slider('Arm', v => { this.aim = this.aim || { swing: m.angles.swing, boom: m.angles.boom }; this.aim.boom = -0.12 + v * (L[1] + 0.12); stage.touch(); }); turn.classList.add('mid'); this.low = L;
+    this.dug = button('main', 'Dig', () => { this.dig(); stage.touch(); }); return [this.dug, turn, arm, this.seg = segment('View', MODES, mode, setMode), toggle('Tracks turning', this.rolls, v => { this.rolls = v; m.left = m.right = v ? 1 : 0; stage.touch(); }), paints('Body colour', [['Yellow', '#e2a10d'], ['Orange', '#d4560f'], ['White', '#d3d6d6'], ['Green', '#3f6b34']], c => m.paint(c))];
+  },
+  update(dt) {
+    const m = this.model, was = m.load; for (const k of ['swing', 'boom']) m.levers[k] = this.aim && !m.busy ? clamp((this.aim[k] - m.angles[k]) * 5, -1, 1) * (Math.abs(this.aim[k] - m.angles[k]) > 0.004) : 0; const on = m.update(dt), d = m.load - was; if (d && this.from !== undefined) { const i = d > 0 ? this.from : 1 - this.from; this.full[i] = clamp(this.full[i] - d / 3); if (d < 0 && !this.spill) S.play('digger-dump'); this.fill(); } this.spill = d < 0;
+    const pace = m.pace || 0; this.belt.run(pace * 0.8 * dt); if (!this.turn.held()) this.turn.set(clamp(0.5 - m.angles.swing / 5)); if (!this.arm.held()) this.arm.set(clamp((m.angles.boom + 0.12) / (this.low[1] + 0.12))); this.turn.say(Math.round(-m.angles.swing * 57.3) + '°'); this.arm.say(`${Math.max(0, m.teeth.y / 0.8 - 0.52).toFixed(1)} m up`); this.dug.disabled = m.busy;
+    this.idle = on ? 0 : (this.idle || 0) + dt; this.rev += ((this.idle < 1.2 ? (on ? 1350 : 850) : 0) - this.rev) * Math.min(1, dt * 2.5); hum(this, this.rev > 300 ? this.rev : 0, on ? 0.35 : 0.05, 1); if (on) stage.touch(); return on;
+  },
+}, {
+  id: 'locomotive', inner: ['inside'], tab: 'Locomotive', title: 'Steam locomotive', text: 'Two pistons turn six wheels through the rods. Open the steam and watch the valve gear keep time.',
+  views: { whole: { yaw: 0.85, pitch: 0.12, r: 2.75, at: [0, 2.1, 0.1], fit: 0.53 }, inside: { yaw: 1.25, pitch: 0.08, r: 2.6, at: [0, 1.95, 0], fit: 0.52 }, apart: { yaw: 0.95, pitch: 0.17, r: 4, at: [0, 2.9, 0], fit: 0.55 } },
+  build() { const m = this.model = createLocomotive({ detail }), w = new THREE.Group(); this.rig = rollers([[3.36, 0.42], [1.7, 0.72], [0.1, 0.72], [-1.5, 0.72], [-3.3, 0.42]]); w.scale.setScalar(0.9); w.position.y = 0.36; w.add(m.object, this.rig.object); this.object = new THREE.Group(); this.object.add(w); this.shadow = [4.6, 11]; m.on('chuff', v => { if (item === this && sound) locoChuff(S, v * m.slow); }); m.on('whistle', () => S.play('loco-whistle')); },
+  controls() {
+    const m = this.model; this.gas = slider('Steam', v => { m.regulator = v; stage.touch(); }); this.gas.set(m.regulator); return [button('main', 'Whistle', () => { m.whistle(); stage.touch(); }), this.gas, this.seg = segment('View', MODES, mode, setMode), toggle('Reverse', m.reverser < 0, v => { m.reverser = v ? -1 : 1; }), toggle('Slow motion', m.slow < 1, v => { m.slow = v ? 0.12 : 1; }), paints('Body colour', [['Crimson', '#5c0f14'], ['Green', '#12381f'], ['Blue', '#143a63'], ['Black', '#141618']], c => m.paint(c))];
+  },
+  update(dt) { const m = this.model; m.brake = m.regulator < 0.02 ? 0.7 : m.speed * m.reverser < -0.05 ? 1 : 0; const on = m.update(dt); this.rig.run(m.speed * m.slow * dt); this.gas.say(Math.abs(m.speed) < 0.05 ? 'Standing' : `${Math.round(Math.abs(m.speed) * 3.6)} km/h`); if (on) stage.touch(); return on; },
 }];
 
 // ---- parts ----
@@ -94,12 +138,12 @@ let glass = 0, apart = 0;
 function setMode(k) { mode = k; const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
-  if (want === next) return; want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => b.setAttribute('aria-selected', b.dataset.id === next.id)); const swap = () => {
+  if (want === next) return; want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {
     if (item) { stage.mark(null); stage.holder.remove(item.object); item.model.look(0); item.model.explode(0); if (item.note) item.note.set(0); } if (!next.model) next.build(); $('#wait').hidden = true; item = next; chosen = null; pin.hidden = true; mode = 'whole'; glass = apart = 0; stage.holder.add(item.object); item.model.look(0); item.model.explode(0); stage.ground(...item.shadow);
     const list = button('list', 'Parts', () => sheet(!$('#parts').classList.contains('open'))); list.setAttribute('aria-expanded', false); dock.replaceChildren(...item.controls(), list); $('#info').classList.remove('part'); say(item.title, item.text); listParts(); layout(); const v = item.views.whole; stage.touched = false; stage.view({ ...v, yaw: v.yaw - (CALM ? 0 : 0.5), r: v.r * 1.12 }, true); stage.view(v); $('#stage').classList.remove('away');
   }; if (first) swap(); else { $('#stage').classList.add('away'); $('#wait').hidden = !!next.model; setTimeout(() => requestAnimationFrame(() => setTimeout(() => { if (want === next) swap(); }, 0)), CALM ? 0 : 280); }
 }
-function layout() { const W = innerWidth, H = innerHeight, d = dock.getBoundingClientRect(), i = $('#info').getBoundingClientRect(), h = $('header').getBoundingClientRect(); document.documentElement.style.setProperty('--dock', d.height + 'px'); const narrow = W <= 620 || W < H * 1.2; stage.setFree(narrow || H <= 480 ? 0 : W > 1180 ? 250 : 130, narrow ? i.bottom + 4 : H <= 480 ? 8 : h.bottom - 34, W > 1180 && !narrow ? W - 205 : W, d.top - 8); }
+function layout() { const W = innerWidth, H = innerHeight, d = dock.getBoundingClientRect(), i = $('#info').getBoundingClientRect(), h = $('header').getBoundingClientRect(); document.documentElement.style.setProperty('--dock', d.height + 'px'); const narrow = W <= 620 || W < H * 1.2; stage.setFree(narrow || H <= 480 ? 0 : W > 1180 ? 250 : 130, narrow ? i.bottom + 4 : H <= 480 ? h.bottom + 2 : h.bottom - 34, W > 1180 && !narrow ? W - 205 : W, d.top - 8); }
 addEventListener('resize', () => { stage.resize(); layout(); }); document.fonts.ready.then(() => item && layout());
 
 ITEMS.forEach(it => { const b = button('', it.tab, () => { S.play('tick'); show(it); }); b.setAttribute('role', 'tab'); b.dataset.id = it.id; b.setAttribute('aria-selected', false); $('#tabs').append(b); }); $('#tabs').className = 'seg';

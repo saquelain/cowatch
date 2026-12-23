@@ -62,3 +62,17 @@ export function posts(list) {
   const arms = list.map(([x, y]) => group(mesh(rod(0.09, 0.1, y - 0.3, 24), mat('steel'), x), mesh(pipe([[x, y + 0.16, -0.42], [x, y - 0.12, -0.4], [x, y - 0.27, -0.24], [x, y - 0.29, 0], [x, y - 0.27, 0.24], [x, y - 0.12, 0.4], [x, y + 0.16, 0.42]], 0.055, { seg: 50, round: 10 }), mat('steel')), mesh(cut(rect(0.26, 0.3, 0.06), 0.34, 0.03), mat('rubber'), x, y - 0.15, -0.17)));
   const feet = list.map(([x]) => mesh(lathe([[0, 0], [0.62, 0], [0.62, 0.07], [0.56, 0.12], [0.16, 0.12], [0.14, 0.2], [0, 0.2]], 56), mat('castDark'), x)); return { object: group(arms, feet), fold(k) { for (const a of arms) { a.scale.y = Math.max(0.02, 1 - k); a.visible = k < 0.98; } } };
 }
+
+/** A roller test stand for a locomotive, in metres: a pair of rollers under every wheel, so that it can run without leaving. wheels: [[z, radius]]. The wheels stand at y = 0. */
+export function rollers(wheels, gauge = 0.72) {
+  const r = 0.16, gap = 0.23, spin = [], z0 = Math.min(...wheels.map(w => w[0])) - 0.75, z1 = Math.max(...wheels.map(w => w[0])) + 0.75, g = new THREE.Group(), steel = mat('steel'), dark = mat('castDark');
+  for (const s of [1, -1]) for (const x of [-0.17, 0.17]) g.add(mesh(cut(rect(z1 - z0, 0.2, 0.02, (z0 + z1) / 2, -0.28), 0.05, 0.01).rotateY(-Math.PI / 2), dark, s * gauge + x + 0.025, 0, 0)); for (let z = z0 + 0.2; z < z1; z += 1.05) g.add(mesh(cut(rect(2.1, 0.08, 0.02, 0, -0.34), 0.16, 0.01), dark, 0, 0, z));
+  for (const [z, R] of wheels) for (const d of [-gap, gap]) { const y = R - Math.sqrt((R + r) ** 2 - gap * gap), a = group([1, -1].map(s => mesh(alongX(lathe([[0, -0.11], [r - 0.012, -0.11], [r, -0.1], [r, 0.1], [r - 0.012, 0.11], [0.06, 0.11], [0.05, 0.13], [0, 0.13]], 36)), steel, s * gauge)), mesh(alongX(rod(0.035, -gauge, gauge, 14)), steel)); for (const s of [1, -1]) for (let i = 0; i < 5; i++) a.add(mesh(alongX(rod(0.014, 0.1, 0.122, 10)), mat('black'), s * gauge, Math.cos(i * 1.2566) * 0.1, Math.sin(i * 1.2566) * 0.1)); a.position.set(0, y, z + d); g.add(a); spin.push(a); }
+  return { object: g, /** Turns the rollers for this many metres of travel. */ run(d) { for (const a of spin) a.rotation.x -= d / r; } };
+}
+
+/** A heap of soil on the floor. fill(0 to 1) sets how much of it is there. */
+export function heap(r, h, seed = 1) {
+  const g = new THREE.PlaneGeometry(2, 2, 70, 70).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), z = p.getZ(i); const m = Math.max(Math.abs(x), Math.abs(z)), d = Math.hypot(x, z) || 1; x *= m / d; z *= m / d; const a = Math.atan2(z, x), edge = 1 + 0.08 * Math.sin(a * 3 + seed) + 0.05 * Math.sin(a * 7 + seed * 2), y = Math.max(0, (1 - m) * 1.08 - 0.12 * Math.exp(-m * m * 22)) + (m < 0.985 ? (Math.sin(x * 11 + seed) * Math.sin(z * 13 + seed) * 0.045 + Math.sin(x * 29 + seed) * Math.cos(z * 31) * 0.022 + Math.sin(x * 61) * Math.sin(z * 57 + seed) * 0.011) * (1 - m * 0.6) : 0); p.setXYZ(i, x * edge, Math.max(m > 0.985 ? -0.01 : 0.004, y), z * edge); } g.computeVertexNormals();
+  const o = mesh(g, new THREE.MeshStandardMaterial({ color: '#5a4230', roughness: 1, bumpMap: mat('cast').bumpMap, bumpScale: 5 })); return { object: o, fill(k) { o.visible = k > 0.02; const w = Math.cbrt(Math.max(k, 0.001)); o.scale.set(r * w, h * w, r * w); } };
+}

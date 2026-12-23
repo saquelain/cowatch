@@ -9,7 +9,10 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `robot.js` | `createRobot()`: a walking humanoid whose planted feet do not slide |
 | `rifle.js` | `createRifle()`: a coil rifle that fires, heats up, runs empty and reloads |
 | `racer.js` | `createRacer()`: a 1960s Grand Prix car with the V8, gears, steering and suspension |
-| `sounds.js` | engine note, lock, robot and rifle sounds, made in code |
+| `safe.js` | `createSafe()`: a bank safe with a true three-wheel combination lock |
+| `excavator.js` | `createExcavator()`: a 20-tonne excavator that digs, turns and drives |
+| `locomotive.js` | `createLocomotive()`: a steam locomotive with working rods and valve gear |
+| `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
 | `three.js` | the one copy of three.js; import `THREE` from here |
@@ -55,6 +58,9 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Robot | about 390,000 | about 190,000 |
 | Rifle | about 113,000 | about 73,000 |
 | Car, engine included | about 765,000 | about 440,000 |
+| Safe | about 104,000 | about 53,000 |
+| Excavator | about 266,000 | about 178,000 |
+| Locomotive | about 464,000 | about 202,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -113,6 +119,47 @@ It walks on flat ground in a straight line. In tight turns the feet will slip a 
 - sound: `engineSound`, with `car.rpm` and `car.engine.throttle`
 
 The gears shift by themselves and it always grips. Crashing, skidding and hills are for the game to add.
+
+## Safe
+
+- `open()` dials the code, turns the handle and opens the door; `open([10, 20, 30])` tries another code and ends with a stuck handle; `close()`, `busy`, `isOpen`
+- `createSafe({ code: [32, 71, 15] })`: three numbers from 0 to 99
+- `inside`: put your own things in here, `safe.inside.add(thing)`. It counts in decimetres: floor at y = 1.13, shelf at 4.6
+- `paint(colour)`; events: `tick`, `pick`, `drop`, `lift`, `jam`, `bolts`, `shot`, `door`, `open`, `shut`, `done`
+- sound: `safeSounds(Synth)`, then play `'safe-' + event` for `tick`, `pick`, `drop`, `lift`, `jam`, `bolts`, `shot`, `door` and `shut`
+
+A safe-cracking game needs no new model:
+
+```js
+safe.turn(3);             // three marks to the left; less than 0 turns right
+safe.dial;                // the number under the mark
+safe.set;                 // which wheels are in place, such as [true, false, false]
+if (safe.unlocked) { safe.handle = 1; safe.door = 1; }
+```
+
+By hand: left past the first number three times and stop on it the fourth time, right past the second twice and stop on it the third time, left past the third once and stop on it the second time, then right until it stops.
+
+## Excavator
+
+- `levers.boom`, `.stick`, `.bucket`, `.swing`: hold each between -1 and 1, like the real joysticks. `limits` says how far each goes, `angles` where it is
+- `dig({ at, to, distance })`: one full scoop, from one angle to another. `reach(distance, height)` moves the teeth to a spot. `busy` while it works
+- `left`, `right`: track speeds in metres per second. `drives = true` moves it through the scene
+- `load` (0 to 1): soil in the bucket. `teeth`: where the teeth are in the scene
+- `paint(colour)`; events: `bite`, `full`, `dump`, `done`, `stop` (a ram reached its end)
+- sound: `diggerSounds(Synth)` has `digger-bite`, `digger-dump` and `digger-stop`; `engineSound` at 800 to 1400 rpm works as its diesel
+
+It does not feel the ground: it can push its bucket through a floor, so the game must stop it.
+
+## Locomotive
+
+- `regulator` (0 to 1, the steam), `reverser` (1 forward to -1 back), `brake` (0 to 1), `train` (1 alone, 4 a long train)
+- `speed` in metres per second, read or set. `drives = true` moves it along +z. On a curve, set `speed` and place it yourself
+- `angle`: turns the wheels by hand. `slow`: slow motion. `steam = false`: no clouds
+- `whistle()`, `paint(colour)`, `createLocomotive({ paint, number })`
+- events: `chuff` (four in every turn of the wheels, with the speed), `whistle`
+- sound: `locoSounds(Synth)`, `loco.on('chuff', v => locoChuff(Synth, v))`, `loco.on('whistle', () => Synth.play('loco-whistle'))`
+
+The wheels fit rails 1.435 metres apart with their tops at y = 0. Rails and carriages are for the game to add.
 
 ## Adding a machine
 
