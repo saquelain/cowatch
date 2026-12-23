@@ -13,6 +13,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `excavator.js` | `createExcavator()`: a 20-tonne excavator that digs, turns and drives |
 | `locomotive.js` | `createLocomotive()`: a steam locomotive with working rods and valve gear |
 | `helicopter.js` | `createHelicopter()`: a light helicopter whose stick, lever and pedals really work the rotor blades |
+| `motorbike.js` | `createMotorbike()`: a roadster whose engine, gears, chain, springs and levers all work |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -63,6 +64,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Excavator | about 266,000 | about 178,000 |
 | Locomotive | about 464,000 | about 202,000 |
 | Helicopter | about 282,000 | about 143,000 |
+| Motorbike | about 445,000 | about 201,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -176,6 +178,18 @@ The wheels fit rails 1.435 metres apart with their tops at y = 0. Rails and carr
 - sound: `const note = rotorSound(Synth.context, Synth.output)`, then `note.set(heli.rotor, heli.turbine, heli.collective)` every frame; `heliSounds(Synth)` has `heli-start`, `heli-open`, `heli-shut` and `heli-land`
 
 It does not notice trees, walls or hard landings: the game must do that.
+
+## Motorbike
+
+- `start()`, `stop()`; `throttle` and `brake` (0 to 1); `lean` (-1 left to 1 right). It balances and changes gear by itself
+- `drives = true`: it rides through the scene. It starts from where you put `bike.object` and follows its lean. With `false` the wheels turn on the spot, for menus and shop windows
+- `speed` (metres per second), `gear` (1 to 6), `rpm`, `running`, `angle` (how far it leans, in radians), `stand` (1 parked, 0 riding)
+- `slow`: slows the turning parts only. At `0.05` you can follow the pistons, valves and gears
+- `paint(colour)`, `leather(colour)`, `createMotorbike({ paint, seat, mark })`; `mark` is the lettering on the tank
+- events: `start`, `stop`, `shift` (with the new gear), `stand` (`true` when it is down)
+- sound: `const note = bikeSound(Synth.context, Synth.output)`, then `note.set(bike.rpm, bike.throttle)` every frame; `bikeSounds(Synth)` has `bike-shift` and `bike-stand`
+
+The spokes and brake holes turn into a blur at speed, so the wheels never seem to stand still. It rides on flat ground at the height of `bike.object`. It does not notice hills, walls or falls, and it has no rider: the game must add those.
 
 ## Adding a machine
 
