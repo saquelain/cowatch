@@ -19,6 +19,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `tank.js` | `createTank()`: a battle tank with fourteen sprung wheels, tracks that follow them, a steadied gun and an automatic loader |
 | `watch.js` | `createWatch()`: a hand-wound tourbillon wristwatch with true tooth counts from the mainspring to the hands |
 | `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
+| `piano.js` | `createPiano()`: a grand piano that plays: 88 keys, each with its own hammer, damper and strings, and three pieces it can play by itself |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -75,6 +76,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Tank | about 333,000 | about 182,000 |
 | Watch | about 218,000 | about 166,000 |
 | Typewriter | about 154,000 | about 116,000 |
+| Piano | about 200,000 | about 138,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -289,6 +291,27 @@ tw.write('Dear visitor,\nthis types itself.');   // stop() ends it
 - the ink font is `font`; load `Special Elite` in the page's css (the showroom has the file), otherwise Courier is used
 - events: `strike` (with the sign), `key`, `space`, `step`, `bell`, `end`, `stuck`, `return`, `feed`, `slide` (with its seconds), `home`, `up`, `down`, `sheet`, `fresh`, `done`
 - sound: `typeSounds(Synth)` has the short ones, all starting with `type-`; `typeSlide(Synth, seconds)` is the carriage running back
+
+## Piano
+
+```js
+import { createPiano } from '../../shared/3d/piano.js';
+import { pianoSound } from '../../shared/3d/sounds.js';
+
+const piano = createPiano({ finish: 'black', name: 'NIGHTINGALE' });
+const sound = pianoSound(audioContext, output);
+piano.on('hit', (n, v) => sound.on(n, v)); piano.on('off', n => sound.off(n)); piano.on('pedal', v => sound.pedal(v));
+piano.down(39, 0.7); piano.up(39);   // 39 is middle C, 0 the lowest key, 87 the highest
+piano.play('bach');                  // or 'elise', 'satie', or your own notes; stop() ends it
+```
+
+- `sustain(true)`: the right pedal. `isDown(n)`, `sustained`, `playing`, `progress` (0 to 1)
+- your own piece: `{ step, notes: [[start, key, length, strength]], ped: [[time, 1 or 0]], end }`, times in steps of `step` seconds
+- `keyAt(start, direction)`: the key a line of sight meets, in the piano's own space, or -1. For clicks and taps
+- `hints(true, 39)`: letters of a computer keyboard on 18 keys, from key 39 up
+- `rate`: 1 is real speed, 0.1 shows the hammers fly. `paint`: `black`, `white`, `red`, `walnut` or any colour
+- events: `down`, `hit` (key, strength: play the sound here), `off` (the damper is back on the strings), `pedal`, `play`, `stop`
+- sound: call `sound.warm()` a few times a second at first; each call prepares one note, so none has to be made in the middle of a piece
 
 ## Adding a machine
 

@@ -15,7 +15,8 @@ import { createPinball } from '../../shared/3d/pinball.js';
 import { createTank } from '../../shared/3d/tank.js';
 import { createWatch } from '../../shared/3d/watch.js';
 import { createTypewriter } from '../../shared/3d/typewriter.js';
-import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, typeSlide, typeSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
+import { createPiano } from '../../shared/3d/piano.js';
+import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, pianoSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, typeSlide, typeSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
 import { CALM, PHONE, column, cradle, createStage, deskPad, heap, mount, posts, rollers, treadmill, watchStand } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
@@ -260,6 +261,37 @@ const ITEMS = [{
   update(dt) {
     const m = this.model, on = m.update(dt); this.label(); if (!chosen) { const t = m.full ? (PHONE ? 'The line is full. Press Return and the carriage runs back.' : 'The line is full. Press Return or Enter and the carriage runs back.') : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } if (on) stage.touch(); return on;
   },
+}, {
+  id: 'piano', inner: ['liner', 'bridges', 'plate', 'levers', 'action', 'hammers'], tab: 'Piano', title: 'Grand piano', text: PHONE ? 'Press Play and it plays by itself. Or press Keys and play it with your fingers.' : 'Play it on your own keyboard: the letters are on the keys. Or click them, or press Play and it plays by itself.',
+  views: { whole: { yaw: 0.72, pitch: 0.3, r: 2.0, at: [0, 1.38, 0], fit: 0.86 }, keys: { yaw: 0, pitch: 0.92, r: 0.64, at: [0.12, 1.2, 0.86], fit: 2 }, inside: { yaw: 0.48, pitch: 0.29, r: 0.72, at: [0.1, 1.3, 0.38], fit: 0.8 }, apart: { yaw: 0.72, pitch: 0.2, r: 2.75, at: [-0.1, 2.1, 0], fit: 0.8 } },
+  tunes: { bach: 'Prelude in C, by Johann Sebastian Bach', elise: 'For Elise, by Ludwig van Beethoven', satie: 'Gymnopédie No. 1, by Erik Satie' }, codes: 'KeyA KeyW KeyS KeyE KeyD KeyF KeyT KeyG KeyY KeyH KeyU KeyJ KeyK KeyO KeyL KeyP Semicolon Quote'.split(' '),
+  build() {
+    const m = this.model = createPiano({ detail }), w = new THREE.Group(), K = this.K = 1.55; w.scale.setScalar(K); w.position.z = -0.42; w.add(m.object); this.object = new THREE.Group(); this.object.add(w); this.shadow = [3.4, 4.6]; this.tune = 'bach'; this.from = m.hints(!PHONE, 39); this.held = new Map(); this.wait = 0;
+    m.on('hit', (n, v) => { if (item === this && sound && this.sing) this.sing.on(n, v); }); m.on('off', n => { if (this.sing) this.sing.off(n); }); m.on('pedal', v => { if (this.sing) this.sing.pedal(v); });
+    let byTab = false; addEventListener('pointerdown', () => { byTab = false; }, true); addEventListener('keydown', e => {
+      if (e.key === 'Tab') byTab = true; if (item !== this || mode === 'apart' || e.ctrlKey || e.metaKey || e.altKey) return; const a = document.activeElement, i = this.codes.indexOf(e.code); if (e.code === 'Space') { if (byTab && a && a.tagName === 'BUTTON') return; if (!e.repeat) this.foot(true); } else if (e.code === 'KeyZ' || e.code === 'KeyX') { if (!e.repeat) this.octave(e.code === 'KeyZ' ? -1 : 1); } else if (i < 0) return; else if (!e.repeat) this.press(e.code, this.from + i);
+      e.preventDefault(); e.stopPropagation(); }, true); addEventListener('keyup', e => { if (e.code === 'Space' && this.space) { this.foot(false); if (item === this) e.preventDefault(); } this.release(e.code); }, true); addEventListener('blur', () => this.drop());
+    let id = 0; stage.onPress((_, x, y) => { const n = item === this && mode !== 'apart' && !(PHONE && mode === 'whole') ? this.under(x, y) : -1; if (n < 0) return null; const me = 'f' + id++; let at = n; this.press(me, n); const end = () => this.release(me); end.move = (a, b) => { const k = this.under(a, b); if (k === at) return; this.release(me); at = k; if (k >= 0) this.press(me, k); }; return end; });
+  },
+  under(x, y) { const o = this.model.object, [a, b] = stage.ray(x, y).map(p => o.worldToLocal(p)); b.sub(a); return a.z > 0.8 && a.y > 0.78 && b.y < 0 ? this.model.keyAt(a, b) : -1; },
+  press(who, n) { const m = this.model; if (m.playing) m.stop(); if (n > 87) return; stage.touched = true; if (chosen) choose(null, false); this.release(who); this.held.set(who, n); m.down(n, 0.68 + Math.random() * 0.1); stage.touch(false); },
+  release(who) { const n = this.held.get(who); if (n === undefined) return; this.held.delete(who); if (![...this.held.values()].includes(n)) this.model.up(n); stage.touch(false); },
+  foot(v) { this.space = v; this.ped.set(v || this.stay); if (!this.model.playing) this.model.sustain(v || this.stay); stage.touch(false); },
+  drop() { for (const k of [...this.held.keys()]) this.release(k); if (this.space) this.foot(false); },
+  octave(d) { this.drop(); this.from = this.model.hints(!PHONE, this.from + d * 12); this.low.disabled = this.from <= 3; this.high.disabled = this.from >= 75; S.play('tick'); this.aim(); if (mode === 'keys') stage.view(this.views.keys); stage.touch(false); },
+  /** On a phone the camera stands close, in front of two octaves. */
+  aim() { const v = this.views.keys; if (!PHONE) return; const flat = innerHeight < 481; v.r = flat ? 0.24 : 0.26; v.fit = 1; v.at[0] = clamp(((this.from - 39) / 12 * 7 + (flat ? 1 : 0)) * 0.0235 * this.K, -0.7, 0.7) + (flat ? 0 : 0.03); v.at[2] = flat ? 0.92 : 0.86; v.at[1] = 1.16; },
+  onMode(k) { if (k === 'keys') this.aim(); if (k === 'apart') this.drop(); },
+  leave() { this.model.stop(); this.drop(); this.model.sustain(false); if (this.sing) this.sing.quiet(); },
+  controls() {
+    const m = this.model; m.rate = 1; this.stay = this.space = false; const go = button('main grand', 'Play', () => { S.play('tick'); if (m.playing) m.stop(); else { this.drop(); m.play(this.tune); } m.sustain(m.playing ? m.sustained : this.stay); this.label(); stage.touch(false); }); this.label = () => { const t = m.playing ? 'Stop' : 'Play'; if (go.textContent !== t) { go.textContent = t; go.classList.toggle('on', m.playing); } }; this.low = button('plain', 'Lower', () => this.octave(-1)); this.high = button('plain', 'Higher', () => this.octave(1)); this.low.disabled = this.from <= 3; this.high.disabled = this.from >= 75;
+    const piece = segment('Piece', [['bach', 'Bach'], ['elise', 'Beethoven'], ['satie', 'Satie']], this.tune, k => { this.tune = k; m.play(k); this.label(); }); piece.classList.add('piece'); this.ped = toggle('Pedal', false, v => { this.stay = v; if (!m.playing) m.sustain(v); });
+    return [go, piece, this.low, this.high, this.seg = segment('View', [MODES[0], ['keys', 'Keys'], MODES[1], MODES[2]], mode, setMode), this.ped, toggle('Slow', false, v => { m.rate = v ? 0.1 : 1; }), paints('Finish', [['Black', '#0c0d0f'], ['White', '#ece9e2'], ['Red', '#7a0f16'], ['Walnut', '#4a2615']], c => m.paint(c))];
+  },
+  update(dt) {
+    const m = this.model; if (sound && item === this && !this.sing && S.context) this.sing = pianoSound(S.context, S.output); if (this.sing && (this.wait += dt) > 0.12) { this.wait = 0; this.sing.warm(); } if (this.sing && !sound && this.sing.count) this.sing.quiet(0.04);
+    const on = m.update(dt); this.label(); if (!chosen) { const t = m.playing ? this.tunes[this.tune] + '.' : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } if (on) stage.touch(false); return on;
+  },
 }];
 
 // ---- parts ----
@@ -272,7 +304,7 @@ stage.onTap(o => { let p = null; for (; o && !p; o = o.parent) p = item.model.pa
 
 // ---- views ----
 let glass = 0, apart = 0;
-function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'heart' || k === 'type' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
+function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'heart' || k === 'type' || k === 'keys' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
   if (want === next) return; document.body.classList.remove('playing'); want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {

@@ -18,6 +18,7 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Tank: start, speed, aim, fire, bumps, hatches; track view, see inside, apart, paint
 - Watch: wind, set the hands, turn over, slow motion, fast; close view of the balance, see inside, apart, case metal. It shows the time of the visitor's device until they set it
 - Typewriter: type on the keyboard or tap its keys, write a letter by itself, return, new sheet, red ink, slow motion; view from the chair, see inside, apart, paint. The ink uses the font Special Elite (Apache 2.0, licence in `assets/fonts`)
+- Piano: play it on the keyboard (letters on the keys, Z and X for the octave, space for the pedal), click or slide along the keys, or let it play Bach, Beethoven or Satie; slow motion, view of the keys, see inside, apart, finish
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 
