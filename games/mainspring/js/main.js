@@ -18,7 +18,8 @@ function wind(x, y) { if (busy || seen >= 0) return; const r = G.wind(S, R); Sta
 function gem() { const p = Stage.jewelPos(), r = G.catchJewel(S, R); Stage.takeJewel(); Snd.play('jewel'); if (r.kind === 'ticks') pop('+' + num(r.v), ...p, true); else pop(r.kind === 'rush' ? `Everything ×${r.v}` : `Winding ×${r.v}`, ...p, true); R = G.rates(S); }
 /** How many one press on a part buys. The first one is always bought alone, because it puts a new part into the watch. */
 const amount = i => !S.parts[i] ? 1 : S.buy === 0 ? Math.max(1, G.canBuy(S, i)) : S.buy === -1 ? (G.nextStep(S.parts[i]) || S.parts[i] + 50) - S.parts[i] : S.buy;
-function buy(i, k = amount(i)) { const was = S.parts[i], got = G.buyPart(S, i, k); if (!got) { Snd.play('no'); return false; } Snd.play('buy'); const st = G.steps(S.parts[i]) - G.steps(was), a = G.fitted(was), b = G.fitted(S.parts[i]); for (let p = a; p < b; p++) news.push({ part: i, piece: p, text: !p ? PARTS[i].gift || `${PARTS[i].many} tick for you now` : `${PARTS[i].many} tick twice as fast` }); if (b > a) tagT = Math.min(tagT, 0.4); after(); if (st > 0) Snd.play('upgrade'); if (st > 0 && a === b) toast(pic(i), `${S.parts[i]} ${PARTS[i].many}`, `They tick ${2 ** st} times as fast now`); return true; }
+function buy(i, k = amount(i)) { const was = S.parts[i], got = G.buyPart(S, i, k); if (!got) { Snd.play('no'); return false; } Snd.play('buy'); const st = G.steps(S.parts[i]) - G.steps(was), a = G.fitted(was), b = G.fitted(S.parts[i]); const first = i === 4 && !was && !S.stats.finished && !S.saw.heart; if (first) { S.saw.heart = 1; tip = null; Stage.heartbeat(); }
+  for (let p = a; p < b; p++) news.push({ part: i, piece: p, long: first, text: first ? 'Your watch has a heartbeat' : !p ? PARTS[i].gift || `${PARTS[i].many} tick for you now` : `${PARTS[i].many} tick twice as fast` }); if (first) { news.splice(0, news.length - 1); tagT = 1; tagOn = null; } else if (b > a) tagT = Math.min(tagT, 0.4); after(); if (st > 0) Snd.play('upgrade'); if (st > 0 && a === b) toast(pic(i), `${S.parts[i]} ${PARTS[i].many}`, `They tick ${2 ** st} times as fast now`); return true; }
 const piece = n => PARTS[n.i === undefined ? n.part : n.i].pieces[n.piece];
 const pic = i => `<img src="${pics[i]}" alt="">`;
 function after() { R = G.rates(S); Stage.sync(S); draw(); }
@@ -28,8 +29,8 @@ const news = []; let tagT = 0, tagOn = null, goal = null;
 function goalNow() { const far = farOf(); goal = G.nextPiece(S, far < 0 ? PARTS.length : far + 1); }
 const farOf = () => S.parts.findIndex((n, i) => i && !n && S.run < PARTS[i].cost * 0.35), needText = g => `${g.need === 1 && S.parts[g.i] === 0 ? 'Buy your first' : `Buy ${g.need} more`} ${g.need === 1 ? PARTS[g.i].name : PARTS[g.i].many}`;
 function tagFrame(dt) {
-  const n = $('#tag'); tagT -= dt; if (tagT <= 0) { const w = news.shift(); if (w) { tagOn = w; tagT = news.length ? 1.3 : 3; n.classList.remove('new'); void n.offsetWidth; } else tagOn = null; }
-  const g = tagOn || goal, hide = busy || seen >= 0 || !hintDone || !g || Kit.modalOpen; mark(n, 'hidden', hide); if (hide) return; mark(n, 'new', tagOn); html(n.firstChild, tagOn ? `<small>Fitted</small><b>${piece(tagOn)}</b><span>${tagOn.text}</span>` : `<small>Next piece</small><b>${piece(g)}</b><span>${needText(g).replace('Buy ', '').replace('your first', 'First')}</span>`);
+  const n = $('#tag'); tagT -= dt; if (tagT <= 0) { const w = news.shift(); if (w) { tagOn = w; tagT = w.long ? 4.5 : news.length ? 1.3 : 3; n.classList.remove('new'); void n.offsetWidth; } else tagOn = null; }
+  const g = tagOn || goal, hide = busy || seen >= 0 || !hintDone || !g || Kit.modalOpen || (!tagOn && ((tip && tip.gone) || (news[0] && news[0].long))); mark(n, 'hidden', hide); if (hide) return; mark(n, 'new', tagOn); html(n.firstChild, tagOn ? `<small>Fitted</small><b>${piece(tagOn)}</b><span>${tagOn.text}</span>` : `<small>Next piece</small><b>${piece(g)}</b><span>${needText(g).replace('Buy ', '').replace('your first', 'First')}</span>`);
   const p = Stage.pinPos(tagOn ? tagOn.part : g.i, g.piece); if (!p) return; const q = $('#stage').getBoundingClientRect(), w = n.firstChild.offsetWidth, h = n.firstChild.offsetHeight, x = p[0] - q.left, y = p[1] - q.top, low = $('#count').offsetHeight + $('#count').offsetTop + 6, right = x > q.width * 0.5; let bx = right ? x - w - 34 : x + 34, by = y - h - 30; if (by < low) by = Math.min(y + 26, q.height - h - 8); bx = Math.max(10, Math.min(q.width - w - 10, bx)); by = Math.max(low, Math.min(q.height - h - 8, by));
   n.firstChild.style.transform = `translate(${bx}px, ${by}px)`; const ex = right ? Math.min(bx + w, Math.max(bx, x)) : Math.max(bx, Math.min(bx + w, x)), ey = by + h < y ? by + h : by > y ? by : by + h / 2; $('#tag line').setAttribute('x1', ex); $('#tag line').setAttribute('y1', ey); $('#tag line').setAttribute('x2', x); $('#tag line').setAttribute('y2', y); $('#tag circle').setAttribute('cx', x); $('#tag circle').setAttribute('cy', y);
 }
@@ -42,6 +43,30 @@ function buildList() {
 // ---- first steps ----
 let hintDone = false;
 function hint() { const h = $('#hint'), n = S.parts.reduce((a, b) => a + b, 0); hintDone = n > 0 || S.stats.finished > 0; mark(h, 'hidden', hintDone); if (hintDone) return; set(h, S.ticks >= G.priceOf(S, 0) ? 'Now buy your first pinion' : matchMedia('(pointer: coarse)').matches ? 'Tap the watch to wind it' : 'Click the watch to wind it'); }
+
+// ---- three short tips during the very first watch, each when it is useful ----
+const touch = matchMedia('(pointer: coarse)').matches; let tip = null, tipT = 0, tipGap = 6;
+const TIPS = [
+  { id: 'jewel', sec: 14, now: () => Stage.jewelOut(), done: () => S.stats.jewels > 0, gone: () => !Stage.jewelOut(), text: touch ? 'Tap the jewel to catch it' : 'Click the jewel to catch it' },
+  { id: 'wind', sec: 14, now: n => n > 1 && n < 14 && S.power < 45, done: () => S.power > 85, text: 'Keep winding to speed it up' },
+  { id: 'look', sec: 11, now: n => n > 4 && n < 20, done: () => S.saw.look, text: `Drag to look around, ${touch ? 'pinch' : 'scroll'} to zoom` },
+];
+function tips(dt) {
+  const h = $('#hint'); if (!hintDone || S.stats.finished) { if (tip) { tip = null; mark(h, 'hidden', true); mark($('#power'), 'call', false); } return; } const n = G.pieces(S), off = busy || seen >= 0 || Kit.modalOpen;
+  for (const q of TIPS) if (!S.saw[q.id] && q.done()) S.saw[q.id] = 1;
+  if (tip) { tipT -= dt; if (S.saw[tip.id] || tipT <= 0 || (tip.gone && tip.gone())) { if (!tip.gone) S.saw[tip.id] = 1; tip = null; tipGap = 7; } }
+  else if ((tipGap -= dt) <= 0 || Stage.jewelOut()) { const q = TIPS.find(q => !S.saw[q.id] && q.now(n)); if (q && !off && (q.gone || !tagOn)) { tip = q; tipT = q.sec; set(h, q.text); } }
+  mark(h, 'hidden', !tip || off); const p = tip && tip.gone && Stage.jewelPos(); mark(h, 'by', p);
+  if (p) { const q = $('#stage').getBoundingClientRect(), w = h.offsetWidth / 2 + 10, y = p[1] - q.top; h.style.transform = `translate(${Math.max(w, Math.min(q.width - w, p[0] - q.left))}px, ${y > q.height * 0.55 ? y - 48 : y + 48}px) translate(-50%, -50%)`; } else h.style.transform = '';
+  mark($('#power'), 'call', tip && tip.id === 'wind' && !off);
+}
+
+// ---- what all this becomes: the watch that is being built ----
+function dream() {
+  const b = $('#dream'), g = G.hallmarks(S), worth = g && (!S.stats.finished || g >= Math.max(8, S.marksAll * 0.4)), on = G.pieces(S) > 2 && (!g || worth); mark(b, 'hidden', !on); if (!on) return;
+  const w = G.nextWatch(S); if (!b._) { b.innerHTML = '<img alt=""><span><small></small><b></b><i><s></s></i></span>'; b._ = { img: $('img', b), s: $('small', b), n: $('b', b), bar: $('s', b) }; b.onclick = () => { Snd.play('ui'); open('workshop'); b.blur(); }; }
+  if (b._id !== w.id) { b._id = w.id; b._.img.src = Stage.watchPicture(w.id); Stage.redraw(); } mark(b, 'done', worth); set(b._.s, worth ? 'Ready to finish' : 'You are building the'); set(b._.n, w.name); b._.bar.style.width = G.way(S) * 100 + '%';
+}
 
 // ---- panel ----
 const TABS = [['parts', 'Parts', 'cog'], ['upgrades', 'Upgrades', 'chevrons-up'], ['orders', 'Orders', 'clipboard-list'], ['workshop', 'Workshop', 'hammer'], ['cabinet', 'Cabinet', 'watch']], page = {}, badge = {};
@@ -67,7 +92,7 @@ function draw() {
   const ups = openUps(), can = ups.filter(u => u.cost <= S.ticks).length, done = S.orders.filter(o => G.orderAt(S, o) >= o.n).length, g = G.hallmarks(S), perks = PERKS.filter(p => (S.perks[p.id] || 0) < p.max && G.perkCost(S, p) <= S.marks).length; set(badge.upgrades, can ? String(can) : ''); set(badge.orders, done ? String(done) : ''); set(badge.workshop, perks ? String(perks) : g && g >= Math.max(8, S.marksAll * 0.4) ? '!' : '');
   const c = G.calibre(S), nx = CALIBRES[c + 1]; set($('#cal-name'), `${CALIBRES[c].name} calibre`); $('#cal-bar').style.width = nx ? Math.min(100, Math.log(1 + S.run / (CALIBRES[c].at || 1)) / Math.log(1 + nx.at / (CALIBRES[c].at || 1)) * 100) + '%' : '100%'; set($('#cal-next'), nx ? `${nx.name} at ${Fmt.num(nx.at)}` : 'The finest there is');
   set($('#pw-n'), Math.round(S.power) + '%'); html($('#pw-s'), `+${Math.round((R.speed - 1) * 100)}%<br>speed`); $('#pw').style.strokeDasharray = `${Math.max(0.01, S.power)} 100`;
-  chips(); orderCard();
+  chips(); dream(); orderCard();
   mark($('#stage'), 'near', Stage.near()); goalNow(); Stage.setNext(busy || seen >= 0 || !hintDone || news.length || (tagOn && tagT > 0.5) ? null : goal);
   if (tab === 'parts') {
     goalCard(); $$('.seg button', page.parts.p).forEach(b => mark(b, 'on', +b.dataset.n === S.buy)); const far = farOf();
@@ -96,7 +121,7 @@ function orderCard() { const b = $('#order'), o = S.orders.map(q => [G.orderAt(S
 function workshop(g) {
   const p = page.workshop.p, w = G.nextWatch(S), isNew = !S.watches[w.id]; if (!p._b) { p._b = 1; p.innerHTML = '<div class="next"><img alt=""><div><h2></h2><p></p><strong></strong></div></div><button class="main"></button><p class="note" style="margin-top:8px"></p><h2 class="head"></h2><p class="note"></p><div class="list"></div>'; p.querySelector('.main').onclick = askFinish; PERKS.forEach(k => { const r = el('div', 'row', `<div class="lead">${icon(k.icon)}</div><div><h3>${k.name}<span></span></h3><p>${k.text}</p><p class="gift"></p></div><button class="buy"></button>`); r.querySelector('.buy').onclick = () => { if (G.buyPerk(S, k.id)) { Snd.play('upgrade'); after(); } }; p.querySelector('.list').append(r); }); }
   const img = p.querySelector('.next img'); if (img._id !== w.id) { img._id = w.id; img.src = Stage.watchPicture(w.id); } mark(p.querySelector('.next'), 'no', !g); set(p.querySelector('.next h2'), w.name); const mk = 0.03 + (S.perks.mark || 0) * 0.01; set(p.querySelector('.next p'), isNew ? 'New for your cabinet: +4% speed forever' : `You have ${S.watches[w.id]} of these. Reach the next calibre for a new one.`); set(p.querySelector('.next strong'), g ? `+${Fmt.num(g)} Hallmarks` : `Ready at ${Fmt.num(1e10)} ticks`);
-  const b = p.querySelector('.main'); html(b, g ? `${icon('stamp')}Finish this watch` : `${Fmt.pct(Math.min(1, S.run / 1e10))} of the way`); able(b, g > 0); const n = p.querySelectorAll('.note'); set(n[0], g ? `Next Hallmark at ${Fmt.num(G.hallmarkAt(g + 1))} ticks. You start again with an empty plate, much faster than before.` : 'A finished watch goes into your cabinet and earns Hallmarks, which make every later watch faster.');
+  const b = p.querySelector('.main'); html(b, g ? `${icon('stamp')}Finish this watch` : `${Fmt.pct(G.way(S))} of the way`); able(b, g > 0); const n = p.querySelectorAll('.note'); set(n[0], g ? `Next Hallmark at ${Fmt.num(G.hallmarkAt(g + 1))} ticks. You start again with an empty plate, much faster than before.` : 'A finished watch goes into your cabinet and earns Hallmarks, which make every later watch faster.');
   html(p.querySelector('.head'), `${Fmt.num(S.marks)} Hallmarks to spend`); set(n[1], `You earned ${Fmt.num(S.marksAll)} in total. Each one adds ${Math.round(mk * 100)}% speed, even after you spend it: +${Fmt.num(S.marksAll * mk * 100)}%.`);
   PERKS.forEach((k, i) => { const r = p.querySelector('.list').children[i], l = S.perks[k.id] || 0, c = G.perkCost(S, k), max = l >= k.max; set(r.querySelector('h3 span'), l ? String(l) : ''); set(r.querySelector('.gift'), k.now(l)); html(r.querySelector('.buy'), max ? 'Complete' : `${icon('stamp')} ${Fmt.num(c)}`); able(r.querySelector('.buy'), !max && S.marks >= c); });
 }
@@ -145,7 +170,7 @@ function prefs() { Synth.setEnabled(S.sound); Snd.setMusic(S.music); Stage.setCa
 function input() {
   const st = $('#stage'), pts = new Map(); let moved = 0, gap = 0, rep = 0; const stop = () => { clearInterval(rep); rep = 0; };
   st.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; stop(); if (pts.size === 2) { const [a, b] = [...pts.values()]; gap = Math.hypot(a.x - b.x, a.y - b.y); return; } if (e.button === 2) return; if (seen >= 0) return; if (Stage.jewelAt(e.clientX, e.clientY)) { gem(); return; } wind(e.clientX, e.clientY); rep = setInterval(() => { const p = pts.get(e.pointerId); if (!p || moved > 14) return stop(); if (Stage.jewelAt(p.x, p.y)) gem(); else wind(p.x, p.y); }, 230); });
-  addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()], g = Math.hypot(a.x - b.x, a.y - b.y); if (gap) Stage.zoom(gap / g); gap = g; return; } moved += Math.hypot(dx, dy); if (moved > 8) Stage.look(dx, dy); });
+  addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()], g = Math.hypot(a.x - b.x, a.y - b.y); if (gap) Stage.zoom(gap / g); gap = g; return; } moved += Math.hypot(dx, dy); if (moved > 40) S.saw.look = 1; if (moved > 8) Stage.look(dx, dy); });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { pts.delete(e.pointerId); stop(); }); addEventListener('blur', () => { pts.clear(); stop(); }); st.addEventListener('contextmenu', e => e.preventDefault()); st.addEventListener('wheel', e => { e.preventDefault(); Stage.zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
   addEventListener('keydown', e => { if (e.code !== 'Space' || seen >= 0 || Kit.modalOpen || /TEXTAREA|INPUT|BUTTON/.test(document.activeElement.tagName)) return; e.preventDefault(); if (e.repeat && Math.random() < 0.7) return; wind(...Stage.toPage(7.8, 0, 0.5)); });
   $('#b-sound').onclick = e => { S.sound = !S.sound; prefs(); Snd.play('ui'); e.currentTarget.blur(); }; $('#b-home').innerHTML = icon('rotate-ccw'); $('#b-home').onclick = e => { Stage.home(); Snd.play('ui'); e.currentTarget.blur(); }; $('#b-set').innerHTML = icon('settings-2'); $('#b-set').onclick = () => { Snd.play('ui'); settings(); };
@@ -158,15 +183,15 @@ function showAway() { const a = awayGain; awayGain = null; if (!a) return; modal
 
 Kit.boot({ saveKey: KEY, save: () => { if (locked) return null; S.last = Date.now(); return JSON.stringify(S); },
   async init() {
-    await Promise.all([document.fonts.load('500 20px Jost'), document.fonts.load('300 20px Jost')]); Object.assign(S, Kit.loadSave(KEY, G.fresh())); while (S.parts.length < PARTS.length) S.parts.push(0); G.fillOrders(S); R = G.rates(S);
+    await Promise.all([document.fonts.load('500 20px Jost'), document.fonts.load('300 20px Jost')]); const raw = Platform.load(KEY); Object.assign(S, Kit.loadSave(KEY, G.fresh())); if (raw && !raw.includes('"saw"')) S.was = 1; while (S.parts.length < PARTS.length) S.parts.push(0); G.fillOrders(S); R = G.rates(S);
     await Stage.init($('#view')); pics = Stage.partPictures(); for (let i = 0; i < 16; i++) { const p = el('span'); $('#pops').append(p); pops.push(p); }
     buildPanel(); buildViewer(); prefs(); input(); Stage.resize($('#stage').clientWidth, $('#stage').clientHeight); calibre(true); Stage.sync(S, true); if (S.last) awayGift((Date.now() - S.last) / 1000); G.newAwards(S); open('parts'); hint();
-    Stage.hooks.tick = k => { if (R.base) Snd.beat(k); }; Stage.hooks.land = () => Snd.play('fit'); goalNow(); if (location.hostname === 'localhost') window.GAME = { S, G, Stage, draw, after, calibre, doFinish, open, gem, view, leave };
+    Stage.hooks.tick = k => { if (R.base) Snd.beat(k); }; Stage.hooks.land = (part, k) => { Snd.play('fit'); const n = tagOn || news[0]; if (part === 4 && !k && n && n.long) Snd.play('heart'); }; goalNow(); if (location.hostname === 'localhost') window.GAME = { S, G, Stage, draw, after, calibre, doFinish, open, gem, view, leave };
     setTimeout(showAway, 700);
   },
   onAway(sec) { awayGift(sec); showAway(); },
   frame(dt) {
     if (!busy) { const e = G.step(S, dt, R); if (e.jewel) { if (seen >= 0) S.jewelT = 5; else Stage.dropJewel(); } if (e.auto) Stage.wound(); if (e.chime && seen < 0) { Stage.chime(); Snd.play('chime'); pop('+' + num(e.chime), ...Stage.partPos(11), true); } if ((S.boost + S.rush + S.hot > 0) !== R.b) { R = G.rates(S); R.b = S.boost + S.rush + S.hot > 0; } if (seen < 0) calibre(); else html($('#viewer .main'), `${icon('rotate-3d')}${Stage.backShown() ? 'See the dial' : 'See the movement'}`); }
-    Stage.frame(dt, S, S.rush > 0 ? 1.8 : 1); tagFrame(dt); Snd.musicFrame(); uiT += dt; slowT += dt; if (uiT > 0.1) { uiT = 0; if (!busy) draw(); if (!hintDone) hint(); }
+    Stage.frame(dt, S, S.rush > 0 ? 1.8 : 1); tagFrame(dt); tips(dt); Snd.musicFrame(); uiT += dt; slowT += dt; if (uiT > 0.1) { uiT = 0; if (!busy) draw(); if (!hintDone) hint(); }
     if (slowT > 1) { slowT = 0; if (!busy && seen < 0) { const l = G.newAwards(S); l.slice(0, 2).forEach(a => toast(icon('award'), a.name, '+1% speed, forever')); if (l.length) Snd.play('award'); } }
   } });

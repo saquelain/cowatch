@@ -10,6 +10,10 @@ life: the gears mesh, the balance swings, the moon shows tonight's moon. HTML5, 
   Nine parts also do something special the first time you fit one.
 - **What comes next is always shown**: a card on top of the parts list, a blue outline and a name tag at the exact place in
   the watch, a five-step bar on every part, and a build list with all 60 pieces.
+- **The first five minutes**: a new piece about every 15 to 35 seconds, the balance wheel starts beating at about 2:30
+  (the camera goes there once), and the metals change for the first time at about 3:00 to 4:30. From the third piece on, a
+  small card shows the watch you are building and how far it is. Three short tips appear when they are useful: keep
+  winding, catch the jewel, look around.
 - **109 upgrades**, with "Buy everything I can afford" and a "Coming up" list.
 - **The spring**: winding fills it, and a full spring runs everything faster. It unwinds slowly.
 - **7 calibres**: as you earn, metals and tabletop change, and all parts run 10% faster each time.

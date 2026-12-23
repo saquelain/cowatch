@@ -2,7 +2,7 @@
 import { PARTS, GROW, STEPS, UPGRADES, UP, CALIBRES, PERKS, WATCHES, AWARDS, FITS } from './data.js';
 
 export const fresh = () => ({ v: 1, ticks: 0, run: 0, all: 0, parts: PARTS.map(() => 0), upg: {}, power: 0, marks: 0, marksAll: 0, perks: {}, watches: {}, built: {}, awards: {}, orders: [], orderN: 0,
-  boost: 0, orderT: 0, rush: 0, rushX: 1, hot: 0, jewelT: 45, chimeT: 60, stats: { taps: 0, jewels: 0, orders: 0, finished: 0, boosts: 0, time: 0, best: 0, runTime: 0 }, last: 0, sound: true, music: true, calm: false, buy: 1 });
+  boost: 0, orderT: 0, rush: 0, rushX: 1, hot: 0, jewelT: 30, chimeT: 60, saw: {}, stats: { taps: 0, jewels: 0, orders: 0, finished: 0, boosts: 0, time: 0, best: 0, runTime: 0 }, last: 0, sound: true, music: true, calm: false, buy: 1 });
 const perk = (S, id) => S.perks[id] || 0, has = (S, i) => S.parts[i] > 0;
 
 export const calibre = S => { let c = 0; CALIBRES.forEach((k, i) => { if (S.run >= k.at) c = i; }); return c; };
@@ -14,6 +14,8 @@ export function nextPiece(S, open = PARTS.length) { let best = null; for (let i 
 export const perkCost = (S, p) => Math.ceil(p.base * p.grow ** perk(S, p.id));
 /** Hallmarks for finishing the watch now. */
 export const hallmarks = S => Math.floor(5 * (S.run / 1e10) ** 0.2 * (S.run >= 1e10 ? 1 : 0));
+/** How far the watch is, 0 to 1. Ticks grow like interest, so this follows the time it takes rather than the ticks. */
+export const way = S => Math.min(1, (Math.log10(1 + S.run) / 10) ** 2);
 export const hallmarkAt = n => Math.max(1e10, 1e10 * (n / 5) ** 5);
 export const watchBonus = S => Object.keys(S.watches).length * 0.04 + [0, 1, 2, 3, 4, 5, 6].filter(c => [0, 1, 2, 3].every(k => S.watches[c * 4 + k])).length * 0.2;
 
@@ -24,7 +26,7 @@ export function rates(S) {
   if (has(S, 9)) all *= 1.25; if (has(S, 6)) spring += 0.5; if (has(S, 5)) often *= 1.25;
   spring += perk(S, 'spring') * 0.5; often *= 1 + perk(S, 'eye') * 0.15;
   all *= (1 + calibre(S) * 0.1) * (1 + S.marksAll * (0.03 + perk(S, 'mark') * 0.01)) * (1 + watchBonus(S)) * (1 + Object.keys(S.awards).length * 0.01);
-  const each = PARTS.map((p, i) => p.prod * m[i] * all), base = each.reduce((a, v, i) => a + v * S.parts[i], 0);
+  const each = PARTS.map((p, i) => (S.was && p.was || p.prod) * m[i] * all), base = each.reduce((a, v, i) => a + v * S.parts[i], 0);
   const speed = 1 + S.power / 100 * spring, burst = (S.boost > 0 ? 2 : 1) * (S.rush > 0 ? S.rushX : 1);
   return { each, base, speed, burst, spring, cps: base * speed * burst, tap: (1 * wind * 2 ** perk(S, 'hand') * (1 + (all - 1) * 0.5) + base * pct) * burst * (S.hot > 0 ? 5 : 1), often, more, long };
 }
@@ -88,5 +90,5 @@ export function inside(S, id) {
 export function finish(S) {
   const g = hallmarks(S); if (g < 1) return null; const w = nextWatch(S), isNew = !S.watches[w.id]; S.watches[w.id] = (S.watches[w.id] || 0) + 1; S.marks += g; S.marksAll += g; S.stats.finished++; S.stats.runTime = 0;
   const made = S.parts.map(fitted), sum = l => [...l].reduce((a, k) => a + +k, 0), old = (S.built = S.built || {})[w.id]; if (!old || sum(made) >= sum(old.p)) S.built[w.id] = { p: made.join(''), n: S.stats.finished };
-  const f = fresh(), l = perk(S, 'spare'); Object.assign(S, { ticks: 0, run: 0, parts: f.parts, upg: {}, power: 0, rush: 0, hot: 0, orders: [], orderT: 0, orderN: 3, jewelT: 40, chimeT: 60 }); S.parts[0] = l * 10; S.parts[1] = l * 5; fillOrders(S); return { w, g, isNew };
+  const f = fresh(), l = perk(S, 'spare'); Object.assign(S, { ticks: 0, run: 0, parts: f.parts, upg: {}, power: 0, rush: 0, hot: 0, orders: [], orderT: 0, orderN: 3, jewelT: 40, chimeT: 60 }); delete S.was; S.parts[0] = l * 10; S.parts[1] = l * 5; fillOrders(S); return { w, g, isNew };
 }

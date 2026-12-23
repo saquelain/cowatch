@@ -1,15 +1,15 @@
 /* Everything in the game: parts, upgrades, calibres, workshop perks, awards, orders. Tune here. */
 
-/** The twelve parts of a movement. cost and prod are for one; `gift` is what the first one does besides ticking. */
+/** The twelve parts of a movement. cost and prod are for one; `was` is the older prod, kept for a watch begun before the opening got faster; `gift` is what the first one does besides ticking. */
 export const PARTS = [
   { id: 'pinion', name: 'Steel Pinion', many: 'Steel Pinions', cost: 15, prod: 0.2, desc: 'A small gear that starts everything.', pieces: ['Centre pinion', 'Third-wheel pinions', 'Fourth-wheel pinions', 'Motion pinions', 'Setting pinions'] },
-  { id: 'wheel', name: 'Brass Wheel', many: 'Brass Wheels', cost: 100, prod: 1.3, desc: 'Carries the motion across the plate.', pieces: ['Centre wheel', 'Third wheels', 'Fourth wheels', 'Motion wheels', 'Setting wheels'] },
-  { id: 'jewel', name: 'Ruby Jewel', many: 'Ruby Jewels', cost: 1200, prod: 9, desc: 'Every axle turns in a polished ruby.', gift: 'The spring unwinds 15% slower', pieces: ['First ruby bearing', 'Train rubies', 'Upper train rubies', 'Setting rubies', 'Plate rubies'] },
-  { id: 'spring', name: 'Hairspring', many: 'Hairsprings', cost: 1.7e4, prod: 62, desc: 'A ribbon thinner than a hair. It breathes.', pieces: ['Hairspring', 'Regulator', 'Stud holder', 'Swan-neck spring', 'Gold regulator scale'] },
-  { id: 'balance', name: 'Balance Wheel', many: 'Balance Wheels', cost: 2.5e5, prod: 430, desc: 'The beating heart, four times a second.', gift: '6% of winds count ten times', pieces: ['Balance wheel', 'Rim screws', 'Poising weights', 'Shock spring', 'Diamond endstone'] },
-  { id: 'escape', name: 'Escapement', many: 'Escapements', cost: 3.8e6, prod: 3100, desc: 'Turns force into tick and tock.', gift: 'Stray jewels appear 25% more often', pieces: ['Escape wheel and lever', 'Escape bridge', 'Escape ruby', 'Banking pins', 'Bridge screws'] },
-  { id: 'barrel', name: 'Mainspring Barrel', many: 'Mainspring Barrels', cost: 6.2e7, prod: 2.3e4, desc: 'A steel ribbon with days of energy inside.', gift: 'A full spring runs 50% faster still', pieces: ['Mainspring barrel', 'Ratchet wheel', 'Barrel bridge and click', 'Crown wheel', 'Power reserve dial'] },
-  { id: 'rotor', name: 'Winding Rotor', many: 'Winding Rotors', cost: 1.1e9, prod: 1.75e5, desc: 'A gold weight that winds the watch by itself.', gift: 'The spring never drops below 35%', pieces: ['Winding rotor', 'Ball race', 'Rotor engraving', 'Rotor screws', 'Diamond edge'] },
+  { id: 'wheel', name: 'Brass Wheel', many: 'Brass Wheels', cost: 90, prod: 1.6, desc: 'Carries the motion across the plate.', pieces: ['Centre wheel', 'Third wheels', 'Fourth wheels', 'Motion wheels', 'Setting wheels'] },
+  { id: 'jewel', name: 'Ruby Jewel', many: 'Ruby Jewels', cost: 550, prod: 4.5, was: 9, desc: 'Every axle turns in a polished ruby.', gift: 'The spring unwinds 15% slower', pieces: ['First ruby bearing', 'Train rubies', 'Upper train rubies', 'Setting rubies', 'Plate rubies'] },
+  { id: 'spring', name: 'Hairspring', many: 'Hairsprings', cost: 3800, prod: 24, was: 62, desc: 'A ribbon thinner than a hair. It breathes.', pieces: ['Hairspring', 'Regulator', 'Stud holder', 'Swan-neck spring', 'Gold regulator scale'] },
+  { id: 'balance', name: 'Balance Wheel', many: 'Balance Wheels', cost: 2.5e4, prod: 80, was: 430, desc: 'The beating heart, four times a second.', gift: '6% of winds count ten times', pieces: ['Balance wheel', 'Rim screws', 'Poising weights', 'Shock spring', 'Diamond endstone'] },
+  { id: 'escape', name: 'Escapement', many: 'Escapements', cost: 3.5e5, prod: 620, was: 3100, desc: 'Turns force into tick and tock.', gift: 'Stray jewels appear 25% more often', pieces: ['Escape wheel and lever', 'Escape bridge', 'Escape ruby', 'Banking pins', 'Bridge screws'] },
+  { id: 'barrel', name: 'Mainspring Barrel', many: 'Mainspring Barrels', cost: 8e6, prod: 6500, was: 2.3e4, desc: 'A steel ribbon with days of energy inside.', gift: 'A full spring runs 50% faster still', pieces: ['Mainspring barrel', 'Ratchet wheel', 'Barrel bridge and click', 'Crown wheel', 'Power reserve dial'] },
+  { id: 'rotor', name: 'Winding Rotor', many: 'Winding Rotors', cost: 8e8, prod: 1e5, was: 1.75e5, desc: 'A gold weight that winds the watch by itself.', gift: 'The spring never drops below 35%', pieces: ['Winding rotor', 'Ball race', 'Rotor engraving', 'Rotor screws', 'Diamond edge'] },
   { id: 'moon', name: 'Moon Phase', many: 'Moon Phases', cost: 2e10, prod: 1.35e6, desc: 'Follows the real moon for 122 years.', gift: 'Earn 15% more while you are away', pieces: ['Moon phase', 'Moon-age scale', 'Moon pointer', 'Gold stars', 'Diamond bezel'] },
   { id: 'tourbillon', name: 'Tourbillon', many: 'Tourbillons', cost: 3.9e11, prod: 1.08e7, desc: 'A heart that turns in its own cage.', gift: 'All parts run 25% faster', pieces: ['Tourbillon', 'Tourbillon bridge', 'Seconds ring', 'Gold poise screws', 'Cage rubies'] },
   { id: 'calendar', name: 'Perpetual Calendar', many: 'Perpetual Calendars', cost: 8e12, prod: 8.9e7, desc: 'Knows every leap year until 2100.', gift: 'Earn 4 more hours while you are away', pieces: ['Date dial', 'Weekday dial', 'Month dial', 'Leap-year disc', 'Jumper spring'] },
@@ -40,7 +40,7 @@ export const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
  *  bg: tabletop, plate / wheel / steel: metals, dark: light text on the stage. */
 export const CALIBRES = [
   { name: 'Workshop', at: 0, bg: '#1f5a60', acc: '#1f5a60', plate: '#b9bdc0', wheel: '#e6c283', steel: '#d4d8dc', dark: 1 },
-  { name: 'Rose', at: 2e6, bg: '#6b1f30', acc: '#7a2338', plate: '#c9c6c4', wheel: '#e8b39b', steel: '#dadbdd', dark: 1 },
+  { name: 'Rose', at: 4.5e5, bg: '#6b1f30', acc: '#7a2338', plate: '#c9c6c4', wheel: '#e8b39b', steel: '#dadbdd', dark: 1 },
   { name: 'Blued', at: 3e9, bg: '#c5d0d6', acc: '#2b4478', plate: '#34486e', wheel: '#e8c888', steel: '#e6e9ec', dark: 0 },
   { name: 'Frosted', at: 5e12, bg: '#1c4fa0', acc: '#1c4fa0', plate: '#e4e6e8', wheel: '#eac98a', steel: '#dfe3e8', dark: 1 },
   { name: 'Onyx', at: 1e16, bg: '#d6bfa0', acc: '#8b5a2c', plate: '#25262a', wheel: '#ecc67e', steel: '#d9dcdf', dark: 0 },

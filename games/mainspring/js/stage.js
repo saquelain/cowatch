@@ -29,7 +29,7 @@ function buildAll() {
 
 /** Puts pieces on the plate to match what the player owns. New ones drop in. */
 export function sync(S, quick = false) {
-  for (const f of fits) { const on = S.parts[f.part] >= f.want; if (on === f.on) continue; f.on = on; f.obj.visible = on; if (on && !quick) { drops.push({ f, k: -0.12 * drops.filter(d => d.k < 0.4).length }); f.obj.visible = false; } else f.obj.position.z = f.z; }
+  for (const f of fits) { const on = S.parts[f.part] >= f.want; if (on === f.on) continue; f.on = on; f.obj.visible = on; if (on && !quick) { drops.push({ f, k: heart === 0 && f.part === 4 ? -1.1 : -0.12 * drops.filter(d => d.k < 0.4).length }); f.obj.visible = false; } else f.obj.position.z = f.z; }
 }
 /** A still copy of a piece, without the pieces that ride on it. */
 function copy(o, mat, top = true) { if (!top && o.userData.piece) return null; const c = o.isMesh ? new THREE.Mesh(o.geometry, mat || o.material) : new THREE.Group(); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); if (!mat) c.castShadow = c.receiveShadow = true; c.frustumCulled = o.frustumCulled; for (const k of o.children) { const q = copy(k, mat, false); if (q) c.add(q); } return c; }
@@ -41,7 +41,9 @@ export function setNext(n) { const key = n ? n.i + '/' + n.piece : ''; if (key =
 export function pinPos(part, piece) { const f = fits.find(q => q.part === part && q.piece === piece); if (!f) return null; if (f.ride && !f.pin) return toPage(Math.cos(t.rotor) * f.ride, Math.sin(t.rotor) * f.ride, 0.2); if (f.pin) return toPage(...f.pin); if (!f.nested) return toPage(f.x, f.y, f.z + 0.1); f.obj.getWorldPosition(P); return toPage(P.x, P.y, P.z); }
 /** Moves the camera close to a piece for a moment. */
 export function visit(part, piece) { const f = fits.find(q => q.part === part && q.piece === piece); if (!f) return; const p = f.pin || (f.nested ? f.obj.getWorldPosition(P).toArray() : f.ride ? [Math.cos(t.rotor) * 6, Math.sin(t.rotor) * 6] : [f.x, f.y]); Object.assign(view, { tx: p[0], ty: p[1], zoom: 0.42, pitch: 0.45, yaw: 0 }); visitT = 3.2; }
-let visitT = 0;
+let visitT = 0, heart = 1;
+/** The first balance wheel: call before `sync`. The camera goes there, the wheel drops in at rest and starts to swing. */
+export function heartbeat() { heart = 0; visit(4, 0); visitT = 5.4; }
 export function setCalibre(c, quick) { colours.length = 0; calibreColours(CALIBRES[c]).forEach(([m, to]) => { if (quick) m.color.copy(to); else colours.push({ m, from: m.color.clone(), to, k: 0 }); }); }
 export const setCalm = v => { calm = v; };
 export function wound() { crownTo += 0.62; rotorV += (rotorV >= 0 ? 1 : -1) * 0.5; }
@@ -51,6 +53,8 @@ export function chime() { chimeT = 0; }
 const glow = col => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.2, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.35), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75 })); s.scale.setScalar(4.4); return s; };
 let gem = null, lift = 0;
 const CUTS = [['#d3133a', '#5e0014'], ['#1b57d6', '#041a5c'], ['#12915a', '#01351c'], ['#eef4ff', '#5d7ba6']];
+/** The jewel is well inside the picture. */
+export const jewelOut = () => { if (!gem) return false; const p = gem.m.position; P.set(p.x, p.y, p.z).project(cam); return Math.abs(P.x) < 0.88 && Math.abs(P.y) < 0.92; };
 export function dropJewel() {
   if (gem) return; const s = [[0, -0.66], [0.3, -0.32], [0.64, 0.1], [0.64, 0.17], [0.52, 0.32], [0.36, 0.42], [0, 0.42]].map(p => new THREE.Vector2(...p)), g = new THREE.LatheGeometry(s, 8).toNonIndexed(); g.computeVertexNormals(); g.rotateX(Math.PI / 2); const [col, em] = CUTS[Math.random() * 4 | 0];
   const m = mesh(g, new THREE.MeshPhysicalMaterial({ color: col, emissive: em, emissiveIntensity: 0.7, roughness: 0.05, metalness: 0.85, envMapIntensity: 1.9, clearcoat: 1, clearcoatRoughness: 0.02, flatShading: true })); m.scale.setScalar(1.25); m.add(glow(col)); scene.add(m); const wide = cam.aspect > 1, side = Math.random() < 0.5 ? -1 : 1; gem = { m, side, k: 0, y: wide ? -3.4 + Math.random() * 6 : (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3), rx: wide ? 8.6 : 5.2 }; }
@@ -79,7 +83,7 @@ function aim(dt) {
 export function frame(dt, S, rate) {
   t.time += dt; frames++; t.power += (S.power / 100 - t.power) * Math.min(1, dt * 4);
   // the beat: the whole train moves in small steps, like a real one
-  const old = phase; phase += dt * (2.6 + 1.6 * t.power) * rate; const k = phase % 1; if (Math.floor(phase) !== Math.floor(old)) hooks.tick(Math.floor(phase) % 2); const step = Math.floor(phase) + ease(Math.min(1, k / 0.42)); t.beat = step; t.swing = Math.cos(phase * Math.PI); t.tock = Math.floor(phase) % 2; t.snap = Math.min(1, k / 0.18) * 2 - 1;
+  const old = phase; phase += dt * (2.6 + 1.6 * t.power) * rate; const k = phase % 1; if (Math.floor(phase) !== Math.floor(old)) hooks.tick(Math.floor(phase) % 2); const step = Math.floor(phase) + ease(Math.min(1, k / 0.42)); t.beat = step; if (heart < 1 && fits.some(f => f.part === 4 && f.on) && !drops.some(d => d.f.part === 4)) heart = Math.min(1, heart + dt / 2.4); t.swing = Math.cos(phase * Math.PI) * heart * (2 - heart); t.tock = Math.floor(phase) % 2; t.snap = Math.min(1, k / 0.18) * 2 - 1;
   if (S.parts.some((n, i) => n && i !== 2)) gears.forEach((g, i) => { if (g.p < 0) g.r = step * 0.03; else { const q = gears[g.p]; g.r = g.a === null ? q.r : -(q.teeth / g.teeth) * (q.r - g.a) + g.a + Math.PI + Math.PI / g.teeth; } g.g.rotation.z = g.r; });
   t.crown += (crownTo - t.crown) * Math.min(1, dt * 14); turn.rotation.z = -t.crown; rotorV *= Math.exp(-dt * 0.9); if (Math.abs(rotorV) < 0.12) rotorV = rotorV < 0 ? -0.12 : 0.12; t.rotor += clamp(rotorV, -3.5, 3.5) * dt;
   chimeT += dt; t.chimeA = chimeT % 0.5 / 0.35 * (chimeT < 1.5 ? 1 : 9); t.chimeB = chimeT > 1.5 && chimeT < 3 ? (chimeT % 0.5) / 0.35 : 9; t.ring = chimeT < 5 ? Math.exp(-chimeT * 0.5) : 0;
