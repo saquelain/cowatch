@@ -63,3 +63,6 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height:
 }
 @media (max-height: 480px) and (min-width: 621px) { #dock { flex-wrap: nowrap; gap: 10px; } .seg button { padding: 0 10px; } .main { min-width: 78px; padding: 0 12px; } .slide { width: 126px; gap: 0 6px; } .slide.short { width: 70px; } #dock:has(.ride) { gap: 8px; } .slide.ride { width: 122px; } #dock:has(.ride) .seg button { padding: 0 6px; } #dock:has(.ride) .plain { padding: 0 10px; } .joy span, .joy ~ .check:nth-child(7) { display: none; } #dock:has(.joy) .seg button { padding: 0 8px; } #dock .paint { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* pinball: while a ball is in play, a narrow screen gives its room to the table and the three buttons that matter */
+@media (max-width: 620px) { .playing .paint, .playing .list { display: none; } .playing .plain { flex: 1; min-height: 58px; } .playing #info { background: var(--panel); backdrop-filter: blur(14px); } .playing #info { width: auto; padding: 4px 12px; border-radius: 12px; } .playing #info p { display: none; } }
+.playing header > * { background: var(--panel); backdrop-filter: blur(14px); }

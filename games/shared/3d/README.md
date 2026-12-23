@@ -15,6 +15,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `helicopter.js` | `createHelicopter()`: a light helicopter whose stick, lever and pedals really work the rotor blades |
 | `motorbike.js` | `createMotorbike()`: a roadster whose engine, gears, chain, springs and levers all work |
 | `jet.js` | `createJet()`: a fighter jet whose stick, wheels, canopy, air brake and engine nozzle all work |
+| `pinball.js` | `createPinball()`: a pinball table you can really play. `pinball-play.js` has the ball, the rules and the lamps without any graphics; `pinball-art.js` has the drawings |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -67,6 +68,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Helicopter | about 282,000 | about 143,000 |
 | Motorbike | about 445,000 | about 201,000 |
 | Jet | about 510,000 | about 285,000 |
+| Pinball table | about 188,000 | about 105,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -205,6 +207,19 @@ The spokes and brake holes turn into a blur at speed, so the wheels never seem t
 - sound: `const note = jetSound(Synth.context, Synth.output)`, then `note.set(jet.rpm, jet.throttle, jet.burner)` every frame; `jetSounds(Synth)` has a `jet-` sound for `gear`, `locked`, `open`, `shut`, `airbrake` and `burner`
 
 It does not fly by itself: speed, lift and stalls are for the game to add. Its panel lines are one large drawing, made once (about 60 MB of graphics memory, 15 MB with `detail: 'low'`).
+
+## Pinball table
+
+- `start()`: a new game of three balls; `stop()`; `auto = true`: it plays by itself, for shop windows. `playing`, `score`, `best`, `ball` (1 to 3)
+- `flip('left' or 'right', down)`: `true` when the button goes down, `false` when it comes up
+- `pull` (0 to 1), then `release()`: the plunger. `waiting` is true while the ball stands in front of it. `nudge(x)`: a push from -1 to 1
+- `paint(colour)`: repaints the cabinet picture in another base colour
+- events: `start`, `serve`, `launch`, `flip`, `drop back`, `bumper`, `sling`, `target`, `target down`, `reset`, `bank`, `spin`, `rollover`, `saucer`, `kick`, `ramp in`, `ramp`, `land`, `knock`, `drain`, `saved`, `jackpot`, `over` (with the score), `score` (with the score)
+- sound: `pinballSounds(Synth)` has `pin-` sounds; `const roll = ballSound(Synth.context, Synth.output)`, then `roll.set(table.speed, table.play.ball.on === 'rail')` every frame
+
+Rules: the ramp, the harbour, the three green targets and the three top lanes light one point of the compass, all four falling targets light two. Eight points make the jackpot. The top lanes also raise the multiplier, up to 5. A ball lost in the first nine seconds comes back.
+
+The ball moves in steps of a thousandth of a second, in the plane of the board, with real sizes and a real 6.5 degree slope. `createPlay()` from `pinball-play.js` runs without a page, so rules can be tested by letting `auto` play a few hundred games.
 
 ## Adding a machine
 
