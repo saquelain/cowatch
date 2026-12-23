@@ -14,6 +14,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `locomotive.js` | `createLocomotive()`: a steam locomotive with working rods and valve gear |
 | `helicopter.js` | `createHelicopter()`: a light helicopter whose stick, lever and pedals really work the rotor blades |
 | `motorbike.js` | `createMotorbike()`: a roadster whose engine, gears, chain, springs and levers all work |
+| `jet.js` | `createJet()`: a fighter jet whose stick, wheels, canopy, air brake and engine nozzle all work |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -65,6 +66,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Locomotive | about 464,000 | about 202,000 |
 | Helicopter | about 282,000 | about 143,000 |
 | Motorbike | about 445,000 | about 201,000 |
+| Jet | about 510,000 | about 285,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -191,6 +193,18 @@ It does not notice trees, walls or hard landings: the game must do that.
 - sound: `const note = bikeSound(Synth.context, Synth.output)`, then `note.set(bike.rpm, bike.throttle)` every frame; `bikeSounds(Synth)` has `bike-shift` and `bike-stand`
 
 The spokes and brake holes turn into a blur at speed, so the wheels never seem to stand still. It rides on flat ground at the height of `bike.object`. It does not notice hills, walls or falls, and it has no rider: the game must add those.
+
+## Jet
+
+- `start()`, `stop()`; `throttle` (0 to 1): above 0.8 the afterburner lights. `rpm`, `burner` and `nozzle` (read, 0 to 1)
+- `stick.x` (-1 left to 1 right), `stick.y` (1 forward, nose down); `pedals` (-1 to 1). Tailplanes, ailerons, rudders and the nose wheel follow
+- `gear` (1 wheels down, 0 up), `canopy` (0 shut, 1 open), `airbrake` (0 flat, 1 up). They move at their own speed; `gearNow` and `canopyNow` tell how far they are. The flaps come down with the wheels
+- `banks = true`: with the wheels up it leans and pitches with the stick, on the spot. For a game that flies it, set `false` and turn `jet.object` yourself
+- `paint(colour, second)`: without a second colour it takes a darker shade. `createJet({ paint, second, number })`; `number` is on the nose and fins
+- events: `start`, `stop`, `gear` and `locked` (`'up'` or `'down'`), `open`, `shut`, `airbrake`, `burner`
+- sound: `const note = jetSound(Synth.context, Synth.output)`, then `note.set(jet.rpm, jet.throttle, jet.burner)` every frame; `jetSounds(Synth)` has a `jet-` sound for `gear`, `locked`, `open`, `shut`, `airbrake` and `burner`
+
+It does not fly by itself: speed, lift and stalls are for the game to add. Its panel lines are one large drawing, made once (about 60 MB of graphics memory, 15 MB with `detail: 'low'`).
 
 ## Adding a machine
 

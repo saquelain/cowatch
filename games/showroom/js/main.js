@@ -10,12 +10,13 @@ import { createExcavator } from '../../shared/3d/excavator.js';
 import { createLocomotive } from '../../shared/3d/locomotive.js';
 import { createHelicopter } from '../../shared/3d/helicopter.js';
 import { createMotorbike } from '../../shared/3d/motorbike.js';
-import { bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, lockSounds, locoChuff, locoSounds, rifleSounds, robotSounds, rotorSound, safeSounds } from '../../shared/3d/sounds.js';
-import { CALM, PHONE, cradle, createStage, heap, mount, posts, rollers, treadmill } from './stage.js';
+import { createJet } from '../../shared/3d/jet.js';
+import { bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, rifleSounds, robotSounds, rotorSound, safeSounds } from '../../shared/3d/sounds.js';
+import { CALM, PHONE, column, cradle, createStage, heap, mount, posts, rollers, treadmill } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -154,6 +155,21 @@ const ITEMS = [{
     const m = this.model; if (!this.stopper.held) m.brake = m.running ? 0 : 0.6; const on = m.update(dt); this.belt.run(m.speed * m.slow * dt * 3.7); this.gas.say(m.speed > 0.3 ? `${Math.round(m.speed * 3.6)} km/h` : m.running ? 'Idle' : 'Off'); this.tip.say(m.lean ? (m.lean < 0 ? 'Left' : 'Right') : '');
     if (sound && m.rpm > 0 && item === this && !document.hidden && !this.sing && S.context) this.sing = bikeSound(S.context, S.output); if (this.sing) this.sing.set(sound ? m.rpm : 0, m.running ? m.throttle : 0, m.slow < 1 ? 0.25 : 0.9); this.note = this.sing && { set: () => this.sing.set(0) }; if (on) stage.touch(); return on;
   },
+}, {
+  id: 'jet', inner: ['engine', 'radar'], tab: 'Jet', title: 'Fighter jet', text: 'Start it and pull the wheels up. Lean the stick to bank, and push the throttle to the end to light the afterburner.',
+  views: { whole: { yaw: 0.82, pitch: 0.13, r: 2.75, at: [0, 1.6, 0], fit: 0.56 }, nozzle: { yaw: 2.62, pitch: 0.1, r: 1.05, at: [0, 1.32, -3.0], fit: 0.8 }, inside: { yaw: 1.2, pitch: 0.1, r: 2.1, at: [0, 1.35, 0], fit: 0.56 }, apart: { yaw: 0.9, pitch: 0.2, r: 3.7, at: [0, 0.75, -0.6], fit: 0.55 } },
+  build() { const m = this.model = createJet({ detail }), w = this.lifted = new THREE.Group(); w.scale.setScalar(0.6); w.position.z = -0.5; w.add(m.object); this.post = column(2.4); this.post.object.position.z = -0.5; this.object = new THREE.Group(); this.object.add(w, this.post.object); this.shadow = [4.6, 7.6]; this.high = 0; this.up = false; for (const e of ['gear', 'locked', 'open', 'shut', 'airbrake', 'burner']) m.on(e, () => S.play('jet-' + e)); this.place(); },
+  place() { this.lifted.position.y = this.high; this.post.rise(mode === 'apart' || this.high < 0.02 ? 0 : 0.8 + this.high); },
+  leave() { const m = this.model; m.stick.x = m.stick.y = 0; },
+  controls() {
+    const m = this.model, gas = this.gas = slider('Throttle', v => { m.throttle = v; stage.touch(); }), go = starter(m); gas.classList.add('short'); gas.set(m.throttle); this.go = () => { go.textContent = 'Start'; go.classList.remove('on'); };
+    return [go, gas, joystick('Stick', (x, y) => { m.stick.x = x; m.stick.y = y; stage.touch(); }), this.seg = segment('View', [MODES[0], ['nozzle', 'Nozzle'], MODES[1], MODES[2]], mode, setMode), toggle('Wheels', !this.up, v => { this.up = !v; stage.touch(); }), toggle('Canopy', m.canopy > 0, v => { m.canopy = v ? 1 : 0; stage.touch(); }), toggle('Brake', m.airbrake > 0, v => { m.airbrake = v ? 1 : 0; stage.touch(); }), paints('Paint', [['Grey', '#76828a'], ['Sand', '#a98d64'], ['Night blue', '#34506b'], ['Green', '#66745a']], c => m.paint(c))];
+  },
+  update(dt) {
+    const m = this.model, e = 1 - Math.exp(-dt * 2.2); if (mode === 'apart' && m.running) { m.stop(); this.go(); } const lift = this.up || mode === 'apart', h0 = this.high; if (this.up) { if (h0 > 0.4) m.gear = 0; } else m.gear = 1; const to = lift ? 1.35 : m.gearNow === 1 ? 0 : 1.35; this.high += (to - h0) * e; if (Math.abs(to - this.high) < 0.002) this.high = to; this.place(); const on = m.update(dt) || this.high !== h0;
+    if (!chosen) { const y = this.views[mode].at[1] + this.high * (mode === 'nozzle' || mode === 'inside' ? 1 : mode === 'apart' ? 0.9 : 0.8); if (stage.at.y !== y) { stage.at.y = y; stage.touch(false); } } this.gas.say(!m.running ? 'Off' : m.burner > 0.05 ? 'Burner' : m.throttle < 0.03 ? 'Idle' : `${Math.round(m.throttle * 100)}%`);
+    if (sound && m.rpm > 0 && item === this && !document.hidden && !this.sing && S.context) this.sing = jetSound(S.context, S.output); if (this.sing) this.sing.set(m.rpm, m.throttle, m.burner, sound ? 0.9 : 0); this.note = this.sing && { set: () => this.sing.set(0, 0, 0, 0) }; if (on) stage.touch(); return on;
+  },
 }];
 
 // ---- parts ----
@@ -166,7 +182,7 @@ stage.onTap(o => { let p = null; for (; o && !p; o = o.parent) p = item.model.pa
 
 // ---- views ----
 let glass = 0, apart = 0;
-function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
+function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
   if (want === next) return; want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {

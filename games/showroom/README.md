@@ -13,6 +13,7 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Locomotive: steam, reverse, whistle, slow motion, see inside, apart, body colour
 - Helicopter: start, lift, stick, pedals, doors, slow motion, close view of the rotor, see inside, apart, body colour
 - Motorbike: start, throttle, brake, lean, slow motion, close view of the engine, see inside, apart, body colour
+- Jet: start, throttle with afterburner, stick, wheels, canopy, air brake, close view of the nozzle, see inside, apart, paint
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 
