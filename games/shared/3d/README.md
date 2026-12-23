@@ -16,6 +16,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `motorbike.js` | `createMotorbike()`: a roadster whose engine, gears, chain, springs and levers all work |
 | `jet.js` | `createJet()`: a fighter jet whose stick, wheels, canopy, air brake and engine nozzle all work |
 | `pinball.js` | `createPinball()`: a pinball table you can really play. `pinball-play.js` has the ball, the rules and the lamps without any graphics; `pinball-art.js` has the drawings |
+| `tank.js` | `createTank()`: a battle tank with fourteen sprung wheels, tracks that follow them, a steadied gun and an automatic loader |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -69,6 +70,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Motorbike | about 445,000 | about 201,000 |
 | Jet | about 510,000 | about 285,000 |
 | Pinball table | about 188,000 | about 105,000 |
+| Tank | about 333,000 | about 182,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -220,6 +222,26 @@ It does not fly by itself: speed, lift and stalls are for the game to add. Its p
 Rules: the ramp, the harbour, the three green targets and the three top lanes light one point of the compass, all four falling targets light two. Eight points make the jackpot. The top lanes also raise the multiplier, up to 5. A ball lost in the first nine seconds comes back.
 
 The ball moves in steps of a thousandth of a second, in the plane of the board, with real sizes and a real 6.5 degree slope. `createPlay()` from `pinball-play.js` runs without a page, so rules can be tested by letting `auto` play a few hundred games.
+
+## Tank
+
+```js
+import { createTank } from '../../shared/3d/tank.js';
+import { tankSound, tankSounds } from '../../shared/3d/sounds.js';
+
+const tank = createTank({ paint: '#4d5638', second: '#23271f', third: '#8a7550', number: '214' });
+tank.drives = true; tank.ground = (x, z) => heightOfYourGround(x, z);
+tank.start(); tank.throttle = 0.6; tank.steer = -0.4; tank.fire();
+```
+
+- driving: `throttle` -1 to 1 (full speed is 18.5 m/s, about 67 km/h), `steer` -1 left to 1 right; standing still it turns on the spot. With `drives = true` it moves through the scene, otherwise only its tracks run. Read `speed`, `gear`, `rpm`, `travel`
+- `ground(x, z)`: height of the ground in metres. Each wheel finds its own height, the track bends with them and the body rocks on its springs. Bumps up to about 30 cm are fine
+- hills: the wheels only take up bumps. On a slope or higher ground set the height and tilt of `tank.object` yourself; `ground` is compared with `tank.object.position.y`
+- gun: `aim.x` and `aim.y` (-1 to 1) turn it by hand, `point(yaw, pitch)` lets it find an angle by itself. `steady = false` turns off the steadying. `muzzle()` gives the end of the barrel in the scene
+- `fire()` returns `true` if a round was in. The next one is ready after about three seconds; `loaded` tells you. There is no shell in flight: that is the game's job
+- events: `start`, `stop`, `shift` (gear), `fire`, `breech` (`'open'` or `'shut'`), `stub`, `ram`, `chain`, `loaded`
+- `hatches` 0 to 1, `lights`, `jolt(pitch, roll)` for a hit, `paint(first, second, third)`
+- sound: `const note = tankSound(Synth.context, Synth.output)`, then `note.set(tank.rpm, load, tank.speed, turret)` every frame, with `load` and `turret` from 0 to 1; `tankSounds(Synth)` has the short ones, all starting with `tank-`
 
 ## Adding a machine
 

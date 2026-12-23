@@ -12,12 +12,13 @@ import { createHelicopter } from '../../shared/3d/helicopter.js';
 import { createMotorbike } from '../../shared/3d/motorbike.js';
 import { createJet } from '../../shared/3d/jet.js';
 import { createPinball } from '../../shared/3d/pinball.js';
-import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds } from '../../shared/3d/sounds.js';
+import { createTank } from '../../shared/3d/tank.js';
+import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, heliSounds, jetSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds } from '../../shared/3d/sounds.js';
 import { CALM, PHONE, column, cradle, createStage, heap, mount, posts, rollers, treadmill } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -191,6 +192,26 @@ const ITEMS = [{
     const m = this.model, on = m.playing && !m.auto; if (this.pulling) m.pull = Math.min(1, m.pull + dt * 0.95); if (m.playing) this.idle = 0; else if ((this.idle += dt) > (m.play.auto ? 3 : 7) && mode !== 'apart') { m.auto = true; } m.update(dt); this.label(); if (!chosen) { const t = on || (!m.playing && !m.play.auto && m.score) ? `${m.score}`.replace(/\B(?=(\d{3})+$)/g, ',') : this.title, p = !on ? (t === this.title ? this.text : 'Game over. Press Play for another one.') : m.waiting ? (PHONE ? 'Hold Pull or the table, then let go.' : 'Hold Pull or the space bar, then let go.') : `Ball ${m.ball} of 3. ${PHONE ? 'Tap the left or right side to flip.' : 'Flip with the left and right arrow keys.'}`; if (this.said !== t + p || $('#info h1').textContent !== t) { this.said = t + p; say(t, p); } }
     if (sound && on && item === this && !document.hidden && !this.sing && S.context) this.sing = ballSound(S.context, S.output); if (this.sing) this.sing.set(on && item === this && mode !== 'apart' ? m.speed : 0, m.play.ball.on === 'rail', sound ? 0.9 : 0); return true;
   },
+}, {
+  id: 'tank', inner: ['engine', 'gearbox', 'springs', 'crew', 'loader'], tab: 'Tank', title: 'Battle tank', text: 'Start it and give it some speed. The wheels ride over the bumps one by one while the gun stays on target. Then press Fire.',
+  views: { whole: { yaw: 0.78, pitch: 0.13, r: 2.5, at: [0.2, 1.4, 0.45], fit: 0.52 }, tracks: { yaw: 1.3, pitch: 0.05, r: 1.7, at: [0.9, 0.95, 0.15], fit: 0.52 }, inside: { yaw: 1.05, pitch: 0.27, r: 2.0, at: [0, 1.45, -0.35], fit: 0.5 }, apart: { yaw: 0.92, pitch: 0.17, r: 4.1, at: [0, 2.35, 0.2], fit: 0.55 } },
+  build() {
+    const m = this.model = createTank({ detail }), w = new THREE.Group(), K = this.K = 0.8, Z = -0.45, GAP = 4.8; w.scale.setScalar(K); w.position.set(0, 0.42, Z); w.add(m.object); this.belt = treadmill(3.1, 6.3); this.belt.object.position.z = Z; this.object = new THREE.Group(); this.object.add(w, this.belt.object); this.shadow = [6, 9]; this.on = true; this.high = 1; this.way = 0; this.gap = GAP;
+    // half-round bars that travel with the belt, left and right in turn; they sink into it before its ends
+    const g = new THREE.CylinderGeometry(1, 1, 0.74, 28, 1, false, -Math.PI / 2, Math.PI).rotateZ(-Math.PI / 2).rotateX(0), stuff = new THREE.MeshStandardMaterial({ color: '#c58a12', roughness: 0.7, metalness: 0.1 }); this.bars = [1, -1].flatMap(s => [0, 1].map(i => { const o = new THREE.Mesh(g, stuff); o.castShadow = o.receiveShadow = true; o.userData = { s, i }; w.add(o); return o; })); this.height = z => 0.2 * this.high * clamp((3.55 - Math.abs(z)) * 2.2);
+    m.ground = (x, z) => { const q = (z + this.way) / GAP + (x > 0 ? 0 : 0.36), f = Math.abs(q - Math.round(q)) * GAP; return f < 0.34 ? this.height(z) * Math.sqrt(1 - (f / 0.34) ** 2) : 0; }; this.place();
+    for (const [e, n] of [['fire', 'fire'], ['stub', 'stub'], ['ram', 'ram'], ['chain', 'chain'], ['loaded', 'loaded']]) m.on(e, () => { if (item === this) S.play('tank-' + n); }); m.on('breech', v => { if (item === this) S.play('tank-' + v); });
+  },
+  place() { for (const o of this.bars) { const { s, i } = o.userData, span = this.gap * 2; let z = (i - (s > 0 ? 0 : 0.36)) * this.gap - this.way; z = ((z + span / 2) % span + span) % span - span / 2; const h = this.height(z); o.visible = h > 0.004; o.position.set(s * 1.42, 0, z); o.scale.set(1, Math.max(h, 0.001), 0.34); } },
+  leave() { const m = this.model; m.aim.x = m.aim.y = 0; if (this.sing) this.sing.set(0, 0, 0, 0, 0); },
+  controls() {
+    const m = this.model, gas = this.gas = slider('Speed', v => { m.throttle = v; stage.touch(); }), go = starter(m); gas.classList.add('short'); gas.set(m.throttle); this.go = () => { go.textContent = 'Start'; go.classList.remove('on'); gas.set(0); }; this.shoot = button('plain fire', 'Fire', () => { m.fire(); stage.touch(); });
+    return [go, gas, joystick('Aim', (x, y) => { m.aim.x = x; m.aim.y = y; stage.touch(); }), this.shoot, this.seg = segment('View', [MODES[0], ['tracks', 'Tracks'], MODES[1], MODES[2]], mode, setMode), toggle('Bumps', this.on, v => { this.on = v; stage.touch(); }), toggle('Hatches', m.hatches > 0, v => { m.hatches = v ? 1 : 0; S.play('tank-lid'); stage.touch(); }), paints('Paint', [['Forest', '#4d5638'], ['Desert', '#a08256'], ['Winter', '#c9ccc8'], ['Grey', '#6a7073']], c => m.paint(...{ '#4d5638': ['#4d5638', '#23271f', '#8a7550'], '#a08256': ['#a08256', '#5e4a32', '#c2a878'], '#c9ccc8': ['#c9ccc8', '#5a635c', '#8d9894'], '#6a7073': ['#6a7073', '#2f3437', '#8f9696'] }[c]))];
+  },
+  update(dt) {
+    const m = this.model; if (mode === 'apart' && m.running) { m.stop(); this.go(); } const h = this.high, y0 = m.yaw; m.lights = m.running; this.high += ((this.on && mode !== 'apart' ? 1 : 0) - h) * (1 - Math.exp(-dt * 3)); this.way += m.speed * dt; this.belt.run(m.speed * this.K * dt); this.place(); const on = m.update(dt) || Math.abs(this.high - h) > 0.0005, turret = Math.min(1, Math.abs(m.yaw - y0) / dt / 0.9 + Math.abs(m.aim.y) * 0.4);
+    this.gas.say(!m.running ? 'Off' : `${Math.round(Math.abs(m.speed) * 3.6)} km/h`); this.shoot.disabled = !m.loaded || mode === 'apart'; if (sound && (m.rpm > 0 || turret > 0.02) && item === this && !document.hidden && !this.sing && S.context) this.sing = tankSound(S.context, S.output); if (this.sing) this.sing.set(m.rpm, clamp(Math.abs(m.throttle * 18.5 - m.speed) / 5), m.speed, turret, sound ? 0.9 : 0); this.note = this.sing && { set: () => this.sing.set(0, 0, 0, 0, 0) }; if (on) stage.touch(); return on;
+  },
 }];
 
 // ---- parts ----
@@ -203,7 +224,7 @@ stage.onTap(o => { let p = null; for (; o && !p; o = o.parent) p = item.model.pa
 
 // ---- views ----
 let glass = 0, apart = 0;
-function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
+function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor' || k === 'motor' || k === 'nozzle' || k === 'tracks' || k === 'play'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
   if (want === next) return; document.body.classList.remove('playing'); want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {

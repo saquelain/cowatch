@@ -15,6 +15,7 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Motorbike: start, throttle, brake, lean, slow motion, close view of the engine, see inside, apart, body colour
 - Jet: start, throttle with afterburner, stick, wheels, canopy, air brake, close view of the nozzle, see inside, apart, paint
 - Pinball table: play it with the arrow keys and the space bar, the buttons, or taps on the table; table view, see inside, apart, paint. It plays by itself when nobody does
+- Tank: start, speed, aim, fire, bumps, hatches; track view, see inside, apart, paint
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 
