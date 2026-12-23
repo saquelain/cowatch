@@ -8,12 +8,13 @@ import { createRacer } from '../../shared/3d/racer.js';
 import { createSafe } from '../../shared/3d/safe.js';
 import { createExcavator } from '../../shared/3d/excavator.js';
 import { createLocomotive } from '../../shared/3d/locomotive.js';
-import { diggerSounds, engineSound, lockSounds, locoChuff, locoSounds, rifleSounds, robotSounds, safeSounds } from '../../shared/3d/sounds.js';
+import { createHelicopter } from '../../shared/3d/helicopter.js';
+import { diggerSounds, engineSound, heliSounds, lockSounds, locoChuff, locoSounds, rifleSounds, robotSounds, rotorSound, safeSounds } from '../../shared/3d/sounds.js';
 import { CALM, PHONE, cradle, createStage, heap, mount, posts, rollers, treadmill } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -27,6 +28,8 @@ const starter = m => { const b = button('main', 'Start', () => { if (m.running) 
 const hum = (it, rpm, throttle, slow) => { if (sound && rpm > 0 && item === it && !document.hidden && !it.note && S.context) it.note = engineSound(S.context, S.output); if (it.note) it.note.set(item === it && sound ? rpm : 0, throttle, slow < 1 ? 0 : 0.9); };
 /** A button that works for as long as it is held down. */
 const holder = (cls, text, f) => { const b = button(cls, text), set = v => { if (b.held === v) return; b.held = v; b.classList.toggle('on', v); f(v); }; b.held = false; b.onclick = null; b.onpointerdown = e => { if (e.button === 0) { b.setPointerCapture(e.pointerId); set(true); } }; b.onpointerup = b.onpointercancel = b.onblur = () => set(false); b.oncontextmenu = e => e.preventDefault(); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(true); } }; b.onkeyup = () => set(false); return b; };
+/** A small joystick for two directions. It springs back when you let go; the arrow keys move it too. */
+const joystick = (label, f) => { const w = el('div', 'joy'), p = el('div', 'pad'), k = el('i'), keys = new Set(); p.tabIndex = 0; p.setAttribute('role', 'application'); p.setAttribute('aria-label', label + ': arrow keys lean it'); p.append(k); w.append(el('span', '', label), p); const set = (x, y) => { const d = Math.max(1, Math.hypot(x, y)); x /= d; y /= d; k.style.transform = `translate(${x * 17}px,${-y * 17}px)`; f(x, y); }, from = e => { const b = p.getBoundingClientRect(); set((e.clientX - b.left - b.width / 2) / 20, -(e.clientY - b.top - b.height / 2) / 20); }, arrow = () => set((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0)); p.onpointerdown = e => { if (e.button) return; p.setPointerCapture(e.pointerId); p.classList.add('on'); from(e); }; p.onpointermove = e => { if (p.classList.contains('on')) from(e); }; p.onpointerup = p.onpointercancel = () => { p.classList.remove('on'); set(0, 0); }; p.onkeydown = e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); keys.add(e.key); arrow(); } }; p.onkeyup = e => { if (keys.delete(e.key)) arrow(); }; p.onblur = () => { keys.clear(); set(0, 0); }; return w; };
 const MODES = [['whole', 'Whole'], ['inside', 'See inside'], ['apart', 'Apart']];
 
 // ---- the machines ----
@@ -123,6 +126,20 @@ const ITEMS = [{
     const m = this.model; this.gas = slider('Steam', v => { m.regulator = v; stage.touch(); }); this.gas.set(m.regulator); return [button('main', 'Whistle', () => { m.whistle(); stage.touch(); }), this.gas, this.seg = segment('View', MODES, mode, setMode), toggle('Reverse', m.reverser < 0, v => { m.reverser = v ? -1 : 1; }), toggle('Slow motion', m.slow < 1, v => { m.slow = v ? 0.12 : 1; }), paints('Body colour', [['Crimson', '#5c0f14'], ['Green', '#12381f'], ['Blue', '#143a63'], ['Black', '#141618']], c => m.paint(c))];
   },
   update(dt) { const m = this.model; m.brake = m.regulator < 0.02 ? 0.7 : m.speed * m.reverser < -0.05 ? 1 : 0; const on = m.update(dt); this.rig.run(m.speed * m.slow * dt); this.gas.say(Math.abs(m.speed) < 0.05 ? 'Standing' : `${Math.round(Math.abs(m.speed) * 3.6)} km/h`); if (on) stage.touch(); return on; },
+}, {
+  id: 'helicopter', inner: ['engine', 'gearbox'], tab: 'Helicopter', title: 'Helicopter', text: 'Start it and raise the lift. Then press Rotor and lean the stick: the plate tilts and twists each blade as it passes.',
+  views: { whole: { yaw: 0.72, pitch: 0.11, r: 2.75, at: [0, 2.3, 0], fit: 0.62 }, rotor: { yaw: 1.1, pitch: 0.17, r: 0.62, at: [0, 2.47, 0.63], fit: 0.8 }, inside: { yaw: 1.05, pitch: 0.12, r: 1.75, at: [0, 2.15, 0.65], fit: 0.6 }, apart: { yaw: 0.95, pitch: 0.13, r: 3.9, at: [0, 2.9, 0], fit: 0.55 } },
+  build() { const m = this.model = createHelicopter({ detail }), w = new THREE.Group(); w.scale.setScalar(0.82); w.position.z = 0.55; w.add(m.object); m.flies = true; m.tether = 1.15; this.object = new THREE.Group(); this.object.add(w); this.shadow = [3.6, 6.5]; for (const e of ['start', 'open', 'shut', 'land']) m.on(e, () => S.play('heli-' + e)); },
+  leave() { const m = this.model; m.cyclic.x = m.cyclic.y = 0; },
+  onMode(k) { const m = this.model; if ((k === 'inside' || k === 'rotor') && this.slow) { this.slow.set(true); m.slow = 0.05; } if (k === 'apart') { this.up.set(0); m.collective = 0; } },
+  controls() {
+    const m = this.model, up = this.up = slider('Lift', v => { m.collective = v; stage.touch(); }), nose = this.nose = slider('Pedals', v => { m.pedals = Math.abs(v - 0.5) < 0.05 ? 0 : v * 2 - 1; stage.touch(); }); up.classList.add('short'); nose.classList.add('short', 'mid'); up.set(m.collective); const home = () => { nose.set(0.5); m.pedals = 0; stage.touch(); }; home(); nose.input.addEventListener('pointerup', home); nose.input.addEventListener('blur', home);
+    const go = starter(m); this.go = () => { go.textContent = 'Start'; go.classList.remove('on'); }; return [go, up, joystick('Stick', (x, y) => { m.cyclic.x = x; m.cyclic.y = y; stage.touch(); }), nose, this.seg = segment('View', [MODES[0], ['rotor', 'Rotor'], MODES[1], MODES[2]], mode, setMode), this.slow = toggle('Slow', m.slow < 1, v => { m.slow = v ? 0.05 : 1; }), toggle('Doors', m.doors > 0, v => { m.doors = v ? 1 : 0; stage.touch(); }), paints('Body colour', [['Blue', '#123f6b'], ['Red', '#a3161c'], ['Green', '#1d4a35'], ['Graphite', '#2b2e31']], c => m.paint(c))];
+  },
+  update(dt) {
+    const m = this.model; if (mode === 'apart' && m.running) { m.stop(); this.go(); } const on = m.update(dt); if (mode === 'rotor' && !chosen && on) { const p = m.object.position, v = this.views.rotor.at; Object.assign(stage.at, { x: v[0] + p.x * 0.82, y: v[1] + p.y * 0.82, z: v[2] + p.z * 0.82 }); } this.up.say(m.flying ? `${m.height.toFixed(1)} m` : m.running && m.rotor < 1 ? `${Math.round(m.rotor * 100)}%` : m.running ? 'Ready' : 'Off'); this.nose.say(m.pedals ? (m.pedals < 0 ? 'Left' : 'Right') : '');
+    if (sound && m.turbine > 0 && item === this && !document.hidden && !this.sing && S.context) this.sing = rotorSound(S.context, S.output); if (this.sing) this.sing.set(m.rotor, m.turbine, m.collective, sound ? (m.slow < 1 ? 0.3 : 0.9) : 0); this.note = this.sing && { set: () => this.sing.set(0, 0, 0, 0) }; if (on) stage.touch(); return on;
+  },
 }];
 
 // ---- parts ----
@@ -135,11 +152,11 @@ stage.onTap(o => { let p = null; for (; o && !p; o = o.parent) p = item.model.pa
 
 // ---- views ----
 let glass = 0, apart = 0;
-function setMode(k) { mode = k; const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
+function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'rotor'); const v = item.views[k]; if (item.onMode) item.onMode(k); if (chosen) choose(null, false); stage.view({ yaw: stage.touched ? undefined : v.yaw, pitch: v.pitch, r: v.r, at: v.at, fit: v.fit }); if (k !== 'whole') { stage.touched = true; stage.view(v); } }
 let want = null;
 function show(next, first) {
   if (want === next) return; want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {
-    if (item) { stage.mark(null); stage.holder.remove(item.object); item.model.look(0); item.model.explode(0); if (item.note) item.note.set(0); } if (!next.model) next.build(); $('#wait').hidden = true; item = next; chosen = null; pin.hidden = true; mode = 'whole'; glass = apart = 0; stage.holder.add(item.object); item.model.look(0); item.model.explode(0); stage.ground(...item.shadow);
+    if (item) { stage.mark(null); stage.holder.remove(item.object); item.model.look(0); item.model.explode(0); if (item.note) item.note.set(0); } if (!next.model) next.build(); $('#wait').hidden = true; item = next; chosen = null; pin.hidden = true; mode = 'whole'; document.body.classList.remove('close'); glass = apart = 0; stage.holder.add(item.object); item.model.look(0); item.model.explode(0); stage.ground(...item.shadow);
     const list = button('list', 'Parts', () => sheet(!$('#parts').classList.contains('open'))); list.setAttribute('aria-expanded', false); dock.replaceChildren(...item.controls(), list); $('#info').classList.remove('part'); say(item.title, item.text); listParts(); layout(); const v = item.views.whole; stage.touched = false; stage.view({ ...v, yaw: v.yaw - (CALM ? 0 : 0.5), r: v.r * 1.12 }, true); stage.view(v); $('#stage').classList.remove('away');
   }; if (first) swap(); else { $('#stage').classList.add('away'); $('#wait').hidden = !!next.model; setTimeout(() => requestAnimationFrame(() => setTimeout(() => { if (want === next) swap(); }, 0)), CALM ? 0 : 280); }
 }

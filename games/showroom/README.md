@@ -11,6 +11,7 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Safe: open, turn the dial by hand, right or wrong code, see inside, apart, body colour
 - Excavator: dig, turn, move the arm, run the tracks, see inside, apart, body colour
 - Locomotive: steam, reverse, whistle, slow motion, see inside, apart, body colour
+- Helicopter: start, lift, stick, pedals, doors, slow motion, close view of the rotor, see inside, apart, body colour
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 

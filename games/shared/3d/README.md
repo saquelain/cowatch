@@ -12,6 +12,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `safe.js` | `createSafe()`: a bank safe with a true three-wheel combination lock |
 | `excavator.js` | `createExcavator()`: a 20-tonne excavator that digs, turns and drives |
 | `locomotive.js` | `createLocomotive()`: a steam locomotive with working rods and valve gear |
+| `helicopter.js` | `createHelicopter()`: a light helicopter whose stick, lever and pedals really work the rotor blades |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -61,6 +62,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Safe | about 104,000 | about 53,000 |
 | Excavator | about 266,000 | about 178,000 |
 | Locomotive | about 464,000 | about 202,000 |
+| Helicopter | about 282,000 | about 143,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -160,6 +162,20 @@ It does not feel the ground: it can push its bucket through a floor, so the game
 - sound: `locoSounds(Synth)`, `loco.on('chuff', v => locoChuff(Synth, v))`, `loco.on('whistle', () => Synth.play('loco-whistle'))`
 
 The wheels fit rails 1.435 metres apart with their tops at y = 0. Rails and carriages are for the game to add.
+
+## Helicopter
+
+- `start()`, `stop()`; `rotor` and `turbine` (0 to 1) show how far they have spun up. It takes about seven seconds
+- `collective` (0 to 1): the lever for up and down. `cyclic.x` and `cyclic.y` (-1 to 1): the stick, right and forward. `pedals` (-1 left to 1 right)
+- `flies = true`: it moves itself through the scene. It then flies like an arcade game: half lift holds the height, letting go of the stick stops it. `top` and `climb` set its speeds, `floor` the height of the ground under it, `height` and `velocity` tell where it is going
+- `tether = 1.2`: keeps it that many metres from where it took off, for menus and shop windows
+- `flies = false`: only the parts move, and you move `heli.object` yourself
+- `slow`: slows the turning parts only. At `0.05` you can see each blade twist as it goes round. `blades`: that twist in radians
+- `doors` (0 to 1), `paint(colour)`, `createHelicopter({ paint, mark })`; `mark` is the lettering on the tail
+- events: `start`, `ready` (full rotor speed), `lift`, `land` (with the speed it came down at), `stop`, `still`, `open`, `shut`
+- sound: `const note = rotorSound(Synth.context, Synth.output)`, then `note.set(heli.rotor, heli.turbine, heli.collective)` every frame; `heliSounds(Synth)` has `heli-start`, `heli-open`, `heli-shut` and `heli-land`
+
+It does not notice trees, walls or hard landings: the game must do that.
 
 ## Adding a machine
 
