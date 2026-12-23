@@ -125,7 +125,7 @@ const STAGES = [
     neb: [[150, 60, 120], [60, 60, 160], [160, 110, 40]] },
 ];
 
-/** Permanent perks bought with Dark Matter. cost = ceil(base * growth^level). */
+/** Permanent perks bought with Dark Matter. cost = ceil(base * growth^level). `ad`: only useful with ads, hidden without. */
 const PERKS = [
   { id: 'resonance', name: 'Dark Resonance', icon: 'evil-moon', max: 10, base: 5, growth: 2.2,
     desc: 'Each Dark Matter gives +1% more production.',
@@ -151,7 +151,7 @@ const PERKS = [
   { id: 'orbit', name: 'Golden Orbit', icon: 'moon-orbit', max: 8, base: 3, growth: 2.2,
     desc: 'Comet rewards are 25% bigger per level.',
     effect: l => `Comet rewards +${25 * l}%` },
-  { id: 'warp', name: 'Warp Coils', icon: 'spiral-arrow', max: 5, base: 6, growth: 3,
+  { id: 'warp', ad: true, name: 'Warp Coils', icon: 'spiral-arrow', max: 5, base: 6, growth: 3,
     desc: 'Warp Boost lasts 5 minutes longer per level.',
     effect: l => `Warp Boost lasts ${10 + 5 * l} min` },
 ];
@@ -189,6 +189,7 @@ function defAch(id, name, icon, desc, check) { ACHIEVEMENTS.push({ id, name, ico
 
 defAch('perk0', 'Dark Apprentice', 'evil-moon', 'Buy your first Dark Perk.', S => Object.keys(S.perks).length > 0);
 defAch('warp0', 'Warp Speed', 'film-strip', 'Activate a Warp Boost.', S => S.stats.warps >= 1);
+ACHIEVEMENTS[ACHIEVEMENTS.length - 1].ad = true;
 defAch('time0', 'Stargazer', 'telescope', 'Play for 1 hour.', S => S.stats.playTime >= 3600);
 defAch('time1', 'Night Watch', 'night-sky', 'Play for 10 hours.', S => S.stats.playTime >= 36000);
 defAch('stage0', 'Blue Blaze', 'polar-star', 'Grow your star into a Blue Giant.', (S, C) => C.stage >= 3);

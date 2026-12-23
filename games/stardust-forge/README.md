@@ -16,11 +16,11 @@ Made to be published on **CrazyGames** (SDK v3 built in), and it also runs anywh
   The star changes colour as it grows, and each stage adds +10% production.
 - **Comets** fly across the screen. Catch one for a pile of Stardust, a ×5 *Stellar Frenzy* or a ×12 *Star Storm*.
 - **Supernova prestige**: reset for Dark Matter (+3% production each, forever) and spend it on
-  **9 Dark Perks**: Auto-Tapper, Head Start, Long Sleep, Comet Magnet, Cosmic Thrift and more.
-- **44 awards**, each giving +1% production.
+  **8 Dark Perks** (9 with ads): Auto-Tapper, Head Start, Long Sleep, Comet Magnet, Cosmic Thrift and more.
+- **44 awards** (45 with ads), each giving +1% production.
 - **Offline earnings** with a "welcome back" screen (2h cap at 50%, which perks improve).
 - **Rewarded ads**: *Warp Boost* (×2 production for 10+ minutes) and *Collect ×2* on offline earnings.
-  **Midgame ad** after a Supernova (at most once every 3 minutes).
+  **Midgame ad** after a Supernova (at most once every 3 minutes). All ads are **off** for Basic Launch, see below.
 - **Art:** a flat cartoon look with dark ink outlines, all drawn in code. The star is a character with a face
   that smiles when you tap it, wears a flame ring and changes colour with each stage. Machines orbit it as
   round icon badges, comets have outlined tails, and the numbers pop in a display font.
@@ -52,6 +52,10 @@ Without the CrazyGames SDK the ads are replaced by a 2-second placeholder, so yo
    automatically: real ads, `gameplayStart/Stop`, `loadingStart/Stop`, `happytime` and cloud saves
    (`SDK.data`) switch on by themselves.
 4. Add a cover image, a description and tags (idle, clicker, space, incremental) and submit for QA.
+
+**Basic Launch or Full Launch:** CrazyGames allows no ads in Basic Launch and rejects games with ad buttons that do
+nothing. `<html data-ads="off">` in `index.html` hides the ad buttons, the Warp Coils perk and the Warp Speed award.
+For Full Launch, remove `data-ads="off"` and build again.
 
 Before submitting, read the current CrazyGames requirements (docs.crazygames.com/requirements) and
 check that nothing in them changed.

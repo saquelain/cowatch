@@ -78,5 +78,5 @@ export const AWARDS = [
   ...[[4, 'First Shelf'], [12, 'Collector'], [20, 'Curator'], [28, 'The Full Cabinet']].map(([v, n], k) => A(`cab${k}`, n, `Have ${v} different watches`, S => Object.keys(S.watches).length >= v)),
   A('sixty', 'Every Last Piece', 'Fit all 60 pieces in one watch', S => S.parts.every(n => n >= 100)),
   A('full', 'Fully Wound', 'Fill the spring to 100%', S => S.power >= 99.5),
-  A('overtime', 'Overtime', 'Start an Overtime boost', S => S.stats.boosts >= 1),
+  { ...A('overtime', 'Overtime', 'Start an Overtime boost', S => S.stats.boosts >= 1), ad: 1 }, // needs an ad: hidden when ads are off
 ];

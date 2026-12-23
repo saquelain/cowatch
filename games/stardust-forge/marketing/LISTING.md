@@ -14,10 +14,10 @@ When progress slows down, go Supernova: reset your forge for Dark Matter and spe
 
 Features:
 - 10 machines, each doubling its output at milestones
-- 78 upgrades and 45 awards to unlock
+- 78 upgrades and 44 awards to unlock
 - Comets, Star Storms and Stellar Frenzy boosts
 - 7 star stages to evolve through
-- Supernova resets with 9 permanent Dark Matter perks
+- Supernova resets with 8 permanent Dark Matter perks
 - Offline earnings: your forge keeps forging while you're away
 - Progress saves automatically
 

@@ -237,7 +237,7 @@ const UI = (() => {
   // Cosmos (supernova + perks)
   function buildPerks() {
     const list = $('#perk-list');
-    PERKS.forEach(p => {
+    PERKS.filter(p => Platform.ads || !p.ad).forEach(p => {
       const row = el('div', 'perk-row');
       row.innerHTML = `<div class="perk-icon">${icon(p.icon)}</div>
         <div class="perk-main"><div class="perk-top"><b>${p.name}</b><span class="perk-lvl"></span></div>
@@ -340,8 +340,10 @@ const UI = (() => {
 
   function renderAchievements() {
     const S = Game.S;
-    achTiles.forEach(({ a, t }) => t.classList.toggle('got', !!S.ach[a.id]));
-    $('#ach-count').textContent = `${Game.achCount()} / ${ACHIEVEMENTS.length} · +${Game.achCount()}%`;
+    // An award that needs an ad is only listed when ads are on, or when the player already has it.
+    const listed = a => Platform.ads || !a.ad || !!S.ach[a.id];
+    achTiles.forEach(({ a, t }) => { t.classList.toggle('got', !!S.ach[a.id]); t.classList.toggle('hidden', !listed(a)); });
+    $('#ach-count').textContent = `${Game.achCount()} / ${ACHIEVEMENTS.filter(listed).length} · +${Game.achCount()}%`;
   }
 
   function achievementsUnlocked(list) {
@@ -524,15 +526,15 @@ const UI = (() => {
       body: `<p>You were away for <b>${Fmt.time(info.seconds)}</b>. Your machines kept forging at ${Math.round(info.eff * 100)}% speed:</p>
         <p class="big-gain gold">${D}${Fmt.num(info.amount)}</p>${capNote}`,
       buttons: [
-        { label: 'Collect', cls: 'ghost', onClick: () => { Game.addDust(info.amount); Sfx.play('buy'); refresh(); } },
-        { label: `${icon('film-strip')} Collect ×2`, cls: 'ad', onClick: () => {
+        { label: 'Collect', cls: Platform.ads ? 'ghost' : '', onClick: () => { Game.addDust(info.amount); Sfx.play('buy'); refresh(); } },
+        ...(Platform.ads ? [{ label: `${icon('film-strip')} Collect ×2`, cls: 'ad', onClick: () => {
           Platform.rewarded().then(ok => {
             Game.addDust(info.amount * (ok ? 2 : 1));
             Sfx.play(ok ? 'upgrade' : 'buy');
             if (!ok) toast(icon('film-strip'), 'No ad available', 'You still got your normal earnings.');
             refresh();
           });
-        } },
+        } }] : []),
       ],
     });
   }
@@ -554,7 +556,7 @@ const UI = (() => {
     if (box.innerHTML !== html) box.innerHTML = html;
 
     $('#warp-text').textContent = wl > 0 ? `Add ${Game.warpMinutes()} min of Warp` : `Warp Boost ×2 · ${Game.warpMinutes()} min`;
-    $('#btn-warp').classList.toggle('hidden', S.totalEarned < 50 && S.stats.supernovas === 0);
+    $('#btn-warp').classList.toggle('hidden', !Platform.ads || S.totalEarned < 50 && S.stats.supernovas === 0);
 
     const pending = Game.pendingDM();
     $('#nova-chip').classList.toggle('hidden', pending < 1);
@@ -565,7 +567,7 @@ const UI = (() => {
     // tab badges
     const affordable = Game.availableUpgrades().filter(u => S.dust >= u.cost).length;
     setBadge('upgrades', affordable ? String(affordable) : '');
-    const perkReady = PERKS.some(p => Game.perk(p.id) < p.max && Game.dmAvailable() >= Game.perkCost(p.id));
+    const perkReady = PERKS.some(p => (Platform.ads || !p.ad) && Game.perk(p.id) < p.max && Game.dmAvailable() >= Game.perkCost(p.id));
     setBadge('cosmos', pending >= 1 || perkReady ? '!' : '');
     setBadge('ach', unseenAch ? String(unseenAch) : '');
   }

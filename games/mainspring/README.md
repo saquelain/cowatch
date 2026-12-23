@@ -20,9 +20,10 @@ life: the gears mesh, the balance swings, the moon shows tonight's moon. HTML5, 
   Your calibre picks the shelf; when that shelf is full, you get a missing watch from the nearest lower shelf.
 - **Look at any watch you own**: click it in the cabinet to turn it in 3D. It shows your local time, and the movement
   you built runs behind the glass back, with its number and piece count engraved around it.
-- **53 awards**, offline earnings (2 hours at 50%, better with parts and perks), save codes.
+- **52 awards** (53 with ads), offline earnings (2 hours at 50%, better with parts and perks), save codes.
 - **Ads**: rewarded for Overtime ×2, doubling offline earnings and extra Hallmarks. One midgame ad after a finished
-  watch, at most every 3 minutes.
+  watch, at most every 3 minutes. All **off** for Basic Launch, where CrazyGames allows no ads and rejects ad buttons
+  that do nothing: `<html data-ads="off">` in `index.html`. Remove that attribute for Full Launch and build again.
 
 Mouse, touch and keyboard (Space). Drag to look around, scroll or pinch to zoom. Landscape and portrait.
 

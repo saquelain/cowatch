@@ -4,12 +4,16 @@
  * - On CrazyGames (or its local test environment) it uses real ads, gameplay events and cloud saves.
  * - Anywhere else (your own computer, itch.io, ...) the game still runs: saves go to localStorage and
  *   rewarded ads are replaced by a short placeholder so you can test the flow.
+ * - `<html data-ads="off">` in a game's index.html turns every ad off. CrazyGames allows no ads in Basic Launch and
+ *   rejects games with ad buttons that do nothing, so games hide those buttons when `Platform.ads` is false.
  */
 const Platform = (() => {
   const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
   /** Give rewards without an ad when no ad SDK is present (useful for testing / other portals). */
   const FREE_REWARDS_WITHOUT_SDK = true;
   const MIDGAME_MIN_GAP_MS = 3 * 60 * 1000;
+
+  const ADS = document.documentElement.dataset.ads !== 'off';
 
   let sdk = null;
   let env = 'none';
@@ -78,14 +82,14 @@ const Platform = (() => {
 
   /** Interstitial at a natural break. Rate-limited; resolves true when an ad finished. */
   function midgame() {
-    if (Date.now() - lastMidgame < MIDGAME_MIN_GAP_MS) return Promise.resolve(false);
+    if (!ADS || Date.now() - lastMidgame < MIDGAME_MIN_GAP_MS) return Promise.resolve(false);
     lastMidgame = Date.now();
     if (!onCrazyGames()) return Promise.resolve(false);
     return showAd('midgame');
   }
 
   function showAd(type) {
-    if (adBusy) return Promise.resolve(false);
+    if (!ADS || adBusy) return Promise.resolve(false);
     adBusy = true;
     return new Promise(resolve => {
       let paused = false;
@@ -168,6 +172,7 @@ const Platform = (() => {
   return {
     init, on, loadingStart, loadingStop, gameplayStart, gameplayStop, happytime,
     rewarded, midgame, save, load, remove,
+    ads: ADS,
     get environment() { return env; },
     get adBusy() { return adBusy; },
   };

@@ -87,6 +87,8 @@ Credit both in the game's settings screen (see Hamster Blast or Stardust Forge).
 - [ ] Fun in the first 10 seconds, with no long menus before playing
 - [ ] Works with mouse, touch and keyboard; layout works in landscape and portrait
 - [ ] Loads fast, has a sound on/off button, saves progress
+- [ ] Basic Launch: `<html data-ads="off">` in index.html, and no button, perk or award that needs an ad is visible
+      (check `Platform.ads`). Remove the attribute for Full Launch
 - [ ] Rewarded ads give something players actually want; at most one midgame ad every 3 minutes
 - [ ] No console errors; tested in the CrazyGames preview
 - [ ] Original idea, art and name (no copies of existing games)
