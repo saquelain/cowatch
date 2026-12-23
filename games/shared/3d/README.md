@@ -185,6 +185,7 @@ It does not notice trees, walls or hard landings: the game must do that.
 - `drives = true`: it rides through the scene. It starts from where you put `bike.object` and follows its lean. With `false` the wheels turn on the spot, for menus and shop windows
 - `speed` (metres per second), `gear` (1 to 6), `rpm`, `running`, `angle` (how far it leans, in radians), `stand` (1 parked, 0 riding)
 - `slow`: slows the turning parts only. At `0.05` you can follow the pistons, valves and gears
+- `nimble`: how quickly it follows `lean` (3.2; more is quicker). `mount`: where a rider's hands, feet and seat belong
 - `paint(colour)`, `leather(colour)`, `createMotorbike({ paint, seat, mark })`; `mark` is the lettering on the tank
 - events: `start`, `stop`, `shift` (with the new gear), `stand` (`true` when it is down)
 - sound: `const note = bikeSound(Synth.context, Synth.output)`, then `note.set(bike.rpm, bike.throttle)` every frame; `bikeSounds(Synth)` has `bike-shift` and `bike-stand`

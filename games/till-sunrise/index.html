@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-ads="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Till Sunrise</title>
+<meta name="description" content="One night, one motorbike. Ride through the traffic from 10 PM in the city to sunrise at the sea.">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="view" aria-label="A motorbike on a wet road at night"></canvas>
+<div id="edge" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div>
+<div id="touch" class="hidden"></div>
+
+<section id="hud" class="hidden">
+  <div class="tl"><div class="clock" id="h-clock"></div><div class="sub" id="h-sub"></div></div>
+  <div class="tr"><div class="cash" id="h-cash"></div><div class="mult"><b id="h-mult"></b><i><em id="h-chain"></em></i></div></div>
+  <button id="b-pause" aria-label="Pause"></button>
+  <div class="spd"><b id="h-speed">0</b><span>km/h</span></div>
+  <div class="nerve"><i><em id="h-nerve"></em></i><span id="h-nt"></span></div>
+  <div id="place"></div><div id="pops"></div><div id="tip"></div>
+  <button id="t-boost" class="pad" aria-label="Boost"></button><button id="t-brake" class="pad" aria-label="Brake"></button>
+</section>
+
+<section id="menu" class="hidden">
+  <div class="top"><span class="purse"></span><button id="b-sound" aria-label="Sound"></button><button id="b-set" aria-label="Settings"></button></div>
+  <div class="main"><h1>Till Sunrise</h1><p id="m-best"></p>
+    <div id="hours"></div>
+    <button id="b-go" class="go"></button>
+    <nav><button id="b-garage"></button><button id="b-jobs"></button><button id="b-daily"></button></nav>
+  </div>
+  <div class="goalbox" id="goals"></div>
+</section>
+
+<section id="garage" class="hidden"><div class="panel"><header><button class="back" aria-label="Back"></button><h2>Garage</h2><span class="purse"></span></header><div class="tabs" id="g-tabs"></div><div class="list" id="g-list"></div></div></section>
+<section id="jobs" class="hidden"><div class="panel wide"><header><button class="back" aria-label="Back"></button><h2>Jobs</h2><span id="j-count"></span></header><div class="list grid" id="j-list"></div></div></section>
+<section id="result" class="hidden"><div class="panel" id="r-body"></div></section>
+
+<div id="loading"><h1>Till Sunrise</h1><div class="load-line"><i></i></div><div class="load-sub">Warming up the engine</div></div>
+<script src="../shared/format.js"></script>
+<script src="../shared/synth.js"></script>
+<script src="../shared/platform.js"></script>
+<script src="../shared/kit.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
