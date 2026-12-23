@@ -165,12 +165,12 @@ The wheels fit rails 1.435 metres apart with their tops at y = 0. Rails and carr
 
 ## Helicopter
 
-- `start()`, `stop()`; `rotor` and `turbine` (0 to 1) show how far they have spun up. It takes about seven seconds
+- `start()`, `stop()`; `rotor` and `turbine` (0 to 1) show how far they have spun up. It takes about four seconds
 - `collective` (0 to 1): the lever for up and down. `cyclic.x` and `cyclic.y` (-1 to 1): the stick, right and forward. `pedals` (-1 left to 1 right)
 - `flies = true`: it moves itself through the scene. It then flies like an arcade game: half lift holds the height, letting go of the stick stops it. `top` and `climb` set its speeds, `floor` the height of the ground under it, `height` and `velocity` tell where it is going
 - `tether = 1.2`: keeps it that many metres from where it took off, for menus and shop windows
 - `flies = false`: only the parts move, and you move `heli.object` yourself
-- `slow`: slows the turning parts only. At `0.05` you can see each blade twist as it goes round. `blades`: that twist in radians
+- `slow`: slows the turning parts only. At `0.12` you can see each blade twist as it goes round. `blades`: that twist in radians
 - `doors` (0 to 1), `paint(colour)`, `createHelicopter({ paint, mark })`; `mark` is the lettering on the tail
 - events: `start`, `ready` (full rotor speed), `lift`, `land` (with the speed it came down at), `stop`, `still`, `open`, `shut`
 - sound: `const note = rotorSound(Synth.context, Synth.output)`, then `note.set(heli.rotor, heli.turbine, heli.collective)` every frame; `heliSounds(Synth)` has `heli-start`, `heli-open`, `heli-shut` and `heli-land`
