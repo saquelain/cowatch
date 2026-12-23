@@ -3,7 +3,7 @@ import { THREE } from './three.js';
 export const TAU = Math.PI * 2, V2 = (x, y) => new THREE.Vector2(x, y), V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k), rad = d => d * Math.PI / 180;
 
 export const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m; };
-export const group = (...a) => { const g = new THREE.Group(); a.flat().forEach(m => m && g.add(m)); return g; };
+export const group = (...a) => { const g = new THREE.Group(); a.flat(4).forEach(m => m && g.add(m)); return g; };
 export const at = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
 
 /** Smooth over soft bends, sharp at real edges: what makes a part look machined. */
@@ -69,6 +69,28 @@ export function belt(circles, width, thick, link) {
   for (const [o0, z0, o1, z1, f] of [[thick, -w, thick, w, 1], [0, w, 0, -w, -1], [0, -w, thick, -w, 0], [thick, w, 0, w, 0]]) { const base = pos.length / 3; P.forEach((p, i) => { for (const [o, z, v] of [[o0, z0, 0], [o1, z1, 1]]) { pos.push(p[0] + p[2] * o, p[1] + p[3] * o, z); nor.push(...(f ? [p[2] * f, p[3] * f, 0] : [0, 0, Math.sign(z)])); uv.push(L[i] / len * rep, v); } if (i) { const a = base + i * 2; idx.push(a - 2, a, a - 1, a - 1, a, a + 1); } }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return { geo: g, length: len, repeats: rep };
 }
+
+/** A smooth surface from f(u, v, out), u and v from 0 to 1. `out` tells which way is outside, seen from the middle. */
+export function skin(f, nu, nv, out, su = 1, sv = 1) {
+  const pos = [], nor = [], uv = [], idx = [], p = V3(), a = V3(), b = V3(), c = V3(), d = V3(), e = 2e-3, mid = V3(), n = V3(), norm = (u, v) => { f(Math.max(0, u - e), v, a); f(Math.min(1, u + e), v, b); f(u, Math.max(0, v - e), c); f(u, Math.min(1, v + e), d); return n.copy(b.sub(a)).cross(d.sub(c)).normalize(); };
+  f(0.5, 0.5, mid); const s = norm(0.5, 0.5).dot(typeof out === 'function' ? out(mid) : out) < 0 ? -1 : 1;
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv; f(u, v, p); norm(u, v).multiplyScalar(s); if (!(n.lengthSq() > 0.5)) norm(clamp(u, 0.01, 0.99), clamp(v, 0.01, 0.99)).multiplyScalar(s); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(u * su, v * sv); if (i && j) { const q = j * (nu + 1) + i, r = q - nu - 1; s > 0 ? idx.push(r - 1, r, q - 1, q - 1, r, q) : idx.push(r - 1, q - 1, r, q - 1, q, r); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+/** A body shape from slices along y: rows of [y, half width, depth to the front, depth to the back, squareness 2 to 6, shift x, shift z]. Returns P(angle, t, inset, out); angle 90 degrees is the front (+z). */
+export function form(rows) {
+  const n = rows.length - 1, get = (k, i, f) => { const r = j => rows[clamp(j, 0, n)][k] ?? 0, a = r(i - 1), b = r(i), c = r(i + 1), d = r(i + 2), m0 = (c - a) / 2, m1 = (d - b) / 2; return (2 * f ** 3 - 3 * f * f + 1) * b + (f ** 3 - 2 * f * f + f) * m0 + (3 * f * f - 2 * f ** 3) * c + (f ** 3 - f * f) * m1; };
+  return (ang, t, ins = 0, o = V3()) => { const q = clamp(t) * n, i = Math.min(n - 1, Math.floor(q)), f = q - i, c = Math.cos(ang), s = Math.sin(ang), w = Math.max(1e-3, get(1, i, f) - ins), d = Math.max(1e-3, get(s > 0 ? 2 : 3, i, f) - ins), e = get(4, i, f) || 2, r = (Math.abs(c / w) ** e + Math.abs(s / d) ** e) ** (-1 / e); return o.set(get(5, i, f) + c * r, get(0, i, f), get(6, i, f) + s * r); };
+}
+/** A panel with real thickness and rounded edges, cut from a form. a: [from, to] in degrees, t: [from, to]; each may be a function of the other. */
+export function panel(P, { a = [0, 360], t = [0, 1], thick = 0.05, off = 0, nu = 48, nv = 24 } = {}) {
+  const val = (x, k) => typeof x === 'function' ? x(k) : x, full = typeof a[0] === 'number' && a[1] - a[0] >= 360, A = (u, v) => rad(val(a[0], v) + (val(a[1], v) - val(a[0], v)) * u), Tm = (ang, v) => { const g = ang / rad(1), x = val(t[0], g); return x + (val(t[1], g) - x) * v; }, at_ = (u, v, ins, o) => { const g = A(u, v); return P(g, Tm(g, v), ins, o); }, x = V3(), y = V3(), z = V3(), ax = V3(), axis = m => { P(0, 0.5, 0, ax); P(Math.PI, 0.5, 0, y); ax.add(y).multiplyScalar(0.5); return V3(m.x - ax.x, 0, m.z - ax.z); };
+  const g = [skin((u, v, o) => at_(u, v, -off, o), nu, nv, axis), skin((u, v, o) => at_(u, v, thick - off, o), nu, nv, m => axis(m).negate())], rim = (e, side, along) => (k, w, o) => { const [u, v] = along ? [w, e] : [e, w], [u2, v2] = along ? [w, e + (e ? -0.02 : 0.02)] : [e + (e ? -0.02 : 0.02), w]; at_(u, v, -off, x); at_(u, v, thick - off, y); at_(u2, v2, -off, z).sub(x).normalize().multiplyScalar(-thick / 2 * Math.sin(k * Math.PI)); return o.copy(x).lerp(y, 0.5 - 0.5 * Math.cos(k * Math.PI)).add(z); };
+  const way = (e, along) => () => { const [u, v] = along ? [0.5, e] : [e, 0.5], [u2, v2] = along ? [0.5, e ? 0.95 : 0.05] : [e ? 0.95 : 0.05, 0.5]; return at_(u, v, 0, V3()).sub(at_(u2, v2, 0, V3())); };
+  for (const e of [0, 1]) { g.push(skin(rim(e, 0, true), 4, nu, way(e, true))); if (!full) g.push(skin(rim(e, 0, false), 4, nv, way(e, false))); } return merge(g);
+}
+/** The same form, solid and closed. */
+export function solid(P, { nu = 48, nv = 24, off = 0 } = {}) { const c = V3(), d = V3(), cap = e => (u, v, o) => { P(0, e, -off, c); P(Math.PI, e, -off, d); c.add(d).multiplyScalar(0.5); P(u * TAU, e, -off, d); return o.copy(c).lerp(d, v); }; return merge([skin((u, v, o) => P(u * TAU, v, -off, o), nu, nv, m => { P(0, 0.5, 0, c); P(Math.PI, 0.5, 0, d); return V3(m.x - (c.x + d.x) / 2, 0, m.z - (c.z + d.z) / 2); }), skin(cap(0), nu, 3, V3(0, -1, 0)), skin(cap(1), nu, 3, V3(0, 1, 0))]); }
 
 /** Joins geometries into one. */
 export function merge(list) { const gs = list.map(g => g.index ? g.toNonIndexed() : g), n = gs.reduce((a, g) => a + g.attributes.position.count, 0), out = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const arr = new Float32Array(n * s); let i = 0; for (const g of gs) { const a = g.attributes[k]; if (a) arr.set(a.array, i); i += g.attributes.position.count * s; } out.setAttribute(k, new THREE.BufferAttribute(arr, s)); } return out; }

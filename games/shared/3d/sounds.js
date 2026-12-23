@@ -9,6 +9,21 @@ export function engineSound(ctx, out) {
   return { set(rpm, throttle = 0, volume = 1) { const t = ctx.currentTime, k = rpm / 8200; src.playbackRate.setTargetAtTime(Math.max(0.05, rpm / RPM), t, 0.03); low.frequency.setTargetAtTime(320 + 1500 * k + 2600 * throttle * (0.3 + k), t, 0.05); g.gain.setTargetAtTime(rpm < 60 ? 0 : volume * (0.3 + 0.35 * throttle + 0.15 * k) * Math.min(1, rpm / 600), t, 0.05); }, stop() { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); src.stop(ctx.currentTime + 0.4); } };
 }
 
+/** Servos and footsteps: robotSounds(Synth), then robot.on('step', () => Synth.play('robot-step')). */
+export const robotSounds = S => S.define({
+  'robot-step': { minGap: 120, play() { S.tone(95, 0.12, { type: 'triangle', vol: 0.32, slide: 52 }); S.noise(0.05, { vol: 0.2, from: 1800, to: 260 }); S.tone(340 + Math.random() * 40, 0.2, { type: 'triangle', vol: 0.035, when: 0.05, slide: 520 }); } },
+  'robot-servo': { minGap: 90, play() { const f = 300 + Math.random() * 90; S.tone(f, 0.34, { type: 'triangle', vol: 0.06, slide: f * 1.7 }); S.tone(f * 3.02, 0.3, { vol: 0.015, slide: f * 4.6 }); } },
+});
+
+/** Shots, clicks and cooling: rifleSounds(Synth), then for each event e: rifle.on(e, () => Synth.play('rifle-' + e)). */
+export const rifleSounds = S => S.define({
+  'rifle-fire': { minGap: 50, play() { const k = 0.96 + Math.random() * 0.08; S.noise(0.035, { vol: 0.7, from: 9000, to: 1400 }); S.tone(2300 * k, 0.16, { type: 'sawtooth', vol: 0.1, slide: 130 }); S.tone(150 * k, 0.2, { type: 'triangle', vol: 0.5, slide: 42 }); S.noise(0.28, { vol: 0.16, from: 2600, to: 180, when: 0.02 }); S.tone(5200 * k, 0.12, { vol: 0.02, when: 0.03, slide: 3100 }); } },
+  'rifle-empty': { minGap: 90, play() { S.noise(0.025, { vol: 0.3, from: 4000, to: 900 }); S.tone(620, 0.03, { type: 'square', vol: 0.04, slide: 300 }); } },
+  'rifle-overheat'() { S.noise(1.1, { vol: 0.22, from: 7000, to: 1500, type: 'highpass' }); for (const t of [0, 0.16]) S.tone(1480, 0.09, { type: 'square', vol: 0.045, when: t }); }, 'rifle-cool'() { S.tone(880, 0.08, { type: 'triangle', vol: 0.09 }); S.tone(1320, 0.12, { type: 'triangle', vol: 0.09, when: 0.08 }); },
+  'rifle-eject'() { S.noise(0.05, { vol: 0.45, from: 3400, to: 500 }); S.noise(0.2, { vol: 0.12, from: 2600, to: 900, type: 'bandpass', when: 0.05 }); S.tone(700, 0.22, { type: 'triangle', vol: 0.06, slide: 180, when: 0.03 }); }, 'rifle-insert'() { S.noise(0.05, { vol: 0.6, from: 3000, to: 260 }); S.tone(190, 0.08, { type: 'triangle', vol: 0.3, slide: 90 }); },
+  'rifle-bolt'() { for (const t of [0, 0.19]) { S.noise(0.045, { vol: 0.45, from: 4600, to: 600, when: t }); S.tone(1500, 0.05, { type: 'triangle', vol: 0.05, when: t, slide: 700 }); } }, 'rifle-ready'() { S.tone(260, 0.5, { type: 'triangle', vol: 0.09, slide: 1050 }); S.tone(1570, 0.1, { vol: 0.05, when: 0.42 }); },
+});
+
 /** Clicks for a lock: lockSounds(Synth) defines them, then lock.on('pin', () => Synth.play('lock-pin')) and so on. */
 export const lockSounds = S => S.define({
   'lock-pin': { minGap: 25, play() { S.tone(2600 + Math.random() * 500, 0.03, { type: 'triangle', vol: 0.09 }); S.noise(0.02, { vol: 0.14, from: 7000, to: 3000, type: 'highpass' }); } },

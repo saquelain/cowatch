@@ -1,7 +1,7 @@
 /* The room: camera, light, floor, picking and highlighting. It knows nothing about the machines on show. */
 import { THREE } from '../../shared/3d/three.js';
 import { mat, setup, studioLight } from '../../shared/3d/studio.js';
-import { cut, group, lathe, mesh, rect, rod, at, alongZ } from '../../shared/3d/shapes.js';
+import { cut, group, lathe, mesh, rect, rod, at, alongX, alongZ, skin, pipe, V3 } from '../../shared/3d/shapes.js';
 
 export const PHONE = matchMedia('(pointer: coarse)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function createStage(canvas) {
@@ -13,8 +13,8 @@ export function createStage(canvas) {
   const soft = document.createElement('canvas'); soft.width = soft.height = 128; { const x = soft.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(18,22,25,.62)'); g.addColorStop(0.55, 'rgba(18,22,25,.34)'); g.addColorStop(1, 'rgba(18,22,25,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
   const blobs = [[13, 13, -0.35, 0.75], [1, 1, 0.012, 0.9]].map(([w, d, y, o]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(soft), transparent: true, opacity: o, depthWrite: false })); m.position.y = y; scene.add(m); return m; });
 
-  let W = 1, H = 1, free = [0, 0, 1, 1], dirty = true, shadow = true, ratio = Math.min(devicePixelRatio, PHONE ? 1.75 : 2); const top = ratio, now = { yaw: 0.6, pitch: 0.2, r: 6, x: 0, y: 3, z: 0, cx: 0, cy: 0, zoom: 1 }, to = { ...now }; let last = 0, spin = 0, touched = false;
-  const place = () => { const fw = Math.max(60, free[2] - free[0]), fh = Math.max(60, free[3] - free[1]), d = now.r / now.zoom / Math.tan(cam.fov * Math.PI / 360) * H / Math.min(fh, fw * 0.88); now.d = d; cam.position.set(now.x + Math.sin(now.yaw) * Math.cos(now.pitch) * d, now.y + Math.sin(now.pitch) * d, now.z + Math.cos(now.yaw) * Math.cos(now.pitch) * d); cam.lookAt(now.x, now.y, now.z); cam.near = Math.max(0.3, d - 16); cam.far = d + 45; cam.setViewOffset(W, H, -((free[0] + free[2] - W) / 2), -((free[1] + free[3] - H) / 2), W, H); };
+  let W = 1, H = 1, free = [0, 0, 1, 1], dirty = true, shadow = true, ratio = Math.min(devicePixelRatio, PHONE ? 1.75 : 2); const top = ratio, now = { yaw: 0.6, pitch: 0.2, r: 6, x: 0, y: 3, z: 0, cx: 0, cy: 0, zoom: 1, fit: 0.88 }, to = { ...now }; let last = 0, spin = 0, touched = false;
+  const place = () => { const fw = Math.max(60, free[2] - free[0]), fh = Math.max(60, free[3] - free[1]), d = now.r / now.zoom / Math.tan(cam.fov * Math.PI / 360) * H / Math.min(fh, fw * now.fit); now.d = d; cam.position.set(now.x + Math.sin(now.yaw) * Math.cos(now.pitch) * d, now.y + Math.sin(now.pitch) * d, now.z + Math.cos(now.yaw) * Math.cos(now.pitch) * d); cam.lookAt(now.x, now.y, now.z); cam.near = Math.max(0.3, d - 16); cam.far = d + 45; cam.setViewOffset(W, H, -((free[0] + free[2] - W) / 2), -((free[1] + free[3] - H) / 2), W, H); };
   const resize = () => { W = canvas.clientWidth; H = canvas.clientHeight; cam.aspect = W / H; gl.setPixelRatio(ratio); gl.setSize(W, H, false); dirty = true; };
 
   // ---- turning and zooming ----
@@ -33,10 +33,10 @@ export function createStage(canvas) {
   // ---- drawing, only when something changed ----
   let slowFor = 0, quick = 0; const p = new THREE.Vector3(), api = {
     gl, scene, holder, get touched() { return touched; }, set touched(v) { touched = v; }, onTap(f) { tap = f; }, touch(withShadow = true) { dirty = true; shadow = shadow || withShadow; }, mark, resize, setFree(...f) { free = f; dirty = true; },
-    /** Moves the camera to a view: { yaw, pitch, r, at: [x, y, z] }. */ view(v, now_ = false) { if (v.yaw !== undefined) { to.yaw = v.yaw; now.yaw += Math.round((to.yaw - now.yaw) / (Math.PI * 2)) * Math.PI * 2; } if (v.pitch !== undefined) to.pitch = v.pitch; if (v.r) to.r = v.r; if (v.at) [to.x, to.y, to.z] = v.at; to.zoom = v.zoom || 1; if (now_) Object.assign(now, to); dirty = true; }, get at() { return to; }, now,
+    /** Moves the camera to a view: { yaw, pitch, r, at: [x, y, z], fit }. A long model has a small `fit`, so that it still fits a narrow window. */ view(v, now_ = false) { if (v.yaw !== undefined) { to.yaw = v.yaw; now.yaw += Math.round((to.yaw - now.yaw) / (Math.PI * 2)) * Math.PI * 2; } if (v.pitch !== undefined) to.pitch = v.pitch; if (v.r) to.r = v.r; if (v.at) [to.x, to.y, to.z] = v.at; if (v.r) to.fit = v.fit || 0.88; to.zoom = v.zoom || 1; if (now_) Object.assign(now, to); dirty = true; }, get at() { return to; }, now, /** Where the visitor's eyes are. */ eye: cam.position,
     ground(w, d) { blobs[1].scale.set(w, 1, d); dirty = shadow = true; }, screen(world) { p.copy(world).project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H, p.z < 1]; },
     draw(dt, active) {
-      if (!touched && !CALM) to.yaw += dt * 0.09; const e = CALM ? 1 : 1 - Math.exp(-dt * 6.5); let far = 0; for (const k of ['yaw', 'pitch', 'r', 'x', 'y', 'z', 'zoom']) { const d = to[k] - now[k]; far = Math.max(far, Math.abs(d)); now[k] += d * e; }
+      if (!touched && !CALM) to.yaw += dt * 0.09; const e = CALM ? 1 : 1 - Math.exp(-dt * 6.5); let far = 0; for (const k of ['yaw', 'pitch', 'r', 'x', 'y', 'z', 'zoom', 'fit']) { const d = to[k] - now[k]; far = Math.max(far, Math.abs(d)); now[k] += d * e; }
       if (beat > 0) { beat = Math.max(0, beat - dt * 0.8); glowMat.opacity = 0.16 + 0.4 * beat * beat; } if (far < 0.0004 && !dirty && !active && beat <= 0) return false;
       if (active && dt < 0.2) { if (dt > 0.03) { slowFor += dt; quick = 0; } else { quick += dt; slowFor = Math.max(0, slowFor - dt); } if (slowFor > 0.8 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.84); slowFor = 0; resize(); } else if (quick > 9 && ratio < top) { ratio = Math.min(top, ratio * 1.12); quick = 0; resize(); } }
       place(); gl.shadowMap.needsUpdate = shadow; gl.render(scene, cam); dirty = shadow = false; return true;
@@ -49,3 +49,16 @@ export function createStage(canvas) {
 export function mount(y, back) { return group(mesh(lathe([[0, 0], [1.05, 0], [1.05, 0.1], [0.98, 0.16], [0, 0.16]], 64), mat('steel'), 0, 0, back - 0.55), mesh(rod(0.11, 0.1, y + 0.2, 28), mat('steel'), 0, 0, back - 0.55), mesh(alongZ(rod(0.16, 0, 0.55, 28)), mat('castDark'), 0, y, back - 0.6), mesh(alongZ(rod(0.55, 0, 0.1, 40)), mat('castDark'), 0, y, back - 0.1)); }
 /** A low steel cradle for something heavy. */
 export function cradle(w, l) { return group([-1, 1].flatMap(s => [mesh(cut(rect(0.22, 0.42, 0.05), l, 0.03), mat('castDark'), s * w / 2, 0.21, -l / 2), ...[-1, 1].map(k => mesh(rod(0.12, 0.4, 0.55, 20), mat('rubber'), s * w / 2, 0, k * l * 0.36))]), [-1, 1].map(k => at(mesh(cut(rect(w, 0.2, 0.05), 0.24, 0.03), mat('castDark')), 0, 0.14, k * l * 0.36 - 0.12))); }
+
+/** A moving belt to walk on, its top at y = .42. run(distance) moves it. */
+export function treadmill(w, l) {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#3a3d3f'; x.fillRect(0, 0, 8, 64); x.fillStyle = '#232627'; x.fillRect(0, 0, 8, 14); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+  const r = 0.17, y = 0.25, h = l / 2 - r, all = 4 * h + 2 * Math.PI * r, step = 0.26, n = Math.round(all / step), path = (u, v, o) => { let s = v * all; if (s < 2 * h) return o.set((u - 0.5) * w, y + r, h - s); s -= 2 * h; if (s < Math.PI * r) return o.set((u - 0.5) * w, y + r * Math.cos(s / r), -h - r * Math.sin(s / r)); s -= Math.PI * r; if (s < 2 * h) return o.set((u - 0.5) * w, y - r, -h + s); s -= 2 * h; return o.set((u - 0.5) * w, y - r * Math.cos(s / r), h + r * Math.sin(s / r)); };
+  const belt = mesh(skin(path, 1, 260, m => V3(0, m.y - y, m.z), 1, n), new THREE.MeshStandardMaterial({ map, roughness: 0.85 })), side = s => { const g = group(mesh(cut(rect(0.2, 0.34, 0.06), l + 0.1, 0.03), mat('castDark'), s * (w / 2 + 0.13), 0.24, -l / 2 - 0.05), mesh(cut(rect(0.06, 0.012, 0.004), l - 0.3, 0.002), mat('polish'), s * (w / 2 + 0.13), 0.415, -l / 2 + 0.15), [-1, 1].map(k => mesh(alongX(rod(0.1, -0.02, 0.02, 24)), mat('turned'), s * (w / 2 + 0.24), 0.25, k * h))); return g; };
+  return { object: group(belt, side(-1), side(1)), run(d) { map.offset.y = (map.offset.y - d / step) % 1; } };
+}
+/** Two posts with soft forks. Each post: [x, height]. fold(1) lowers them out of the way. */
+export function posts(list) {
+  const arms = list.map(([x, y]) => group(mesh(rod(0.09, 0.1, y - 0.3, 24), mat('steel'), x), mesh(pipe([[x, y + 0.16, -0.42], [x, y - 0.12, -0.4], [x, y - 0.27, -0.24], [x, y - 0.29, 0], [x, y - 0.27, 0.24], [x, y - 0.12, 0.4], [x, y + 0.16, 0.42]], 0.055, { seg: 50, round: 10 }), mat('steel')), mesh(cut(rect(0.26, 0.3, 0.06), 0.34, 0.03), mat('rubber'), x, y - 0.15, -0.17)));
+  const feet = list.map(([x]) => mesh(lathe([[0, 0], [0.62, 0], [0.62, 0.07], [0.56, 0.12], [0.16, 0.12], [0.14, 0.2], [0, 0.2]], 56), mat('castDark'), x)); return { object: group(arms, feet), fold(k) { for (const a of arms) { a.scale.y = Math.max(0.02, 1 - k); a.visible = k < 0.98; } } };
+}

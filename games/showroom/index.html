@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Machine showroom</title>
-<meta name="claude:search" content="A 3D showroom of working machines, built in code for later games. It holds a V8 engine that runs, revs, turns to glass and comes apart, and a six-pin padlock whose key lifts the pins before it can turn. Turn, zoom, pick a part to read what it does.">
+<meta name="claude:search" content="A 3D showroom of working machines, built in code for later games. It holds a V8 engine that runs, a six-pin padlock that only its own key opens, a robot that walks, a coil rifle that fires and reloads, and a 1960s Grand Prix car. Each one turns to glass and comes apart. Turn, zoom, pick a part to read what it does.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="css/showroom.css">
 </head>
@@ -17,6 +17,7 @@
 <section id="info" aria-live="polite"><h1></h1><p></p></section>
 <aside id="parts" aria-label="Parts"><h2>Parts</h2><ul></ul></aside>
 <div id="dock" role="group" aria-label="Controls"></div>
+<p id="wait" hidden>Building it</p>
 <div id="load"><p>Building the engine</p><div><i></i></div></div>
 <script src="../shared/synth.js"></script>
 <script type="module" src="js/main.js"></script>

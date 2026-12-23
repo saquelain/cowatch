@@ -5,8 +5,9 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Drag to turn, scroll or pinch to zoom, tap a part to read what it does
 - Engine: start, throttle, slow motion, see inside, apart, cover colour
 - Lock: unlock, move the key by hand, right or wrong key, see inside, apart, body colour
-
-On show: V8 engine, padlock. Planned: robot, sci-fi weapon, vehicle.
+- Robot: wave, walk, crouch, see inside, apart, shell colour. It looks at the visitor
+- Rifle: hold to fire, reload, slow motion, see inside, apart, cover colour
+- Car: start, throttle, steering, see inside, apart, body colour
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 
