@@ -20,7 +20,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `watch.js` | `createWatch()`: a hand-wound tourbillon wristwatch with true tooth counts from the mainspring to the hands |
 | `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
 | `piano.js` | `createPiano()`: a grand piano that plays: 88 keys, each with its own hammer, damper and strings, and three pieces it can play by itself |
-| `guns.js` | `createCarbine()`, `createSniper()`, `createPistol()`: three guns that fire, throw out their cases and reload |
+| `guns.js` | `createCarbine()`, `createSmg()`, `createSniper()`, `createPistol()`: four guns that fire, throw out their cases and reload |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -79,6 +79,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Typewriter | about 154,000 | about 116,000 |
 | Piano | about 200,000 | about 138,000 |
 | AR-style rifle | about 137,000 | about 91,000 |
+| Submachine gun | about 132,000 | about 80,000 |
 | Sniper rifle | about 104,000 | about 58,000 |
 | Pistol | about 63,000 | about 40,000 |
 
@@ -320,13 +321,13 @@ piano.play('bach');                  // or 'elise', 'satie', or your own notes; 
 ## Guns
 
 ```js
-import { createCarbine, createSniper, createPistol } from '../../shared/3d/guns.js';
+import { createCarbine, createSmg, createSniper, createPistol } from '../../shared/3d/guns.js';
 import { gunSounds } from '../../shared/3d/sounds.js';
 
 const gun = createCarbine({ paint: '#33363a' });   // points along +z, the barrel is at y = 0
 hand.add(gun.object); gunSounds(Synth);
 gun.on('fire', () => Synth.play('gun-carbine')); gun.on('dry', () => Synth.play('gun-dry'));
-gun.trigger = true;    // the carbine keeps firing while this is true
+gun.trigger = true;    // the carbine and the submachine gun keep firing while this is true
 gun.fire();            // one shot; false if it could not fire
 gun.reload();
 ```
