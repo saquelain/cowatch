@@ -20,6 +20,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `watch.js` | `createWatch()`: a hand-wound tourbillon wristwatch with true tooth counts from the mainspring to the hands |
 | `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
 | `piano.js` | `createPiano()`: a grand piano that plays: 88 keys, each with its own hammer, damper and strings, and three pieces it can play by itself |
+| `guns.js` | `createCarbine()`, `createSniper()`, `createPistol()`: three guns that fire, throw out their cases and reload |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -77,6 +78,9 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | Watch | about 218,000 | about 166,000 |
 | Typewriter | about 154,000 | about 116,000 |
 | Piano | about 200,000 | about 138,000 |
+| AR-style rifle | about 137,000 | about 91,000 |
+| Sniper rifle | about 104,000 | about 58,000 |
+| Pistol | about 63,000 | about 40,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
 
@@ -312,6 +316,27 @@ piano.play('bach');                  // or 'elise', 'satie', or your own notes; 
 - `rate`: 1 is real speed, 0.1 shows the hammers fly. `paint`: `black`, `white`, `red`, `walnut` or any colour
 - events: `down`, `hit` (key, strength: play the sound here), `off` (the damper is back on the strings), `pedal`, `play`, `stop`
 - sound: call `sound.warm()` a few times a second at first; each call prepares one note, so none has to be made in the middle of a piece
+
+## Guns
+
+```js
+import { createCarbine, createSniper, createPistol } from '../../shared/3d/guns.js';
+import { gunSounds } from '../../shared/3d/sounds.js';
+
+const gun = createCarbine({ paint: '#33363a' });   // points along +z, the barrel is at y = 0
+hand.add(gun.object); gunSounds(Synth);
+gun.on('fire', () => Synth.play('gun-carbine')); gun.on('dry', () => Synth.play('gun-dry'));
+gun.trigger = true;    // the carbine keeps firing while this is true
+gun.fire();            // one shot; false if it could not fire
+gun.reload();
+```
+
+- `ammo`, `capacity` (of the magazine, one more fits in the barrel), `empty`, `reloading`, `busy`
+- `rate`: 1 is real speed, 0.04 shows the case being pulled out. `flash`: size of the muzzle flash, 0 for none
+- `floor`: height of the ground below the barrel in metres, for the cases to land on
+- events: `fire`, `eject`, `dry`, `lock` (empty, bolt stays back), `clink` (a case hits the ground), `out`, `in`, `pull`, `release`, `close`, `ready`; the sniper rifle also has `up`, `back`, `forward`, `down` for its bolt
+- the bullet you see is only for show: work out hits in the game, on `fire`
+- names, markings and shapes are made up, so they are free to use in a game
 
 ## Adding a machine
 
