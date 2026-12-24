@@ -1,6 +1,8 @@
 /*
- * A tactical operator for shooting games, in two outfits (team 1 blue-grey, team 2 tan). Metres, faces +z, feet at y = 0, 1.86 m tall with the helmet.
- * The body, its clothes and its 33 moves come from files (operator-blue.glb, operator-tan.glb and their pictures), so making one takes a moment:
+ * Characters for shooting games: a tactical operator in two outfits (team 1 blue-grey, team 2 tan), and three with a shape of their own:
+ * 'ghost' (long coat and hood), 'spectre' (sensor visor and antenna) and 'wraith' (slim, with a long scarf). Metres, face +z, feet at y = 0, about 1.86 m tall.
+ * All share one skeleton and the same 33 moves; coat and scarf have extra bones of their own.
+ * The body, its clothes and its moves come from files (a .glb and its pictures), so making one takes a moment:
  *
  *   const op = await loadOperator({ base: 'assets/operator/', team: 1 });
  *   scene.add(op.object); op.hold(createCarbine());       // any gun of guns.js
@@ -42,7 +44,35 @@ const PARTS = {
   Scarf: ['Scarf', 'Against sun and sand. It covers the neck and the chin.', [0, 0, 0], 'Neck', [0, 0.02, 0.1]],
   Watch: ['Watch', 'A plain watch on a cloth strap.', [0.24, 0, 0], 'LeftForeArm', [0, 0.22, 0]],
 };
-const TEAM = { 1: { file: 'operator-blue', Vest: null }, 2: { file: 'operator-tan', Vest: ['Chest rig', 'Light and open: pouches in front, wide straps over the shoulders, a radio on the side.'], Belt: ['Belt and pouches', 'A leather belt with pouches and a knife.'], Uniform: ['Combat uniform', 'Olive and tan, with the sleeves rolled up for the heat.'], Backpack: ['Backpack', 'A small rucksack with a bedroll and a water bottle.'] } };
+const TEAM = { 1: { file: 'operator-blue', Vest: null }, 2: { file: 'operator-tan', Vest: ['Chest rig', 'Light and open: pouches in front, wide straps over the shoulders, a radio on the side.'], Belt: ['Belt and pouches', 'A leather belt with pouches and a knife.'], Uniform: ['Combat uniform', 'Olive and tan, with the sleeves rolled up for the heat.'], Backpack: ['Backpack', 'A small rucksack with a bedroll and a water bottle.'] },
+  // the same table as PARTS, for the parts that are different: name, text, how far it moves in the Apart view, bone, place of its pin
+  ghost: { file: 'ghost',
+    Coat: ['Long coat', 'It ends below the knee and is split in front and behind. Eight bones of its own let it swing, lift over the heels and spread in a crouch.', [0, 0, 0], 'Hips', [0.16, -0.3, 0.12]],
+    Hood: ['Hood', 'It stands off the head, so the face stays in the dark. A short cape covers the shoulders.', [0, 0.46, 0], 'Head', [0.06, 0.16, 0]],
+    Mask: ['Mask', 'A knitted mask over the whole head, and a cloth over nose and mouth.', [0, 0, 0], 'Head', [0, -0.03, 0.12]],
+    Goggles: ['Goggles', 'Dark glass from side to side.', [0, 0.02, 0.36], 'Head', [0.03, 0.05, 0.12]],
+    Straps: ['Cloth straps', 'A sash round the waist, a thin strap across the chest and strips round the forearms.', [0, 0, 0.6], 'Hips', [0.1, 0.1, 0.15]],
+    Trousers: ['Trousers', 'Complete under the coat.', [-0.72, 0, 0], 'RightUpLeg', [0, -0.2, 0.08]] },
+  spectre: { file: 'spectre', glow: 2.5,
+    Uniform: ['Uniform', 'Plain cool grey with darker blocks. The patches glow a little.', [0, 0, 0], 'Hips', [0.1, 0.02, 0.1]],
+    Antenna: ['Antenna', 'About half a metre long, on a spring. You see it before you see anything else.', [0, 0.5, -0.12], 'Head', [0.1, 0.22, -0.06]],
+    Visor: ['Sensor visor', 'One flat band across both eyes. The thin line of light inside shows that it is on.', [0, 0.08, 0.46], 'Head', [0.03, 0.06, 0.15]],
+    Helmet: ['Helmet', 'Closed over the ears, with a small camera on the brow.', [0, 0.36, 0], 'Head', [0.05, 0.16, 0.06]],
+    Mask: ['Mask', 'A hard shell over nose, mouth and chin.', [0, -0.06, 0.4], 'Head', [0, -0.03, 0.13]],
+    Hood: ['Neck hood', 'Tight cloth under helmet and mask.', [0, 0, 0], 'Neck', [0, 0.03, 0.08]],
+    ShoulderPods: ['Shoulder sensors', 'Two boxes that look and listen to both sides.', [0, 0.26, 0], 'Spine2', [0.18, 0.12, 0.04]],
+    ChestRig: ['Chest rig', 'Slim plates, closed pouches, a receiver with a screen in front and a flat signal unit on the back.', [0, 0.02, 0.62], 'Spine2', [0.06, 0, 0.18]],
+    Belt: ['Belt', 'Slim, with small cases and a tracker for the hand.', [0, -0.06, 0.5], 'Hips', [0.12, 0.03, 0.14]] },
+  wraith: { file: 'wraith',
+    Uniform: ['Shirt and trousers', 'Dusty grey and sand, cut close to a slim body.', [0, 0, 0], 'Hips', [0.1, 0.02, 0.08]],
+    Cap: ['Cap', 'Soft knitted cloth with a turned-up edge.', [0, 0.34, 0], 'Head', [0.04, 0.15, 0.06]],
+    Goggles: ['Goggles', 'Slim and dark, against wind and sand.', [0, 0, 0], 'Head', [0.03, 0.05, 0.13]],
+    Scarf: ['Scarf', 'Wound round the neck and over the nose.', [0, 0, 0], 'Neck', [0, 0.03, 0.1]],
+    ScarfEnds: ['Scarf ends', 'Two long ends with three bones each. They hang still at rest and trail behind on a run.', [0, 0.04, -0.5], 'Spine2', [0.02, -0.12, -0.16]],
+    Sling: ['Sling', 'One strap across the chest with three flat pouches. Nothing more.', [0, 0.02, 0.55], 'Spine2', [0, 0.02, 0.16]],
+    Wraps: ['Wrist wraps', 'Cloth strips that hold the sleeves close.', [0.3, 0, 0], 'LeftForeArm', [0, 0.16, 0.02]],
+    Belt: ['Belt', 'Narrow, with one flat pouch and a knife.', [0, -0.06, 0.45], 'Hips', [0.1, 0.03, 0.12]],
+    Shoes: ['Soft shoes', 'Flat soles for quiet steps, and cloth wound up to the shins.', [0, 0, -0.42], 'LeftFoot', [0, 0.03, 0.05]] } };
 
 /** Reads one of our .glb files: shapes, skeleton and moves (the pictures lie beside it). */
 async function read(url) {
@@ -53,7 +83,7 @@ const files = {}, once = (k, f) => files[k] = files[k] || f().catch(e => { delet
 const picture = (url, srgb) => new THREE.TextureLoader().loadAsync(url).then(t => { t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
 
 export async function loadOperator({ base = 'assets/operator/', team = 1, detail = 'high' } = {}) {
-  const T = TEAM[team], url = base + T.file, [g, ...pics] = await Promise.all([once(url, () => read(url + '.glb')), ...['body', 'gear'].flatMap(k => ['color', 'normal', 'orm'].map(p => once(`${url}-${k}-${p}`, () => picture(`${url}-${k}-${p}.jpg`, p === 'color'))))]);
+  const T = TEAM[team], url = base + T.file; if (!T) throw new Error('No such character: ' + team); const [g, ...pics] = await Promise.all([once(url, () => read(url + '.glb')), ...['body', 'gear'].flatMap(k => ['color', 'normal', 'orm'].map(p => once(`${url}-${k}-${p}`, () => picture(`${url}-${k}-${p}.jpg`, p === 'color')))), ...(T.glow ? [once(url + '-glow', () => picture(url + '-gear-emissive.jpg', true))] : [])]);
   const object = new THREE.Group(), events = {}, emit = (n, ...a) => (events[n] || []).forEach(f => f(...a));
 
   // ---- skeleton: 52 bones with the names of Mixamo ----
@@ -77,15 +107,15 @@ export async function loadOperator({ base = 'assets/operator/', team = 1, detail
   const FORE = V3(...HOLD['Kestrel 5'].fore), WELL = V3(...HOLD['Kestrel 5'].well);
 
   // ---- shapes ----
-  const mats = [0, 1].map(i => { const [map, normalMap, orm] = pics.slice(i * 3, i * 3 + 3), m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 0.9 }), u = m.userData.ghost = { value: 0 }; m.onBeforeCompile = s => { s.uniforms.uGhost = u; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uGhost;\nvoid main() {').replace('#include <opaque_fragment>', 'if (uGhost > 0.) { float gf = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); diffuseColor.a *= mix(1., .015 + .34 * gf, uGhost); }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'ghost-op'; return m; });
+  const mats = [0, 1].map(i => { const [map, normalMap, orm] = pics.slice(i * 3, i * 3 + 3), m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 0.9 }); if (i && T.glow) { m.emissiveMap = pics[6]; m.emissive.set('#ffffff'); m.emissiveIntensity = T.glow; } const u = m.userData.ghost = { value: 0 }; m.onBeforeCompile = s => { s.uniforms.uGhost = u; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uGhost;\nvoid main() {').replace('#include <opaque_fragment>', 'if (uGhost > 0.) { float gf = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); diffuseColor.a *= mix(1., .015 + .34 * gf, uGhost); }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'ghost-op'; return m; });
   const parts = [], groups = {}; for (const n of g.nodes) if (n.mesh !== undefined) {
     const grp = new THREE.Group(); for (const p of g.meshes[n.mesh].primitives) {
       const geo = new THREE.BufferGeometry(), A = { POSITION: 'position', NORMAL: 'normal', TANGENT: 'tangent', TEXCOORD_0: 'uv', JOINTS_0: 'skinIndex', WEIGHTS_0: 'skinWeight' }; for (const k in A) geo.setAttribute(A[k], new THREE.BufferAttribute(g.get(p.attributes[k]), g.size(p.attributes[k]), g.norm(p.attributes[k]))); geo.setIndex(new THREE.BufferAttribute(g.get(p.indices), 1)); geo.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 3);
       const m = new THREE.SkinnedMesh(geo, mats[p.material]); m.bindMode = 'detached'; m.bind(skeleton, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 3); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; grp.add(m); }
-    grp.name = n.name; object.add(grp); groups[n.name] = grp; const [name, info, shift, bone, off] = PARTS[n.name]; parts.push({ id: n.name, name: T[n.name]?.[0] || name, info: T[n.name]?.[1] || info, object: grp, shift: V3(...shift), pin: V3(), bone: B(bone), off: V3(...off) });
+    grp.name = n.name; object.add(grp); groups[n.name] = grp; const [name, info, shift, bone, off] = [0, 1, 2, 3, 4].map(k => T[n.name]?.[k] ?? PARTS[n.name][k]); parts.push({ id: n.name, name, info, object: grp, shift: V3(...shift), pin: V3(), bone: B(bone), off: V3(...off) });
   }
   // the bones, seen through the clothes
-  const long = bones.map((b, i) => { const c = bones.filter(x => x.up === i), n = { Spine2: 'Neck', Hips: 'Spine', LeftHand: 'LeftHandMiddle1', RightHand: 'RightHandMiddle1' }[b.name], k = n ? B(n) : c[0]; return k ? k.at.clone() : V3(0, b.name === 'Head' ? 0.19 : 0.022, 0); }), stick = new THREE.OctahedronGeometry(1, 0).translate(0, 1, 0).scale(1, 0.5, 1); { const p = stick.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.4 && p.getY(i) < 0.6) p.setY(i, 0.16); stick.computeVertexNormals(); }
+  const long = bones.map((b, i) => { const own = /^(Coat|Scarf)/, c = bones.filter(x => x.up === i && (own.test(b.name) || !own.test(x.name))), n = { Spine2: 'Neck', Hips: 'Spine', LeftHand: 'LeftHandMiddle1', RightHand: 'RightHandMiddle1' }[b.name], k = n ? B(n) : c[0]; return k ? k.at.clone() : V3(0, b.name === 'Head' ? 0.19 : 0.022, 0); }), stick = new THREE.OctahedronGeometry(1, 0).translate(0, 1, 0).scale(1, 0.5, 1); { const p = stick.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.4 && p.getY(i) < 0.6) p.setY(i, 0.16); stick.computeVertexNormals(); }
   const boneMat = new THREE.MeshStandardMaterial({ color: '#d9dcdd', roughness: 0.42, metalness: 0.1, transparent: true }), ballMat = new THREE.MeshStandardMaterial({ color: '#d8202a', roughness: 0.35, transparent: true }), sticks = new THREE.InstancedMesh(stick, boneMat, bones.length), balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), ballMat, bones.length), rig = new THREE.Group(); rig.add(sticks, balls); rig.visible = false; for (const o of [sticks, balls]) { o.frustumCulled = false; o.raycast = () => {}; } object.add(rig);
 
   // ---- the gun ----

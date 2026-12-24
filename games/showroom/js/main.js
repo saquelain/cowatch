@@ -330,18 +330,21 @@ const ITEMS = [{
     m.rate = this.speed === 1 ? 1 : m.reloading ? 0.4 : (c.seq && (c.seq.kind === 'auto' || c.seq.t < 0.06)) || c.flash > 0 || m.trigger ? 0.04 : 0.2; const on = m.update(dt); this.all[this.kind].rack.fold(clamp(m.apart * 2.5)); this.left.set(m.reloading && !m.single ? 0 : m.ammo / (m.capacity + 1)); this.left.say(m.reloading && !m.single ? 'Loading' : m.ammo ? String(m.ammo) : 'Empty'); this.re.disabled = m.reloading; this.re.classList.toggle('on', m.empty);
     if (!chosen) { const t = m.empty && !m.busy ? 'Empty. Press Reload.' : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } if (on) stage.touch(); return on;
   },
-}, {
-  id: 'operator', inner: [], tab: 'Operator', title: 'Operator', team: 1, kind: 'carbine', all: {}, guns: {}, pace: 1.9, speed: 1, stick: [0, 0], keys: new Set(), turn: 0,
+}];
+
+/** People: the operator and the three others share everything except their files, their name and what is said about them. */
+const person = (id, title, about, suits, up = 0) => ({ // up: room for something tall on the head
+  id, inner: [], tab: title, title, team: suits[0][0], kind: 'carbine', all: {}, guns: {}, pace: 1.9, speed: 1, stick: [0, 0], keys: new Set(), turn: 0,
   make: { carbine: createCarbine, smg: createSmg, sniper: createSniper, shotgun: createShotgun, pistol: createPistol },
-  text: PHONE ? 'A fighter for shooting games, in two outfits. Push the stick to move in any direction, further to run.' : 'A fighter for shooting games, in two outfits. W A S D moves, Shift runs, C crouches, Space jumps, F fires, R reloads.',
-  views: { whole: { yaw: 0.62, pitch: 0.07, r: 4.45, at: [0, 3.72, 0] }, near: { yaw: 0.5, pitch: 0.05, r: 1.75, at: [0, 5.75, 0.2] }, inside: { yaw: 0.5, pitch: 0.05, r: 4.3, at: [0, 3.72, 0] }, apart: { yaw: 0.62, pitch: 0.09, r: 5.2, at: [0, 4.1, 0] } },
+  text: about + (PHONE ? ' Push the stick to move, further to run.' : ' W A S D moves, Shift runs, C crouches, Space jumps, F fires, R reloads.'),
+  views: { whole: { yaw: 0.62, pitch: 0.07, r: 4.45 + up, at: [0, 3.72 + up * 0.8, 0] }, near: { yaw: 0.5, pitch: 0.05, r: 1.75 + up * 0.3, at: [0, 5.75 + up * 0.3, 0.2] }, inside: { yaw: 0.5, pitch: 0.05, r: 4.3 + up, at: [0, 3.72 + up * 0.8, 0] }, apart: { yaw: 0.62, pitch: 0.09, r: 5.2 + up * 1.6, at: [0, 4.1 + up * 1.4, 0] } },
   async build() {
     this.object = new THREE.Group(); this.ground = plaza(4.4, 0.36); this.floor = new THREE.Group(); this.floor.scale.setScalar(3.6); this.floor.position.y = 0.36; this.object.add(this.ground.object, this.floor); this.shadow = [5, 5]; await this.use(this.team);
     const mine = e => item === this && !e.ctrlKey && !e.metaKey && !e.altKey, WASD = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ShiftLeft: 1, ShiftRight: 1 }, onButton = () => /^(BUTTON|INPUT)$/.test((document.activeElement || {}).tagName || '');
     addEventListener('keydown', e => { if (!mine(e)) return; if (WASD[e.code]) this.keys.add(e.code); else if (e.repeat) return; else if (e.code === 'Space' && !onButton()) { e.preventDefault(); this.jump(); } else if (e.code === 'KeyF') this.fire(true); else if (e.code === 'KeyR') this.load(); else if (e.code === 'KeyC') this.low.click(); });
     addEventListener('keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyF' && item === this) this.fire(false); }); addEventListener('blur', () => { this.keys.clear(); this.fire(false); });
   },
-  /** Puts on one of the two outfits, and fetches it the first time. */
+  /** Puts on an outfit, and fetches it the first time. */
   async use(team) {
     const op = this.all[team] || await loadOperator({ base: 'assets/operator/', team }); if (!this.all[team]) { this.all[team] = op; op.on('step', v => this.say('step-' + (v > 3.4 ? 'run' : 'walk'))); for (const e of ['land', 'off', 'drop', 'clatter']) op.on(e, () => this.say('step-' + e)); }
     const old = this.model; this.team = team; if (old && old !== op) { this.fire(false); this.floor.remove(old.object); old.hold(null); op.look(old.glass); op.explode(old.apart); op.crouch = old.crouch; op.aim = old.aim; } this.model = op; this.floor.add(op.object); this.take(this.kind);
@@ -356,15 +359,19 @@ const ITEMS = [{
   controls() {
     const go = this.go = button('main grand arms ops', 'Fire'), hold = v => this.fire(v); go.onpointerdown = e => { if (e.button === 0) { go.setPointerCapture(e.pointerId); hold(true); } }; go.onpointerup = go.onpointercancel = go.onblur = () => hold(false); go.oncontextmenu = e => e.preventDefault(); go.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) hold(true); } }; go.onkeyup = () => hold(false); go.onclick = null;
     this.re = button('plain', 'Reload', () => this.load()); this.hop = button('plain', 'Jump', () => this.jump()); this.down = button('plain drop', 'Fall', () => { if (this.model.down) this.up(); else this.model.fall(); stage.touch(); }); this.speed = 1; this.low = toggle('Crouch', this.model.crouch, v => { this.model.crouch = v; stage.touch(); }); this.eye = toggle('Aim', this.model.aim, v => { this.model.aim = v; stage.touch(); });
-    const suit = segment('Outfit', [[1, 'Blue'], [2, 'Tan']], this.team, t => { if (t === this.team || this.wait) return; this.wait = true; $('#wait').textContent = 'Getting dressed'; $('#wait').hidden = !!this.all[t]; if (chosen) choose(null, false); stage.mark(null); this.use(t).then(() => { listParts(); layout(); }, () => suit.set(this.team)).then(() => { this.wait = false; suit.set(this.team); $('#wait').hidden = true; $('#wait').textContent = 'Building it'; stage.touch(); }); });
-    return [go, this.re, this.hop, this.set = segment('Pace', [[0, 'Stand'], [1.9, 'Walk'], [5.8, 'Run']], this.pace, v => { this.pace = v; if (v && this.model.down) this.up(); if (v && mode === 'apart') { setMode('whole'); this.seg.set('whole'); } stage.touch(); }), joystick('Direction', (x, y) => { this.stick = [x, y]; stage.touch(); }), this.low, this.eye, segment('Gun', [['carbine', 'AR'], ['smg', 'SMG'], ['sniper', 'Sniper'], ['shotgun', 'Shotgun'], ['pistol', 'Pistol']], this.kind, k => this.take(k)), suit, this.seg = segment('View', [MODES[0], ['near', 'Close up'], MODES[1], MODES[2]], mode, setMode), toggle('Slow', false, v => { this.speed = v ? 0.12 : 1; }), this.down];
+    const suit = suits.length > 1 && segment('Outfit', suits, this.team, t => { if (t === this.team || this.wait) return; this.wait = true; $('#wait').textContent = 'Getting dressed'; $('#wait').hidden = !!this.all[t]; if (chosen) choose(null, false); stage.mark(null); this.use(t).then(() => { listParts(); layout(); }, () => suit.set(this.team)).then(() => { this.wait = false; suit.set(this.team); $('#wait').hidden = true; $('#wait').textContent = 'Building it'; stage.touch(); }); });
+    return [go, this.re, this.hop, this.set = segment('Pace', [[0, 'Stand'], [1.9, 'Walk'], [5.8, 'Run']], this.pace, v => { this.pace = v; if (v && this.model.down) this.up(); if (v && mode === 'apart') { setMode('whole'); this.seg.set('whole'); } stage.touch(); }), joystick('Direction', (x, y) => { this.stick = [x, y]; stage.touch(); }), this.low, this.eye, segment('Gun', [['carbine', 'AR'], ['smg', 'SMG'], ['sniper', 'Sniper'], ['shotgun', 'Shotgun'], ['pistol', 'Pistol']], this.kind, k => this.take(k)), ...(suit ? [suit] : []), this.seg = segment('View', [MODES[0], ['near', 'Close up'], MODES[1], MODES[2]], mode, setMode), toggle('Slow', false, v => { this.speed = v ? 0.12 : 1; }), this.down];
   },
   update(dt) {
     const m = this.model, g = this.guns[this.kind], K = this.keys, d = dt * this.speed; let x = (K.has('KeyA') ? 1 : 0) - (K.has('KeyD') ? 1 : 0), z = (K.has('KeyW') ? 1 : 0) - (K.has('KeyS') ? 1 : 0), v = K.has('ShiftLeft') || K.has('ShiftRight') ? 5.8 : 1.9; const [sx, sy] = this.stick, sl = Math.hypot(sx, sy);
     if (!x && !z) { if (sl > 0.12) { x = -sx / sl; z = sy / sl; v = this.pace > 3 || sl > 0.92 && z > 0.6 && PHONE ? 5.8 : 1.9; } else { z = 1; v = this.pace; } } else { const l = Math.hypot(x, z); x /= l; z /= l; if (m.down) this.up(); } m.move(x * v, z * v); m.gone.set(0, 0, 0);
     m.update(d); g.update(d); this.ground.run(m.gone.x * 3.6, m.gone.z * 3.6); const label = m.down ? 'Get up' : 'Fall'; if (this.down.textContent !== label) this.down.textContent = label; this.re.disabled = m.busy === 'Reload' || m.down; this.re.classList.toggle('on', g.empty); if (!chosen) { const t = g.empty && !m.busy ? 'Empty. Press Reload.' : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } stage.touch(); return true;
   },
-}];
+});
+ITEMS.push(person('operator', 'Operator', 'A fighter for shooting games, in two outfits.', [[1, 'Blue'], [2, 'Tan']]),
+  person('ghost', 'Ghost', 'The deceiver: a long coat and a deep hood. The coat has bones of its own and swings.', [['ghost', 'Ghost']], 0.2),
+  person('spectre', 'Spectre', 'The tracker: a sensor band across the eyes and a tall antenna.', [['spectre', 'Spectre']], 0.75),
+  person('wraith', 'Wraith', 'The infiltrator: slim and quiet, with a long scarf that trails behind.', [['wraith', 'Wraith']]));
 
 // ---- parts ----
 const say = (h, p) => { $('#info h1').textContent = h; $('#info p').textContent = p; };

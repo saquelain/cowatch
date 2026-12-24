@@ -21,7 +21,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
 | `piano.js` | `createPiano()`: a grand piano that plays: 88 keys, each with its own hammer, damper and strings, and three pieces it can play by itself |
 | `guns.js` | `createCarbine()`, `createSmg()`, `createSniper()`, `createShotgun()`, `createPistol()`: five guns that fire, throw out their cases and reload |
-| `operator.js` | `loadOperator()`: a tactical character for shooting games in two outfits, that walks, runs, crouches, jumps, aims, fires, reloads and falls with any of the five guns |
+| `operator.js` | `loadOperator()`: characters for shooting games (an operator in two outfits, Ghost, Spectre and Wraith), each of whom walks, runs, crouches, jumps, aims, fires, reloads and falls with any of the five guns |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -347,10 +347,12 @@ gun.reload();
 
 A person with 52 bones, 33 moves and loose gear, in two outfits. Unlike the machines it is not drawn by code: the body, clothes and moves come from files, so making one is a promise. The files are in `showroom/assets/operator` (one `.glb` and six pictures per outfit, about 8 MB each); copy that folder into the game.
 
+Ghost, Spectre and Wraith use the same skeleton, moves and controls (about 6 MB each, Spectre has a seventh picture for the parts that shine). Ghost has 8 extra bones for the coat and Wraith 6 for the scarf; their moves carry the motion of that cloth, so it needs no work from the game. Leave out the files of characters you do not use.
+
 ```js
 import { loadOperator } from '../../shared/3d/operator.js';
 import { createCarbine } from '../../shared/3d/guns.js';
-const op = await loadOperator({ base: 'assets/operator/', team: 1 });   // 1 blue-grey, 2 tan
+const op = await loadOperator({ base: 'assets/operator/', team: 1 });   // 1 blue-grey, 2 tan, 'ghost', 'spectre' or 'wraith'
 scene.add(op.object); op.hold(createCarbine({ detail: 'low' }));
 
 op.move(x, z);         // speed over the ground in m/s, seen by the operator: +z forward, +x to the left. Up to 6.2
