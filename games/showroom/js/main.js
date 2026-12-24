@@ -17,12 +17,13 @@ import { createWatch } from '../../shared/3d/watch.js';
 import { createTypewriter } from '../../shared/3d/typewriter.js';
 import { createPiano } from '../../shared/3d/piano.js';
 import { createCarbine, createPistol, createShotgun, createSmg, createSniper } from '../../shared/3d/guns.js';
-import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, gunSounds, heliSounds, jetSound, pianoSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, typeSlide, typeSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
-import { CALM, PHONE, column, cradle, createStage, deskPad, heap, mount, posts, rollers, treadmill, watchStand } from './stage.js';
+import { loadOperator } from '../../shared/3d/operator.js';
+import { ballSound, bikeSound, bikeSounds, diggerSounds, engineSound, gunSounds, heliSounds, jetSound, pianoSound, jetSounds, lockSounds, locoChuff, locoSounds, pinballSounds, rifleSounds, robotSounds, rotorSound, safeSounds, tankSound, tankSounds, soldierSounds, typeSlide, typeSounds, watchSound, watchSounds } from '../../shared/3d/sounds.js';
+import { CALM, PHONE, column, cradle, createStage, deskPad, heap, mount, plaza, posts, rollers, treadmill, watchStand } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), detail = PHONE ? 'low' : 'high', S = Synth;
 const stage = createStage($('#stage')), dock = $('#dock'), pin = $('#pin'); let item = null, chosen = null, mode = 'whole', sound = true; const LOCKY = 4.35, LS = 55, EY = 0.5;
-lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); watchSounds(S); typeSounds(S); gunSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
+lockSounds(S); robotSounds(S); rifleSounds(S); safeSounds(S); diggerSounds(S); locoSounds(S); heliSounds(S); bikeSounds(S); jetSounds(S); pinballSounds(S); tankSounds(S); watchSounds(S); typeSounds(S); gunSounds(S); soldierSounds(S); S.define({ tick: { minGap: 40, play() { S.tone(1300, 0.025, { type: 'triangle', vol: 0.05 }); } }, starter() { for (let i = 0; i < 6; i++) { S.noise(0.07, { vol: 0.2, from: 1500, to: 350, when: i * 0.085 }); S.tone(170, 0.075, { type: 'sawtooth', vol: 0.06, when: i * 0.085, slide: 125 }); } }, thump: { minGap: 45, play() { S.tone(92, 0.13, { type: 'triangle', vol: 0.34, slide: 46 }); S.noise(0.07, { vol: 0.2, from: 900, to: 120 }); } } });
 
 // ---- control pieces ----
 const pressed = (b, v) => b.setAttribute('aria-pressed', v), button = (cls, text, f) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = f; return b; };
@@ -329,6 +330,40 @@ const ITEMS = [{
     m.rate = this.speed === 1 ? 1 : m.reloading ? 0.4 : (c.seq && (c.seq.kind === 'auto' || c.seq.t < 0.06)) || c.flash > 0 || m.trigger ? 0.04 : 0.2; const on = m.update(dt); this.all[this.kind].rack.fold(clamp(m.apart * 2.5)); this.left.set(m.reloading && !m.single ? 0 : m.ammo / (m.capacity + 1)); this.left.say(m.reloading && !m.single ? 'Loading' : m.ammo ? String(m.ammo) : 'Empty'); this.re.disabled = m.reloading; this.re.classList.toggle('on', m.empty);
     if (!chosen) { const t = m.empty && !m.busy ? 'Empty. Press Reload.' : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } if (on) stage.touch(); return on;
   },
+}, {
+  id: 'operator', inner: [], tab: 'Operator', title: 'Operator', team: 1, kind: 'carbine', all: {}, guns: {}, pace: 1.9, speed: 1, stick: [0, 0], keys: new Set(), turn: 0,
+  make: { carbine: createCarbine, smg: createSmg, sniper: createSniper, shotgun: createShotgun, pistol: createPistol },
+  text: PHONE ? 'A fighter for shooting games, in two outfits. Push the stick to move in any direction, further to run.' : 'A fighter for shooting games, in two outfits. W A S D moves, Shift runs, C crouches, Space jumps, F fires, R reloads.',
+  views: { whole: { yaw: 0.62, pitch: 0.07, r: 4.45, at: [0, 3.72, 0] }, near: { yaw: 0.5, pitch: 0.05, r: 1.75, at: [0, 5.75, 0.2] }, inside: { yaw: 0.5, pitch: 0.05, r: 4.3, at: [0, 3.72, 0] }, apart: { yaw: 0.62, pitch: 0.09, r: 5.2, at: [0, 4.1, 0] } },
+  async build() {
+    this.object = new THREE.Group(); this.ground = plaza(4.4, 0.36); this.floor = new THREE.Group(); this.floor.scale.setScalar(3.6); this.floor.position.y = 0.36; this.object.add(this.ground.object, this.floor); this.shadow = [5, 5]; await this.use(this.team);
+    const mine = e => item === this && !e.ctrlKey && !e.metaKey && !e.altKey, WASD = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ShiftLeft: 1, ShiftRight: 1 }, onButton = () => /^(BUTTON|INPUT)$/.test((document.activeElement || {}).tagName || '');
+    addEventListener('keydown', e => { if (!mine(e)) return; if (WASD[e.code]) this.keys.add(e.code); else if (e.repeat) return; else if (e.code === 'Space' && !onButton()) { e.preventDefault(); this.jump(); } else if (e.code === 'KeyF') this.fire(true); else if (e.code === 'KeyR') this.load(); else if (e.code === 'KeyC') this.low.click(); });
+    addEventListener('keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyF' && item === this) this.fire(false); }); addEventListener('blur', () => { this.keys.clear(); this.fire(false); });
+  },
+  /** Puts on one of the two outfits, and fetches it the first time. */
+  async use(team) {
+    const op = this.all[team] || await loadOperator({ base: 'assets/operator/', team }); if (!this.all[team]) { this.all[team] = op; op.on('step', v => this.say('step-' + (v > 3.4 ? 'run' : 'walk'))); for (const e of ['land', 'off', 'drop', 'clatter']) op.on(e, () => this.say('step-' + e)); }
+    const old = this.model; this.team = team; if (old && old !== op) { this.fire(false); this.floor.remove(old.object); old.hold(null); op.look(old.glass); op.explode(old.apart); op.crouch = old.crouch; op.aim = old.aim; } this.model = op; this.floor.add(op.object); this.take(this.kind);
+  },
+  say(n) { if (item === this) S.play(n); },
+  take(kind) {
+    if (!this.guns[kind]) { const m = this.guns[kind] = this.make[kind]({ detail: 'low' }), play = n => { if (item === this) S.play('gun-' + n); }; if (kind === 'sniper') m.paint('#8a7a5c'); m.on('fire', () => play(this.speed < 1 ? 'slow' : kind)); for (const e of ['dry', 'out', 'in', 'pull', 'release', 'up', 'back', 'forward', 'down', 'lock', 'shell']) m.on(e, () => play(m.single && (e === 'back' || e === 'forward') ? 'pump-' + e : e)); m.on('clink', () => play('clink')); }
+    this.fire(false); this.kind = kind; this.model.hold(this.guns[kind]); stage.touch();
+  },
+  fire(v) { const m = this.model; if (!m || (v && mode === 'apart')) return; if (v && m.down) this.up(); m.trigger = v; if (this.go) this.go.classList.toggle('on', v); stage.touch(); }, load() { if (mode !== 'apart' && this.model.reload()) stage.touch(); }, jump() { if (this.model.down) this.up(); else this.model.jump(); stage.touch(); }, up() { this.model.rise(); },
+  leave() { this.fire(false); this.keys.clear(); this.stick = [0, 0]; }, onMode(k) { if (k === 'apart') { this.fire(false); this.set.set(0); this.pace = 0; } },
+  controls() {
+    const go = this.go = button('main grand arms ops', 'Fire'), hold = v => this.fire(v); go.onpointerdown = e => { if (e.button === 0) { go.setPointerCapture(e.pointerId); hold(true); } }; go.onpointerup = go.onpointercancel = go.onblur = () => hold(false); go.oncontextmenu = e => e.preventDefault(); go.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) hold(true); } }; go.onkeyup = () => hold(false); go.onclick = null;
+    this.re = button('plain', 'Reload', () => this.load()); this.hop = button('plain', 'Jump', () => this.jump()); this.down = button('plain drop', 'Fall', () => { if (this.model.down) this.up(); else this.model.fall(); stage.touch(); }); this.speed = 1; this.low = toggle('Crouch', this.model.crouch, v => { this.model.crouch = v; stage.touch(); }); this.eye = toggle('Aim', this.model.aim, v => { this.model.aim = v; stage.touch(); });
+    const suit = segment('Outfit', [[1, 'Blue'], [2, 'Tan']], this.team, t => { if (t === this.team || this.wait) return; this.wait = true; $('#wait').textContent = 'Getting dressed'; $('#wait').hidden = !!this.all[t]; if (chosen) choose(null, false); stage.mark(null); this.use(t).then(() => { listParts(); layout(); }, () => suit.set(this.team)).then(() => { this.wait = false; suit.set(this.team); $('#wait').hidden = true; $('#wait').textContent = 'Building it'; stage.touch(); }); });
+    return [go, this.re, this.hop, this.set = segment('Pace', [[0, 'Stand'], [1.9, 'Walk'], [5.8, 'Run']], this.pace, v => { this.pace = v; if (v && this.model.down) this.up(); if (v && mode === 'apart') { setMode('whole'); this.seg.set('whole'); } stage.touch(); }), joystick('Direction', (x, y) => { this.stick = [x, y]; stage.touch(); }), this.low, this.eye, segment('Gun', [['carbine', 'AR'], ['smg', 'SMG'], ['sniper', 'Sniper'], ['shotgun', 'Shotgun'], ['pistol', 'Pistol']], this.kind, k => this.take(k)), suit, this.seg = segment('View', [MODES[0], ['near', 'Close up'], MODES[1], MODES[2]], mode, setMode), toggle('Slow', false, v => { this.speed = v ? 0.12 : 1; }), this.down];
+  },
+  update(dt) {
+    const m = this.model, g = this.guns[this.kind], K = this.keys, d = dt * this.speed; let x = (K.has('KeyA') ? 1 : 0) - (K.has('KeyD') ? 1 : 0), z = (K.has('KeyW') ? 1 : 0) - (K.has('KeyS') ? 1 : 0), v = K.has('ShiftLeft') || K.has('ShiftRight') ? 5.8 : 1.9; const [sx, sy] = this.stick, sl = Math.hypot(sx, sy);
+    if (!x && !z) { if (sl > 0.12) { x = -sx / sl; z = sy / sl; v = this.pace > 3 || sl > 0.92 && z > 0.6 && PHONE ? 5.8 : 1.9; } else { z = 1; v = this.pace; } } else { const l = Math.hypot(x, z); x /= l; z /= l; if (m.down) this.up(); } m.move(x * v, z * v); m.gone.set(0, 0, 0);
+    m.update(d); g.update(d); this.ground.run(m.gone.x * 3.6, m.gone.z * 3.6); const label = m.down ? 'Get up' : 'Fall'; if (this.down.textContent !== label) this.down.textContent = label; this.re.disabled = m.busy === 'Reload' || m.down; this.re.classList.toggle('on', g.empty); if (!chosen) { const t = g.empty && !m.busy ? 'Empty. Press Reload.' : this.text; if (this.said !== t || $('#info p').textContent !== t) { this.said = t; say(this.title, t); } } stage.touch(); return true;
+  },
 }];
 
 // ---- parts ----
@@ -345,7 +380,9 @@ function setMode(k) { mode = k; document.body.classList.toggle('close', k === 'r
 let want = null;
 function show(next, first) {
   if (want === next) return; document.body.classList.remove('playing'); want = next; if (item && item.leave) item.leave(); [...$('#tabs').children].forEach(b => { const on = b.dataset.id === next.id; b.setAttribute('aria-selected', on); if (on) $('#tabs').scrollTo({ left: b.offsetLeft - ($('#tabs').clientWidth - b.offsetWidth) / 2, behavior: first || CALM ? 'auto' : 'smooth' }); }); const swap = () => {
-    if (item) { stage.mark(null); stage.holder.remove(item.object); item.model.look(0); item.model.explode(0); if (item.note) item.note.set(0); } if (!next.model) next.build(); $('#wait').hidden = true; item = next; chosen = null; pin.hidden = true; mode = 'whole'; document.body.classList.remove('close'); glass = apart = 0; stage.holder.add(item.object); item.model.look(0); item.model.explode(0); stage.ground(...item.shadow);
+    if (item) { stage.mark(null); stage.holder.remove(item.object); item.model.look(0); item.model.explode(0); if (item.note) item.note.set(0); } const made = next.model ? null : next.build(); if (made) { $('#wait').hidden = false; made.then(() => { if (want === next) fill(); }, e => { console.error(e); $('#wait').hidden = false; $('#wait').textContent = 'This one could not be loaded. Please try again.'; }); return; } fill();
+  }, fill = () => {
+    if (item && item !== next && item.object.parent) stage.holder.remove(item.object); $('#wait').hidden = true; item = next; chosen = null; pin.hidden = true; mode = 'whole'; document.body.classList.remove('close'); glass = apart = 0; stage.holder.add(item.object); item.model.look(0); item.model.explode(0); stage.ground(...item.shadow);
     const list = button('list', 'Parts', () => sheet(!$('#parts').classList.contains('open'))); list.setAttribute('aria-expanded', false); dock.replaceChildren(...item.controls(), list); $('#info').classList.remove('part'); say(item.title, item.text); listParts(); layout(); const v = item.views.whole; stage.touched = false; stage.view({ ...v, yaw: v.yaw - (CALM ? 0 : 0.5), r: v.r * 1.12 }, true); stage.view(v); $('#stage').classList.remove('away');
   }; if (first) swap(); else { $('#stage').classList.add('away'); $('#wait').hidden = !!next.model; setTimeout(() => requestAnimationFrame(() => setTimeout(() => { if (want === next) swap(); }, 0)), CALM ? 0 : 280); }
 }

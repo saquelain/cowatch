@@ -20,6 +20,7 @@ A page to look at the machines in `shared/3d/` before using them in a game. Not 
 - Typewriter: type on the keyboard or tap its keys, write a letter by itself, return, new sheet, red ink, slow motion; view from the chair, see inside, apart, paint. The ink uses the font Special Elite (Apache 2.0, licence in `assets/fonts`)
 - Piano: play it on the keyboard (letters on the keys, Z and X for the octave, space for the pedal), click or slide along the keys, or let it play Bach, Beethoven or Satie; slow motion, view of the keys, see inside, apart, finish
 - Guns: an AR-style rifle, a submachine gun, a sniper rifle, a pump shotgun and a pistol on one tab. Fire (hold it for the first two; the space bar works too), reload (R), slow motion, close view, see inside, apart, colour. Names and shapes are made up
+- Operator: a character for shooting games in two outfits (Blue, Tan). Stand, walk, run in any direction (W A S D and Shift, or the stick), crouch (C), jump (Space), aim, fire (F), reload (R), fall and get up, with any of the five guns; slow, close view, see inside (the bones), apart. Its files are in `assets/operator` and are fetched when the tab is opened
 
 `js/stage.js` is the room (camera, light, floor, picking). `js/main.js` holds one entry per machine and the controls. How to use the models in a game: `../shared/3d/README.md`.
 

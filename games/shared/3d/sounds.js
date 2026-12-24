@@ -171,3 +171,12 @@ export const gunSounds = S => {
     'gun-clink': { minGap: 28, play() { const f = 3300 + Math.random() * 1500; S.tone(f, 0.16, { vol: 0.055 }); S.tone(f * 1.83, 0.1, { vol: 0.035 }); S.noise(0.006, { vol: 0.1, from: 9000, to: 5000 }); } },
   });
 };
+
+/** Boots on concrete, cloth and gear. */
+export const soldierSounds = S => S.define({
+  'step-walk': { minGap: 120, play() { S.noise(0.05, { vol: 0.11, from: 520, to: 160 }); S.noise(0.028, { vol: 0.05, from: 3000, to: 1500, when: 0.018 }); } },
+  'step-run': { minGap: 90, play() { S.noise(0.06, { vol: 0.2, from: 640, to: 130 }); S.noise(0.03, { vol: 0.07, from: 3400, to: 1300, when: 0.012 }); S.noise(0.05, { vol: 0.03, from: 5200, to: 2600, when: 0.05 }); } },
+  'step-off': { play() { S.noise(0.12, { vol: 0.1, from: 1500, to: 420 }); } }, 'step-land': { play() { S.noise(0.1, { vol: 0.32, from: 480, to: 90 }); S.noise(0.09, { vol: 0.09, from: 3600, to: 1200, when: 0.02 }); S.tone(78, 0.09, { type: 'sine', vol: 0.16, slide: 44 }); } },
+  'step-clatter': { play() { for (const [w, f, v] of [[0, 1900, 0.1], [0.07, 2600, 0.06], [0.15, 1500, 0.05]]) { S.noise(0.03, { vol: v * 1.6, from: 5200, to: 1600, when: w }); S.tone(f, 0.05, { type: 'triangle', vol: v, when: w, slide: f * 0.7 }); } } },
+  'step-drop': { play() { S.noise(0.2, { vol: 0.4, from: 420, to: 70 }); S.tone(62, 0.16, { type: 'sine', vol: 0.24, slide: 36 }); S.noise(0.08, { vol: 0.14, from: 3800, to: 1700, when: 0.09 }); S.noise(0.05, { vol: 0.1, from: 5200, to: 2400, when: 0.2 }); } },
+});

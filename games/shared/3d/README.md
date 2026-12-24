@@ -21,6 +21,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
 | `piano.js` | `createPiano()`: a grand piano that plays: 88 keys, each with its own hammer, damper and strings, and three pieces it can play by itself |
 | `guns.js` | `createCarbine()`, `createSmg()`, `createSniper()`, `createShotgun()`, `createPistol()`: five guns that fire, throw out their cases and reload |
+| `operator.js` | `loadOperator()`: a tactical character for shooting games in two outfits, that walks, runs, crouches, jumps, aims, fires, reloads and falls with any of the five guns |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -341,6 +342,33 @@ gun.reload();
 - `check.moving`: the pieces that move, by name, for example to attach a hand to the pump
 - the bullet you see is only for show: work out hits in the game, on `fire`
 - names, markings and shapes are made up, so they are free to use in a game
+
+## Operator
+
+A person with 52 bones, 33 moves and loose gear, in two outfits. Unlike the machines it is not drawn by code: the body, clothes and moves come from files, so making one is a promise. The files are in `showroom/assets/operator` (one `.glb` and six pictures per outfit, about 8 MB each); copy that folder into the game.
+
+```js
+import { loadOperator } from '../../shared/3d/operator.js';
+import { createCarbine } from '../../shared/3d/guns.js';
+const op = await loadOperator({ base: 'assets/operator/', team: 1 });   // 1 blue-grey, 2 tan
+scene.add(op.object); op.hold(createCarbine({ detail: 'low' }));
+
+op.move(x, z);         // speed over the ground in m/s, seen by the operator: +z forward, +x to the left. Up to 6.2
+op.crouch = true; op.aim = true; op.pitch = 0.3;   // pitch: aims up or down, in radians
+op.jump(); op.reload(); op.trigger = true;         // hold the trigger for guns that keep firing
+op.fall(); op.rise(); op.cheer();
+op.update(dt); op.gun.update(dt);                  // every frame, both
+```
+
+- Turn the operator with `op.object.rotation.y` and move it by the same speed you give to `move()`: the feet then stay where they step
+- The legs mix walking forward, back, left and right, running and sprinting in step. The upper body aims, fires and reloads on its own, so it can do that while running
+- The left hand finds the front of every gun; the right hand works the bolt of the sniper rifle; the pump, the magazine and the shotgun shells are followed too. Numbers for a new gun go into `HOLD`
+- events: `step` (with the speed), `off` and `land` for the jump, `fire`, `drop` (falls), `clatter` (the gun lands). Sounds: `soldierSounds(Synth)` from `sounds.js` defines `step-walk`, `step-run`, `step-off`, `step-land`, `step-drop`, `step-clatter`
+- `op.bone('Head')` gives `{ p, w }`, the place and turn of a bone in the operator's own space, for hit checks or a camera
+- `look(1)` shows the bones, `explode(1)` takes the gear off. To leave something out for good: `op.parts.find(p => p.id === 'Backpack').object.visible = false`. Leave the glasses and the scarf on: the face under them is not finished
+- About 35,000 triangles and 16 draws, without the gun. The guns of `guns.js` are heavier than that; for a full match use the lighter gun files. Files for other engines (one `.glb` with everything inside, and a lighter one) are in the operator game pack
+
+The human base is from the MakeHuman community (MPFB2 assets, CC0). The moves are Mixamo clips, changed so that the hands hold the guns. Clothes, gear and markings are made up.
 
 ## Adding a machine
 
