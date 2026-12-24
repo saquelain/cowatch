@@ -20,7 +20,7 @@ Realistic models that any game in this folder can use. Everything is drawn in co
 | `watch.js` | `createWatch()`: a hand-wound tourbillon wristwatch with true tooth counts from the mainspring to the hands |
 | `typewriter.js` | `createTypewriter()`: a manual typewriter that types: 43 arms on their own wires, stepping carriage, bell, two-colour ribbon and paper that fills up |
 | `piano.js` | `createPiano()`: a grand piano that plays: 88 keys, each with its own hammer, damper and strings, and three pieces it can play by itself |
-| `guns.js` | `createCarbine()`, `createSmg()`, `createSniper()`, `createPistol()`: four guns that fire, throw out their cases and reload |
+| `guns.js` | `createCarbine()`, `createSmg()`, `createSniper()`, `createShotgun()`, `createPistol()`: five guns that fire, throw out their cases and reload |
 | `sounds.js` | a set of sounds for each machine, made in code |
 | `studio.js` | metals, paints, rubber, light tent, picture grade, see-through effect, lettering |
 | `shapes.js` | plates, turned parts, pipes, springs, bolts, gears, belts, joining meshes |
@@ -81,6 +81,7 @@ function frame(dt) { engine.update(dt); renderer.render(scene, camera); }
 | AR-style rifle | about 137,000 | about 91,000 |
 | Submachine gun | about 132,000 | about 80,000 |
 | Sniper rifle | about 104,000 | about 58,000 |
+| Pump shotgun | about 113,000 | about 68,000 |
 | Pistol | about 63,000 | about 40,000 |
 
 These are made to be the main object on screen. Show one or two, not a crowd: a street of cars or a squad of robots needs simpler models.
@@ -321,7 +322,7 @@ piano.play('bach');                  // or 'elise', 'satie', or your own notes; 
 ## Guns
 
 ```js
-import { createCarbine, createSmg, createSniper, createPistol } from '../../shared/3d/guns.js';
+import { createCarbine, createSmg, createSniper, createShotgun, createPistol } from '../../shared/3d/guns.js';
 import { gunSounds } from '../../shared/3d/sounds.js';
 
 const gun = createCarbine({ paint: '#33363a' });   // points along +z, the barrel is at y = 0
@@ -335,7 +336,9 @@ gun.reload();
 - `ammo`, `capacity` (of the magazine, one more fits in the barrel), `empty`, `reloading`, `busy`
 - `rate`: 1 is real speed, 0.04 shows the case being pulled out. `flash`: size of the muzzle flash, 0 for none
 - `floor`: height of the ground below the barrel in metres, for the cases to land on
-- events: `fire`, `eject`, `dry`, `lock` (empty, bolt stays back), `clink` (a case hits the ground), `out`, `in`, `pull`, `release`, `close`, `ready`; the sniper rifle also has `up`, `back`, `forward`, `down` for its bolt
+- events: `fire`, `eject`, `dry`, `lock` (empty, bolt stays back), `clink` (a case hits the ground), `out`, `in`, `pull`, `release`, `close`, `ready`; the sniper rifle also has `up`, `back`, `forward`, `down` for its bolt; the shotgun has `back` and `forward` for the pump and `shell` for each one that goes in
+- `single`: true for the shotgun, which is loaded one shell at a time. `fire()` breaks off the loading
+- `check.moving`: the pieces that move, by name, for example to attach a hand to the pump
 - the bullet you see is only for show: work out hits in the game, on `fire`
 - names, markings and shapes are made up, so they are free to use in a game
 

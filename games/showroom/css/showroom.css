@@ -50,6 +50,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height:
 @media (min-width: 621px) and (min-height: 481px) { .close header > * { background: var(--panel); backdrop-filter: blur(14px); } .close #info { padding: 14px 16px; margin: -14px 0 0 0; border-radius: 16px; background: var(--panel); backdrop-filter: blur(14px); } }
 @media (max-width: 620px), (max-height: 480px) { .close:has(.turner, .typer, .grand) header > * { background: var(--panel); backdrop-filter: blur(14px); } .close:has(.turner, .typer, .grand) #info { padding: 10px 14px; border-radius: 16px; background: var(--panel); backdrop-filter: blur(14px); } }
 @media (min-width: 621px) { #dock:has(.grand, .arms) .seg button { padding: 0 12px; } #dock:has(.grand, .arms) .plain { padding: 0 13px; } #dock:has(.arms) .meter { width: 116px; } }
+@media (min-width: 621px) and (max-width: 1365px) { #dock:has(.arms) { gap: 14px; } #dock:has(.arms) .seg button { padding: 0 8px; } #dock:has(.arms) .main { min-width: 100px; padding: 0 20px; } }
 @media (min-width: 621px) and (max-width: 1500px) { #tabs button { padding: 0 11px; } }
 @media (min-width: 1181px) { .close #parts { padding: 10px 0; margin-top: -10px; border-radius: 16px; background: var(--panel); backdrop-filter: blur(14px); } }
 @media (max-width: 1180px) {
