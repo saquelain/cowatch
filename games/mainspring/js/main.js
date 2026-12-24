@@ -90,7 +90,7 @@ let shownUps = '';
 function draw() {
   R = G.rates(S); set($('#ticks'), Fmt.num(S.ticks)); set($('#cps'), R.cps ? `${num(R.cps)} per second` : '');
   const ups = openUps(), can = ups.filter(u => u.cost <= S.ticks).length, done = S.orders.filter(o => G.orderAt(S, o) >= o.n).length, g = G.hallmarks(S), perks = PERKS.filter(p => (S.perks[p.id] || 0) < p.max && G.perkCost(S, p) <= S.marks).length; set(badge.upgrades, can ? String(can) : ''); set(badge.orders, done ? String(done) : ''); set(badge.workshop, perks ? String(perks) : g && g >= Math.max(8, S.marksAll * 0.4) ? '!' : '');
-  const c = G.calibre(S), nx = CALIBRES[c + 1]; set($('#cal-name'), `${CALIBRES[c].name} calibre`); $('#cal-bar').style.width = nx ? Math.min(100, Math.log(1 + S.run / (CALIBRES[c].at || 1)) / Math.log(1 + nx.at / (CALIBRES[c].at || 1)) * 100) + '%' : '100%'; set($('#cal-next'), nx ? `${nx.name} at ${Fmt.num(nx.at)}` : 'The finest there is');
+  const c = G.calibre(S), nx = CALIBRES[c + 1]; set($('#cal-name'), CALIBRES[c].name); $('#cal-bar').style.width = nx ? Math.min(100, Math.log(1 + S.run / (CALIBRES[c].at || 1)) / Math.log(1 + nx.at / (CALIBRES[c].at || 1)) * 100) + '%' : '100%'; set($('#cal-next'), nx ? `${nx.name} at ${Fmt.num(nx.at)}` : 'The finest there is');
   set($('#pw-n'), Math.round(S.power) + '%'); html($('#pw-s'), `+${Math.round((R.speed - 1) * 100)}%<br>speed`); $('#pw').style.strokeDasharray = `${Math.max(0.01, S.power)} 100`;
   chips(); dream(); orderCard();
   mark($('#stage'), 'near', Stage.near()); goalNow(); Stage.setNext(busy || seen >= 0 || !hintDone || news.length || (tagOn && tagT > 0.5) ? null : goal);
