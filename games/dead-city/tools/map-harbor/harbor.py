@@ -401,7 +401,7 @@ def westyard(s):
     wallgeo('x',x0,x1,z0,z0+t,0,hh,[(-43.4,-41.8,1.0,2.3)],front=('plaster',(.9,.92,.88)),back=hc,ends=(False,False),surf='brick',name='hut'); wallgeo('x',x0,x1,z1-t,z1,0,hh,[(-43.4,-41.8,1.0,2.3)],front=hc,back=('plaster',(.9,.92,.88)),ends=(False,False),surf='brick',name='hut')
     wallgeo('z',z0,z1,x1-t,x1,0,hh,[(7.5,8.9,0,2.15)],front=hc,back=('plaster',(.9,.92,.88)),ends=(False,False),surf='brick',name='hut',colr=False); [col(x1-t,p,a,x1,q,b,'brick',name='hut') for a,b,p,q in((z0+t,7.5,0,hh),(8.9,z1-t,0,hh),(7.5,8.9,2.15,hh))]; wallgeo('z',z0,z1,x0,x0+t,0,hh,(),front=('plaster',(.9,.92,.88)),back=hc,ends=(False,False),surf='brick',name='hut')
     for f,w in((Face('z',z0,x0,x1),0),(Face('Z',z1,x0,x1),0)): wframe(f,-43.4,-41.8,1.0,2.3,c=DK,th=t)
-    f=Face('X',x1,z0,z1); wframe(f,7.5,8.9,0,2.15,sill=False,th=t,c=DK); abox((x0-.25,hh,z0-.25),(x1+.45,hh+.14,z1+.25),'concrete',(.95,.95,.92),bev=.02,board=0); col(x0-.2,hh,z0-.2,x1+.4,hh+.14,z1+.2,'stone',name='hut'); clip(x0-.2,hh+.14,z0-.2,x1+.4,14,z1+.2,'hut'); desk_(-43.4,8.2,0,90)
+    f=Face('X',x1,z0,z1); wframe(f,7.5,8.9,0,2.15,sill=False,th=t,c=DK); abox((x0-.25,hh,z0-.25),(x1+.45,hh+.14,z1+.25),'concrete',(.95,.95,.92),bev=.02,board=0); col(x0-.2,hh,z0-.2,x1+.4,hh+.14,z1+.2,'stone',name='hut'); desk_(-43.4,8.2,0,90)
     # fuel shed: roof on posts, back wall, two tanks behind a low wall
     x0,x1,z0,z1=-44.4,-38.4,15.0,20.6; c=pk_(s,(.66,.30,.24),(.30,.42,.50))
     for x in(x0+.2,x1-.2):
@@ -620,7 +620,7 @@ def gates():
 def main():
     for s in(0,1): 
         G.side=s; ship(s); quay(s); yard(s); customs(s); warehouse(s); street(s); westyard(s); south_row(s)
-    G.side=0; middle(); ground(); far(); gates(); out={}; G.col+=[dict(min=[round(v,3) for v in a],max=[round(v,3) for v in b],surface='none',kind='clip',name='stack') for _,a,b in G.top.values()]
+    G.side=0; middle(); ground(); far(); gates(); out={}; G.col+=[dict(min=[round(v,3) for v in a],max=[round(v,3) for v in b],surface='none',kind='clip',name='stack') for _,a,b in G.top.values() if a[1]>3]  # people may stand on single containers, not on stacked ones
     # everything that stands is split in three parts along x, so that the parts behind the player are not drawn
     for (o,m),L in G.m.items():
         a=[np.concatenate([l[i] for l in L]) for i in range(7)]

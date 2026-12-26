@@ -54,16 +54,16 @@ function slideAxis(M, p, ax, d) {
 }
 const soft = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Space at something wide enough to stand on: up onto it. Space at a window sill, railing or wall from waist height up: over it. Anything else: false, and the jump happens. */
-function vault(M, p) {
-  if (p.act === 'nade' || p.act === 'put') return false; const l = M.world.ledge(p.x, p.y, p.z, p.yaw); if (!l) return false;
-  const v = hypot(p.vx, p.vz), d = hypot(l.x - p.x, l.z - p.z), T = l.climb ? min(.58, max(.4, .3 + d * .12 + max(0, l.h - .95) * .2 - v * .01)) : min(.52, max(.32, .235 + d * .122 - v * .014 + max(0, l.h - 1) * .1)), up = min(.46, max(.32, (l.face - .15) / d)), over = min(.8, max(.56, (l.len - .22) / d));
+function vault(M, p, air = false) {
+  if (p.act === 'nade' || p.act === 'put') return false; const l = M.world.ledge(p.x, p.y, p.z, p.yaw, false, air); if (!l || (l.tall && !p.human)) return false;
+  const v = hypot(p.vx, p.vz), d = hypot(l.x - p.x, l.z - p.z), T = l.tall ? .84 + (l.h - 1.4) * .3 : l.climb ? min(.8, max(.6, .47 + d * .16 + max(0, l.h - .95) * .25 - v * .01)) : min(.52, max(.32, .235 + d * .122 - v * .014 + max(0, l.h - 1) * .1)), up = min(.46, max(.32, (l.face - .15) / d)), over = min(.8, max(.56, (l.len - .22) / d));
   p.vault = { ...l, yaw: Math.atan2(-l.nx, -l.nz), t: 0, u: 0, T, up, over, x0: p.x, y0: p.y, z0: p.z, d, k: 0, rose: 0, lag: 1 + max(0, .5 - l.face) * 1.5 }; p.act = ''; p.busy = 0; p.auto = 0; p.slide = 0; p.sprint = false; p.crouch = false; p.queued = false; say(M, 'vault', { id: p.id, v: p.vault }); M.noises.push({ x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, r: 9, t: M.t }); return true;
 }
-/** up onto a crate; the same rise and way forward as in tools/anim/climb.py */
+/** up onto a crate; the same rise and way forward as in tools/anim/climb.py and mantle.py */
 function climbing(M, p, dt) {
-  const v = p.vault, u = min(1, (v.t += dt) / v.T), near = max(0, v.face - .36), rise = soft(.06, .6, u), s = (near * soft(0, .34, u) + (v.d - near) * soft(.34, .95, u)) / v.d;
-  v.u = u; v.k = soft(0, .3, u) * (1 - soft(.6, 1, u)); p.x = v.x0 + (v.x - v.x0) * s; p.z = v.z0 + (v.z - v.z0) * s; p.y = v.y0 + (v.top - v.y0) * rise; p.eye = EYE + (1.02 - EYE) * v.k; p.h = SHORT; p.step *= exp(-dt * 13); p.ground = true; p.vx = v.nx * v.d / v.T; p.vz = v.nz * v.d / v.T; if (u < 1) return;
-  p.x = v.x; p.y = v.top; p.z = v.z; p.vx = v.nx * 1.5; p.vz = v.nz * 1.5; p.vy = 0; p.h = TALL; p.crouch = false; p.vault = null; p.foot = 1; say(M, 'land', { id: p.id, hard: 2.2 });
+  const v = p.vault, u = min(1, (v.t += dt) / v.T), near = max(0, v.face - .36), rise = v.tall ? .16 * soft(0, .22, u) + .44 * soft(.26, .6, u) + .4 * soft(.5, .86, u) : soft(.06, .6, u), s = (v.tall ? near * soft(0, .25, u) + (v.d - near) * soft(.56, .96, u) : near * soft(0, .34, u) + (v.d - near) * soft(.34, .95, u)) / v.d;
+  v.u = u; v.k = v.tall ? soft(.46, .68, u) * (1 - soft(.78, 1, u)) : soft(0, .3, u) * (1 - soft(.6, 1, u)); p.x = v.x0 + (v.x - v.x0) * s; p.z = v.z0 + (v.z - v.z0) * s; p.y = v.y0 + (v.top - v.y0) * rise; p.eye = EYE + (1.02 - EYE) * v.k; p.h = SHORT; p.step *= exp(-dt * 13); p.ground = true; p.vx = v.nx * v.d / v.T; p.vz = v.nz * v.d / v.T; if (u < 1) return;
+  p.x = v.x; p.y = v.top; p.z = v.z; p.vx = v.nx * 1.5; p.vz = v.nz * 1.5; p.vy = 0; p.crouch = M.world.block(p.x, p.y, p.z, R, TALL) >= 0; p.h = p.crouch ? SHORT : TALL; p.vault = null; p.foot = 1; say(M, 'land', { id: p.id, hard: 2.2 });
 }
 function vaulting(M, p, dt) {
   if (p.vault.climb) return climbing(M, p, dt);
@@ -75,6 +75,8 @@ function vaulting(M, p, dt) {
 function move(M, p, dt, I) {
   if (p.vault) { I.jump = false; vaulting(M, p, dt); return; }
   if (I.jump && p.ground && p.slide <= 0 && vault(M, p)) { I.jump = false; return; }
+  // Space again in the air: hold on to what the hands reach, now or in the next moments of the jump
+  if (p.ground) p.reach = 0; else if (I.jump && p.human) p.reach = .6; if (p.reach > 0) { p.reach -= dt; if (vault(M, p, true)) { p.reach = 0; I.jump = false; return; } }
   const W = M.world, g = GUNS[gun(p).k], l = max(1, hypot(I.f, I.s)), f = I.f / l, s = I.s / l, sn = sin(p.yaw), cs = cos(p.yaw);
   p.slideCd = max(0, p.slideCd - dt);
   const fast = hypot(p.vx, p.vz), wantSprint = I.sprint && I.f > .3 && !I.crouch && !I.aim && p.act !== 'reload' && !(I.fire && p.cool > 0);

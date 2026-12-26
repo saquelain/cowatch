@@ -70,7 +70,7 @@ export class Soldier {
       const sn = sin(p.yaw), cs = cos(p.yaw), f = -(p.vx * sn + p.vz * cs), s = p.vx * cs - p.vz * sn, v = hypot(f, s), aim = p.aim > .3 || this.hot > 0; let low, rate = 1, up, once = false; this.air = p.ground ? 0 : this.air + dt; this.held -= dt;
       // a soldier keeps his way of walking until the new one is clear, so that the legs do not flutter
       if (this.held <= 0) { const o = [this.go, this.fast, this.wide, this.back].join(); this.go = v > (this.go ? .35 : .6); this.fast = v > (this.fast ? 2.3 : 3); this.wide = abs(s) > abs(f) * (this.wide ? .8 : 1.5); this.back = f < v * (this.back ? .12 : -.42); if (o !== [this.go, this.fast, this.wide, this.back].join()) this.held = .22; }
-      if (over) { low = up = over.climb ? 'RifleClimb' : 'RifleVault'; once = true; }
+      if (over) { low = up = over.tall ? 'RifleMantle' : over.climb ? 'RifleClimb' : 'RifleVault'; once = true; }
       else if (p.slide > 0) { low = up = 'RifleSlide'; once = true; }
       else if (this.air > .09) { low = up = pre + 'Jump'; once = true; if (aim) up = pre + 'Aim'; }
       else if (p.crouch) { if (!this.go) low = pre + 'Crouch'; else if (this.wide) { low = pre + 'CrouchRight'; rate = v / 1.16 * (s < 0 ? -1 : 1); } else { low = pre + 'CrouchWalk'; rate = f / 1.49; } up = low; }

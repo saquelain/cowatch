@@ -1,5 +1,6 @@
 /* The town as numbers: boxes that stop people and bullets, lines of sight, and the walking grid. No graphics in here. */
-const CELL = 2, WAIST = .95, WIDE = .75;
+const CELL = 2, WAIST = .95, WIDE = .75, REACH = 2.25, HIGHEST = 5.2; // REACH: how high the hands get with both boots on the ground
+
 const clampi = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
 
 export function makeWorld(town, mode) {
@@ -66,7 +67,8 @@ export function makeWorld(town, mode) {
   /** What is in front of someone at x, y, z looking along yaw, if it can be vaulted: how high, where the hand goes, where the feet land.
    *  Only what reaches the waist, and window sills a little lower: the rest is jumped over (`low` finds those places too, for the bots).
    *  What is wider than WIDE and has room to stand on is climbed instead: then `climb` is set and the feet land on top. */
-  function ledge(x, y, z, yaw, low = false) {
+  function ledge(x, y, z, yaw, low = false, air = false) { return !air && over(x, y, z, yaw, low) || (low ? null : grab(x, y, z, yaw, air ? .35 : 1.3)); }
+  function over(x, y, z, yaw, low) {
     const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let c = -1, s = .3; for (; s < 1.06; s += .05) if ((c = block(x + dx * s, y + .42, z + dz * s, .03, .9)) >= 0) break; if (c < 0) return null;
     const b = list[c], t = b.max[1], h = t - y; if (h < (low ? .42 : .8) || h > 1.4 || b.kind === 'gate' || b.kind === 'clip') return null;
     // straight across, not at a slant: over the side that was met first
@@ -92,6 +94,17 @@ export function makeWorld(town, mode) {
     }
     return null;
   }
+  /** Something higher that the hands can still hold on to, from the ground or in a jump: the place on top. */
+  function grab(x, y, z, yaw, least) {
+    const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let c = -1, s = .3; for (; s < 1.01; s += .05) if ((c = block(x + dx * s, y + .3, z + dz * s, .03, 1.9)) >= 0) break; if (c < 0) return null;
+    const b = list[c], px = x + dx * (s - .05), pz = z + dz * (s - .05), ox = px + .03 <= b.min[0] || px - .03 >= b.max[0], oz = pz + .03 <= b.min[2] || pz - .03 >= b.max[2], alongX = ox && oz ? Math.abs(dx) > Math.abs(dz) : ox, d = alongX ? dx : dz; if (Math.abs(d) < .6) return null;
+    const nx = alongX ? Math.sign(d) : 0, nz = alongX ? 0 : Math.sign(d), face = Math.max(0, alongX ? (nx > 0 ? b.min[0] - x : x - b.max[0]) : (nz > 0 ? b.min[2] - z : z - b.max[2])), on = k => [x + nx * k, z + nz * k];
+    let i = c, t = 0; const e = on(face + .1); for (let n = 0; n < 9 && i >= 0; n++) { if (list[i].kind === 'gate' || list[i].kind === 'clip') return null; t = top(i); if (t - y > REACH) return null; i = block(e[0], t + .02, e[1], .03, .4); }
+    const h = t - y; if (i >= 0 || h < least || t > HIGHEST) return null;
+    let wide = .1; for (; wide < 1.2; wide += .05) { const q = on(face + wide); if (block(q[0], t - .2, q[1], .03, .18) < 0 || block(q[0], t + .02, q[1], .03, 1.1) >= 0) break; } if (wide < .3) return null;
+    const k = face + Math.max(.15, Math.min(.42, wide / 2)), q = on(k), a = on(Math.max(0, face - .3)); if (block(q[0], t + .01, q[1], r, 1.2) >= 0 || block(a[0], y + .5, a[1], .16, h + .6) >= 0) return null;
+    return { climb: true, tall: h > 1.45, x: q[0], y: t, z: q[1], floor: t, node: -1, top: t, h, nx, nz, face, thick: wide, len: k, hand: [x + nx * (face + .1) + nz * .29, t, z + nz * (face + .1) - nx * .29], surface: b.surface };
+  }
   const leaps = new Map();
   for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2, true); if (l && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
 
@@ -100,7 +113,8 @@ export function makeWorld(town, mode) {
   const pop = () => { const r = hi[0], f = hf.pop(), i = hi.pop(), n = hf.length; if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && hf[c + 1] < hf[c]) c++; if (f <= hf[c]) break; hf[k] = hf[c]; hi[k] = hi[c]; k = c; } hf[k] = f; hi[k] = i; } return r; };
   /** Way from a to b as a list of points. `taste` makes different walkers like different streets. */
   function path(ax, ay, az, bx, by, bz, taste = 0) {
-    const s = near(ax, ay, az), t = near(bx, by, bz); if (s < 0 || t < 0) return null; turn++; hf.length = hi.length = 0;
+    const low = (x, y, z) => { let n = -1; for (let d = 0; d < 6 && n < 0; d += 1.3) n = near(x, y - d, z); return n; }, s = low(ax, ay, az), t = low(bx, by, bz); // someone on top of a container: the street below
+ if (s < 0 || t < 0) return null; turn++; hf.length = hi.length = 0;
     const tx = P[t * 3], ty = P[t * 3 + 1], tz = P[t * 3 + 2], H = i => Math.hypot(P[i * 3] - tx, P[i * 3 + 1] - ty, P[i * 3 + 2] - tz);
     const w = i => { if (!taste) return 1; const a = Math.floor((P[i * 3] + 40) / 7), b = Math.floor((P[i * 3 + 2] + 40) / 6), v = Math.sin(a * 12.9898 + b * 78.233 + taste * 37.719 + (P[i * 3 + 1] > 2 ? 9 : 0)) * 43758.5453; return 1 + (v - Math.floor(v)) * 1.1; };
     G[s] = 0; from[s] = -1; seen[s] = turn; push(H(s), s); let found = s === t;

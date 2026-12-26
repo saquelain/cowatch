@@ -56,7 +56,7 @@ export class Hands {
     for (const n of LOOPS) { if (!S.clips[n]) continue; const g = T[n] || 0; if (!g && !S.acts[n]) continue; const x = this.act(S, n); x.weight = g * w; if (/Walk|Run|Sprint/.test(n) && legs?.walks) { x.timeScale = 0; x.time = strideTime(n.replace('Aim', ''), legs.foot, legs.stride) * x.getClip().duration; } else if (n === 'Walk' || n === 'AimWalk') x.timeScale = min(1.6, max(.6, v0 / 2.6)); else x.timeScale = 1; }
     if (this.one) { const [x, y] = this.one.acts; if (y) { x.weight = this.ow * (1 - a); y.weight = this.ow * a; } else if (x) x.weight = this.ow; }
     for (const [b, k] of this.still) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.still) k.copy(b.quaternion); S.gm.update(dt);
-    const J = p.vault, u = J ? J.u : 0, away = J ? soft(0, .22, u) * (1 - soft(.62, 1, u)) : 0;
+    const J = p.vault, u = J ? J.u : 0, away = J ? soft(0, .22, u) * (1 - soft(J.tall ? .76 : .62, 1, u)) : 0;
     // weight of the gun: it lags behind the view, tips when you step sideways, jumps with a shot
     const k = 1 - exp(-dt * 11), hip = 1 - a * .82; this.sway[0] += (max(-.06, min(.06, -look[0] * .5)) - this.sway[0]) * k; this.sway[1] += (max(-.05, min(.05, look[1] * .5)) - this.sway[1]) * k;
     const side = (p.vx * cos(p.yaw) - p.vz * sin(p.yaw)) / 5; this.roll += (side * .035 - this.roll) * (1 - exp(-dt * 8)); this.kick *= exp(-dt * 13); this.fall = (this.fall || 0) + ((p.ground ? 0 : max(-.05, min(.05, p.vy * .008))) - (this.fall || 0)) * (1 - exp(-dt * 9)); this.duck = (this.duck || 0) + ((p.crouch && a < .5 ? 1 : 0) - (this.duck || 0)) * (1 - exp(-dt * 9)); this.land = (this.land || 0) * exp(-dt * 9);
@@ -66,7 +66,7 @@ export class Hands {
   }
   /** over a ledge: the left hand lies on it while the body goes past */
   plant(p) {
-    const J = p.vault; if (!J || !this.arm.lh) return; const u = J.u, w = soft(.02, .2, u) * (1 - (J.climb ? soft(.46, .68, u) : soft(.54, .78, u))); if (w < .02) return; const f = Math.tan(handCam.fov * PI / 360) / Math.tan(camera.fov * PI / 360);
+    const J = p.vault; if (!J || !this.arm.lh) return; const u = J.u, w = soft(.02, .2, u) * (1 - (J.tall ? soft(.64, .82, u) : J.climb ? soft(.46, .68, u) : soft(.54, .78, u))); if (w < .02) return; const f = Math.tan(handCam.fov * PI / 360) / Math.tan(camera.fov * PI / 360);
     v.set(J.hand[0] - J.nx * .05, J.hand[1] + .07, J.hand[2] - J.nz * .05).sub(camera.position).applyQuaternion(qa.copy(camera.quaternion).invert()); v.x *= f; v.y *= f; v.z = min(v.z, .06); v.applyQuaternion(camera.quaternion); this.rig.updateMatrixWorld(true);
     reach(this.arm, v.clone(), w); const lh = this.arm.lh; qb.setFromAxisAngle(UP, J.yaw + PI).multiply(FLAT); lh.getWorldQuaternion(qa).slerp(qb, w); lh.parent.getWorldQuaternion(qb); lh.quaternion.copy(qb.invert().multiply(qa)); for (const [b, q] of this.planted) b.quaternion.slerp(q, w);
   }

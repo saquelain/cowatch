@@ -91,7 +91,7 @@ function events() {
       case 'land': if (e.hard > 3) { const k = min(1, .5 + e.hard * .06); boot(p, 0, k); setTimeout(() => M && boot(p, 1, k * .9), 45); mine ? Sound.cue('land', min(.7, e.hard * .07)) : Sound.hear('land', p.x, p.y, p.z, { g: .7, far: 24 }); if (mine) hands.land = min(1, e.hard / 8); Fx.dust(p.x, p.y, p.z, 2); } break;
       case 'vault': mine ? (Sound.cue('slide', .3), Sound.cue('land', .3)) : Sound.hear('slide', p.x, p.y, p.z, { g: .55, far: 20 }); if (mine) { hands.stop(); P[e.v.climb ? 'climbs' : 'vaults'] = (P[e.v.climb ? 'climbs' : 'vaults'] || 0) + 1; } Fx.dust(e.v.hand[0], e.v.hand[1], e.v.hand[2], 1); break;
       case 'slide': mine ? Sound.cue('slide', .6) : Sound.hear('slide', p.x, p.y, p.z, { g: .8, far: 26 }); if (mine) hands.play('Slide', { fade: .1 }); break;
-      case 'reload': if (!mine) { s.play(gun(p).k === 'pistol' ? 'PistolReload' : e.empty && !e.shells ? 'RifleReloadEmpty' : 'RifleReload', { loop: false }); Sound.hear(gun(p).k === 'shotgun' ? 'shotgun-shell-in' : gun(p).k + '-magazine-out', p.x, p.y + 1.3, p.z, { g: .5, far: 16 }); } else if (e.shells) hands.play(e.empty ? 'ReloadStartOpen' : 'ReloadStart', { keep: true }); else hands.play(e.empty ? 'ReloadEmpty' : 'Reload', { fade: .12 }); break;
+      case 'reload': if (mine) { K.aim = pads.aim = false; paintPads(); } if (!mine) { s.play(gun(p).k === 'pistol' ? 'PistolReload' : e.empty && !e.shells ? 'RifleReloadEmpty' : 'RifleReload', { loop: false }); Sound.hear(gun(p).k === 'shotgun' ? 'shotgun-shell-in' : gun(p).k + '-magazine-out', p.x, p.y + 1.3, p.z, { g: .5, far: 16 }); } else if (e.shells) hands.play(e.empty ? 'ReloadStartOpen' : 'ReloadStart', { keep: true }); else hands.play(e.empty ? 'ReloadEmpty' : 'Reload', { fade: .12 }); break;
       case 'shell': if (mine) hands.play(e.open ? 'LoadShellOpen' : 'LoadShell', { fade: .02, keep: true }); break;
       case 'shellEnd': if (mine) hands.play(e.open ? 'PumpClose' : 'ReloadEnd', { fade: .03 }); break;
       case 'put': if (mine) hands.play('PutAway', { speed: 2.1, keep: true, fade: .04 }); break;
@@ -141,8 +141,8 @@ function gateHint(dt) {
 /** a small sign while something can be vaulted, until you know it */
 let hopT = 0, hopOn = false;
 function hopHint(dt) {
-  if ((hopT -= dt) > 0) return; hopT = .1; const l = me.alive && !me.vault && me.ground && me.slide <= 0 && M.phase === 'live' && (touch || (P.vaults || 0) < 10 || (P.climbs || 0) < 10) && M.world.ledge(me.x, me.y, me.z, me.yaw), on = !!l;
-  const kind = on ? l.climb ? 2 : 1 : 0; if (kind !== hopOn) { hopOn = kind; $('#hop span').textContent = l?.climb ? 'Climb' : 'Vault'; $('#hop').classList.toggle('on', on && (P[l.climb ? 'climbs' : 'vaults'] || 0) < 10); $('#t-jump').classList.toggle('hop', on); }
+  if ((hopT -= dt) > 0) return; hopT = .1; const W = M.world; let twice = false, l = me.alive && !me.vault && me.slide <= 0 && M.phase === 'live' && (touch || (P.vaults || 0) < 10 || (P.climbs || 0) < 10) && W.ledge(me.x, me.y, me.z, me.yaw, false, !me.ground); if (l === null && me.ground && (l = W.ledge(me.x, me.y + .8, me.z, me.yaw, false, true))) { if (l.top - me.y > 1.4) twice = true; else l = null; } const on = !!l;
+  const kind = on ? twice ? 3 : l.climb ? 2 : 1 : 0; if (kind !== hopOn) { hopOn = kind; if (on) $('#hop').innerHTML = (twice ? '<kbd>Space</kbd><kbd>Space</kbd>' : '<kbd>Space</kbd>') + `<span>${l.climb ? 'Climb' : 'Vault'}</span>`; $('#hop').classList.toggle('on', on && (P[l.climb ? 'climbs' : 'vaults'] || 0) < 10); $('#t-jump').classList.toggle('hop', on); }
 }
 function control(dt) {
   const I = me.input, g = GUNS[gun(me).k], ads = me.aim > .4; let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + stick[1], s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + stick[0];
