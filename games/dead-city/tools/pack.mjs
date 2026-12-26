@@ -34,7 +34,7 @@ if (on('arms')) {
   for (const n of ['ghost', 'spectre', 'wraith', 'vex', 'brick', 'zero']) { const d = await io.read(find(`arms-${n}.glb`)); await pictures(d, 512, 84); await out(d, `arms/${n}.glb`); }
   for (const n of ['ar', 'smg', 'sniper', 'shotgun', 'pistol', 'gadget']) await out(await io.read(find(`anim-${n}.glb`)), `arms/anim-${n}.glb`);
 }
-if (on('nades')) for (const n of ['flash', 'frag']) { const d = await io.read(find(`gadget-${n}.glb`)); await pictures(d, 256); await out(d, `guns/${n}.glb`); }
+if (on('nades')) for (const n of ['flash', 'frag', 'smoke']) { const d = await io.read(find(`gadget-${n}.glb`)); await pictures(d, 256); await out(d, `guns/${n}.glb`); }
 const GUNS = { ar: 'ar-rifle-light', smg: 'smg-light', sniper: 'sniper-light', shotgun: 'shotgun-light', pistol: 'pistol-light' };
 if (on('guns')) for (const k in GUNS) { const d = await io.read(find(GUNS[k] + '.glb')); await pictures(d, 1024, 84); await out(d, `guns/${k}.glb`); }
 

@@ -1,6 +1,6 @@
 /* The other soldiers. They only use what a person could know: what they see, what they hear, where they were hit from. */
 import { GUNS, NADES } from './data.js';
-import { body, glare, gun, wrap } from './sim.js';
+import { body, glare, gun, hidden, wrap } from './sim.js';
 const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt, exp } = Math;
 /** how high to throw so that it comes down d metres away, h metres below the eye */
 function lob(h, d) { for (let a = -.3; a < .8; a += .04) { const v = sin(a + .12) * 14 + 1.5; if (cos(a + .12) * 14 * (v + sqrt(max(0, v * v + 28 * h))) / 14 >= d) return a; } return .8; }
@@ -18,7 +18,7 @@ export function think(M, p, dt) {
       if (q.team === p.team) continue; let k = B.know.get(q.id); if (!k) B.know.set(q.id, k = { id: q.id, see: false, notice: 0, x: q.x, y: q.y, z: q.z, t: -99, vx: 0, vz: 0 });
       if (!q.alive) { k.see = false; k.notice = 0; if (k.t > 0) k.t = -99; continue; }
       const b = body(q), dx = q.x - p.x, dz = q.z - p.z, d = hypot(dx, dz), off = abs(wrap(atan2(-dx, -dz) - p.yaw)); let vis = false;
-      if (white < .4 && (off < L.fov || d < 1.6)) vis = W.sees(p.x, ey, p.z, b.head[0], b.head[1], b.head[2]) || W.sees(p.x, ey, p.z, b.a[0], b.a[1] - .1, b.a[2]);
+      if (white < .4 && (off < L.fov || d < 1.6)) vis = (W.sees(p.x, ey, p.z, b.head[0], b.head[1], b.head[2]) || W.sees(p.x, ey, p.z, b.a[0], b.a[1] - .1, b.a[2])) && !hidden(M, p.x, ey, p.z, b.a[0], b.a[1], b.a[2]);
       if (vis) { const v = hypot(q.vx, q.vz), quick = (off < .5 ? 1 : .45) * (d < 8 ? 2.2 : d < 20 ? 1.3 : .8) * (v > 2 ? 1.3 : q.crouch ? .65 : 1) * (M.t - k.t < 3 ? 2 : 1); k.notice = min(1, k.notice + .1 / L.react * quick); } else k.notice = max(0, k.notice - .12);
       k.see = vis && k.notice >= 1; if (k.see) { k.x = q.x; k.y = q.y; k.z = q.z; k.vx = q.vx; k.vz = q.vz; k.t = M.t; const s = d + (q.id === B.seen ? -5 : 0) + (q.hp < 40 ? -3 : 0); if (s < bv) { bv = s; best = k; } }
     }
@@ -60,8 +60,8 @@ export function think(M, p, dt) {
       if (clear) look = [atan2(-(fresh.x - p.x), -(fresh.z - p.z)), atan2(fresh.y + 1.3 - ey, d)];
       if (hurt && B.mode !== 'cover' && B.lost > M.t - 1) hide(M, p, B, fresh);
       if (B.hold > M.t && B.mode !== 'cover') { go = false; I.crouch = d > 8 && M.rules !== 'dm'; I.aim = d > 8; }
-      const kind = p.nades.frag > 0 && d > 9.5 && (p.nades.flash < 1 || M.rand() < .55) ? 'frag' : 'flash';
-      if (p.nades[kind] > 0 && !p.act && white < .4 && d > 6 && d < 17 && B.lost > M.t - 3 && M.t > (B.nadeT || 0)) { B.nadeT = M.t + 5; if (M.rand() < .42 * L.burst && (kind === 'frag' ? [.3, .65] : [.3]).every(k => W.sees(p.x, ey, p.z, p.x + (fresh.x - p.x) * k, ey + 1, p.z + (fresh.z - p.z) * k))) { B.throwT = M.t + .45; B.kind = kind; B.lob = lob(ey - fresh.y, d * (kind === 'frag' ? .93 : .85)); } }
+      const kind = p.nades.smoke > 0 && d > 9 && (hurt || M.rand() < .3) ? 'smoke' : p.nades.frag > 0 && d > 9.5 && (p.nades.flash < 1 || M.rand() < .55) ? 'frag' : 'flash';
+      if (p.nades[kind] > 0 && !p.act && white < .4 && d > 6 && d < 17 && B.lost > M.t - 3 && M.t > (B.nadeT || 0)) { B.nadeT = M.t + 5; if ((M.rand() < .42 * L.burst || (hurt && kind === 'smoke')) && (kind === 'frag' ? [.3, .65] : [.3]).every(k => W.sees(p.x, ey, p.z, p.x + (fresh.x - p.x) * k, ey + 1, p.z + (fresh.z - p.z) * k))) { B.throwT = M.t + .45; B.kind = kind; B.lob = lob(ey - fresh.y, d * (kind === 'frag' ? .93 : kind === 'smoke' ? .55 : .85)); } }
       if (B.throwT > M.t) { look = [atan2(-(fresh.x - p.x), -(fresh.z - p.z)), B.lob]; go = false; if (B.throwT - M.t < .1) { I.nade = B.kind; B.throwT = 0; B.armT = M.t + .72; } }
       if (B.armT > M.t) { look = [atan2(-(fresh.x - p.x), -(fresh.z - p.z)), B.lob]; go = false; }
     }
@@ -72,7 +72,7 @@ export function think(M, p, dt) {
   for (const n of M.nades) {
     const d = hypot(n.x - p.x, (n.y - p.y) * .7, n.z - p.z); if (n.t > NADES[n.kind].fuse - L.react * .8 || n.by?.has(p.id)) continue;
     if (n.kind === 'frag') { if (d < (n.id === p.id ? 8 : 6.5)) { (n.by ||= new Set()).add(p.id); if (n.id === p.id || M.rand() < .5 + L.brave * .4) leave(M, p, B, n); } }
-    else if (n.id === p.id) { if (n.t < .55) { look = [atan2(n.x - p.x, n.z - p.z), 0]; B.gaze = 0; } }      // turns away from its own flash
+    else if (n.kind === 'flash' && n.id === p.id) { if (n.t < .55) { look = [atan2(n.x - p.x, n.z - p.z), 0]; B.gaze = 0; } }      // turns away from its own flash
   }
   if (B.mode === 'run') { if (M.t > B.until || (B.way && B.wi >= B.way.length - 1 && hypot(B.way.at(-1)[0] - p.x, B.way.at(-1)[2] - p.z) < .6)) { B.mode = 'go'; B.way = null; } else { go = true; I.crouch = I.aim = false; if (!T) look = null; } }
 

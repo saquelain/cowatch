@@ -27,9 +27,14 @@ free above and behind) carries you over it; everywhere else Space jumps. The bot
 Steps: a soldier's legs decide when a boot is heard. `GAIT` in `js/soldiers.js` holds the moment each foot lands in every clip, `feet()` calls
 `onStep`, and the camera and your arms swing with the same step. The boots (`assets/sounds/boot*.wav`, `plank*.wav`) are made by `tools/sound/boots.py`.
 
-Grenades (`NADES` in `js/data.js`): one frag and two flashes per life. A flash follows one rule for everybody, thrower, friend,
+Grenades (`NADES` in `js/data.js`): one frag, one smoke and two flashes per life. A flash follows one rule for everybody, thrower, friend,
 enemy and bot (`dazzle` in `js/sim.js`): on your screen it is plain white for 2 seconds and then fades; off the screen it is weaker
 the further it is outside the edge and the further away; behind a wall it does nothing. A frag hurts enemies and the thrower.
+Smoke is a heap of soft balls that stop at walls (`smoke()` in `js/sim.js`). `veil()` measures the smoke between two points; the bots' eyes, the
+enemy marker, the aim help, muzzle flashes and flash grenades all ask it, and `js/smoke.js` draws the same balls. Bullets go through smoke.
+`node tools/test/smoke.mjs` checks it, `node tools/test/stairs.mjs` checks that nobody sees or shoots through stairs.
+Windows that lead out of a small match (`window-A`, `window-B` in `town.json`) are boarded up by `boarded()` in `js/stage.js`.
+
 `node tools/test/nades.mjs` checks both, `node tools/throws.mjs` counts how the bots use them.
 
 `sim.js`, `bots.js` and `world.js` know nothing about the picture, so they can also run on a server.

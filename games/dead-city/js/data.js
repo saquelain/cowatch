@@ -15,10 +15,12 @@ export const PRIMARY = ['ar', 'smg', 'shotgun', 'sniper'];
 /* each: how many you get per life; fuse: seconds after it leaves the hand.
  * flash: full = seconds of plain white, fade = seconds until you see normally again. Seen on the screen: the whole time.
  * Off the screen: less, the further it is from the edge of the screen (nothing at `turn` radians) and from you (nothing at `far` metres).
- * frag: full damage up to near, none from far on. */
+ * frag: full damage up to near, none from far on.
+ * smoke: grow = seconds until the cloud is full, last = seconds it stays thick, fade = seconds until it is gone; hide = metres of smoke nobody can see through. */
 export const NADES = {
   flash: { name: 'Flash grenade', each: 2, fuse: 1.35, full: 2, fade: 1.1, turn: 2.6, far: 26 },
   frag: { name: 'Frag grenade', each: 1, fuse: 2.2, damage: 165, near: 1.6, far: 7.5 },
+  smoke: { name: 'Smoke grenade', each: 1, fuse: 1.3, grow: 1.5, last: 13, fade: 3.5, hide: 3 },
 };
 /* half of what a bot sees at once, sideways and up: the same as your screen */
 export const VIEW = [.94, .65];

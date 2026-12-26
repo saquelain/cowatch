@@ -9,13 +9,13 @@ export const rng = seed => { let s = seed >>> 0 || 1; return () => { s = s + 0x6
 
 /** players: [[{ who, gun, name, human }...], [...]]; side: which half of the town team 0 starts in */
 export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', players, seed = 1, side = 0 }) {
-  const rand = rng(seed), M = { world, size, rule: RULES[rules], rules, level: LEVELS[level], limit: RULES[rules].limit[size], rand, t: 0, clock: RULES[rules].time, phase: 'ready', wait: 3.2, round: 1, score: [0, 0], side, people: [], events: [], noises: [], flashes: [], nades: [], over: null, last: null };
+  const rand = rng(seed), M = { world, size, rule: RULES[rules], rules, level: LEVELS[level], limit: RULES[rules].limit[size], rand, t: 0, clock: RULES[rules].time, phase: 'ready', wait: 3.2, round: 1, score: [0, 0], side, people: [], events: [], noises: [], flashes: [], nades: [], clouds: [], over: null, last: null };
   const big = max(players[0].length, players[1].length);
   players.forEach((team, t) => team.forEach((p, i) => {
     const hp = Math.round(100 * (1 + (big / team.length - 1) * RULES[rules].tough));
     M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, primary: p.gun, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: false, hp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, foot: 0, safe: 0,
-      guns: [], cur: 0, nades: { flash: 0, frag: 0 }, kind: 'flash', view: VIEW, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
+      guns: [], cur: 0, nades: { flash: 0, frag: 0, smoke: 0 }, kind: 'flash', view: VIEW, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
   }));
   startRound(M); return M;
 }
@@ -30,7 +30,7 @@ function place(M, p, s) {
   equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id });
 }
 function startRound(M) {
-  M.phase = 'ready'; M.wait = M.round === 1 ? 3.2 : 2.6; M.clock = M.rule.time; M.nades.length = 0; M.noises.length = 0; M.quiet = 0;
+  M.phase = 'ready'; M.wait = M.round === 1 ? 3.2 : 2.6; M.clock = M.rule.time; M.nades.length = M.clouds.length = 0; M.noises.length = 0; M.quiet = 0;
   for (const p of M.people) { const s = M.world.mode.spawns[(p.team ^ M.side) ? 'B' : 'A']; place(M, p, s[p.slot % s.length]); p.safe = 0; }
   say(M, 'round', { n: M.round });
 }
@@ -197,9 +197,34 @@ function nades(M, dt) {
     const c = W.cast(n.x, n.y, n.z, n.vx / l, n.vy / l, n.vz / l, d + .05);
     if (c < d + .05) { const k = max(0, c - .05) / l; n.x += n.vx * k; n.y += n.vy * k; n.z += n.vz * k; const a = W.ray.box === -2 ? 1 : W.ray.axis, v = 'v' + 'xyz'[a]; if (l > 1.2) say(M, 'bounce', { x: n.x, y: n.y, z: n.z, loud: min(1, abs(n[v]) / 6) }); n[v] *= -.42; for (const q of ['vx', 'vy', 'vz']) if (q !== v) n[q] *= .72; if (a === 1 && abs(n.vy) < .6) n.vy = 0; }
     else { n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; } if (n.y < .06) { n.y = .06; if (n.vy < 0) n.vy *= -.4; }
-    if (n.t > 0) continue; M.nades.splice(i, 1); (n.kind === 'frag' ? blast : bang)(M, n);
+    if (n.t > 0 || (n.kind === 'smoke' && n.t > -2 && l > 2.5)) continue; M.nades.splice(i, 1); (n.kind === 'frag' ? blast : n.kind === 'smoke' ? smoke : bang)(M, n);   // a smoke can waits until it has come down
   }
+  const g = NADES.smoke; for (let i = M.clouds.length - 1; i >= 0; i--) if ((M.clouds[i].t += dt) > g.last + g.fade) M.clouds.splice(i, 1);
 }
+/** A smoke cloud is a heap of soft balls around the can. They stop at walls, floors and ceilings.
+ *  The same balls are drawn (js/smoke.js) and hide people (veil), so what you cannot see through, a bot cannot see through. */
+const HEAP = [[0, 1, 1.5], [0, 2.3, 1.3]]; for (const [n, r, y, s] of [[6, 1.8, 1, 1.45], [4, 1.4, 2.4, 1.2], [12, 3.7, 1, 1.45]]) for (let i = 0; i < n; i++) HEAP.push([r, y, s, (i + (n === 12 ? .5 : .2)) / n * 2 * PI]);
+const ROUND = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [.7, 0, .7], [-.7, 0, .7], [.7, 0, -.7], [-.7, 0, -.7], [0, 1, 0], [0, -1, 0]];
+function smoke(M, n) {
+  const W = M.world, balls = [], roof = W.cast(n.x, n.y + .1, n.z, 0, 1, 0, 4);
+  for (const [r, h, s, a = 0] of HEAP) {
+    const y = n.y + min(h, max(.25, roof - .5)), dx = sin(a), dz = cos(a), d = r ? min(r, W.cast(n.x, y, n.z, dx, 0, dz, r + 1) - .5) : 0; if (r && d < r * .3) continue;
+    const x = n.x + dx * d, z = n.z + dz * d; let q = s; for (const v of ROUND) q = min(q, W.cast(x, y, z, ...v, s) + .28); if (q > .4) balls.push([x, y, z, q]);
+  }
+  const c = { id: n.id, team: n.team, x: n.x, y: n.y, z: n.z, t: 0, balls }; M.clouds.push(c); say(M, 'smoke', { id: n.id, x: n.x, y: n.y, z: n.z, c });
+}
+/** how big and how thick a cloud is after t seconds */
+export const swell = t => 1 - (1 - min(1, t / NADES.smoke.grow)) ** 3, thick = t => min(1, t / .4) * min(1, max(0, 1 - (t - NADES.smoke.last) / NADES.smoke.fade));
+/** metres of smoke between two points (where balls overlap it counts double) */
+export function veil(M, ax, ay, az, bx, by, bz) {
+  let sum = 0; if (!M.clouds.length) return 0; let dx = bx - ax, dy = by - ay, dz = bz - az; const l = hypot(dx, dy, dz) || .001; dx /= l; dy /= l; dz /= l;
+  for (const c of M.clouds) {
+    const near = min(l, max(0, (c.x - ax) * dx + (c.y + 1.3 - ay) * dy + (c.z - az) * dz)); if (hypot(ax + dx * near - c.x, ay + dy * near - c.y - 1.3, az + dz * near - c.z) > 6.4) continue; const s = swell(c.t), k = thick(c.t);
+    for (const [x, y, z, r] of c.balls) { const px = c.x + (x - c.x) * s - ax, py = c.y + (y - c.y) * s - ay, pz = c.z + (z - c.z) * s - az, m = px * dx + py * dy + pz * dz, h2 = (r * s) ** 2 - (px * px + py * py + pz * pz - m * m); if (h2 <= 0) continue; const h = sqrt(h2); sum += max(0, min(l, m + h) - max(0, m - h)) * k; }
+  }
+  return sum;
+}
+export const hidden = (M, ...ab) => M.clouds.length > 0 && veil(M, ...ab) > NADES.smoke.hide;
 /** seconds of white still to come, as how white it is now: 0 to 1 */
 export const glare = p => { const k = min(1, p.blind / NADES.flash.fade); return k * k * (3 - 2 * k); };
 /** One rule for everybody: thrower, friend, enemy, bot. On your screen and not behind a wall: plain white for `full` seconds.
@@ -210,8 +235,9 @@ export function dazzle(M, p, x, y, z) {
   // where it is in this person's view: right, up and forward
   const sy = sin(p.yaw), cy = cos(p.yaw), sp = sin(p.pitch), cp = cos(p.pitch), right = dx * cy - dz * sy, flat = -dx * sy - dz * cy, front = flat * cp + dy * sp, up = dy * cp - flat * sp;
   const wide = atan2(.9, d), off = hypot(max(0, abs(atan2(right, front)) - p.view[0] - wide), max(0, abs(atan2(up, hypot(right, front))) - p.view[1] - wide));   // the burst itself is almost two metres wide
-  if (off < .03) return 1;
-  return max(0, 1 - off / g.turn) * max(0, 1 - max(0, d - 3) / (g.far - 3));
+  const clear = 1 - .7 * min(1, veil(M, x, y + .3, z, p.x, ey, p.z) / NADES.smoke.hide);   // behind smoke only a glow is left
+  if (off < .03) return clear;
+  return clear * max(0, 1 - off / g.turn) * max(0, 1 - max(0, d - 3) / (g.far - 3));
 }
 function bang(M, n) {
   const g = NADES.flash, by = M.people[n.id]; say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t });
