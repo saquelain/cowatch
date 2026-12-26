@@ -10,17 +10,17 @@ export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '
 /** the meeting point: small letters to one other browser */
 class Post {
   constructor(id, on) {
-    this.id = id; this.on = on; this.token = word(12); this.open = false; this.done = false; this.tries = 0; this.dial();
+    this.id = id; this.on = on; this.token = word(12); this.open = false; this.done = false; this.kept = []; this.tries = 0; this.dial();
     // a phone cuts the line when its owner goes to another app to send the code: back again, the game must be found at once
     this.look = () => { if (document.hidden || this.done || this.w.readyState < 2) return; clearTimeout(this.again); this.tries = 0; this.dial(); }; document.addEventListener('visibilitychange', this.look);
   }
   dial() {
     const q = new URLSearchParams({ key: SERVER.key, id: this.id, token: this.token, version: SERVER.version }), w = this.w = new WebSocket(`${SERVER.url}?${q}`);
-    w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { this.open = true; this.tries = 0; this.on.open?.(); } else if (m.type === 'ID-TAKEN') { this.close(); this.on.taken?.(); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') this.on.fail?.(); else this.on.letter?.(m); };
+    w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { this.open = true; this.tries = 0; for (const s of this.kept.splice(0)) w.send(s); this.on.open?.(); } else if (m.type === 'ID-TAKEN') { this.close(); this.on.taken?.(); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') this.on.fail?.(); else this.on.letter?.(m); };
     w.onclose = () => { if (w !== this.w) return; this.open = false; clearInterval(this.beat); if (this.done) return; if (++this.tries > 4) { this.on.fail?.(); this.tries = 4; } this.again = setTimeout(() => this.dial(), 800 * this.tries); };
     clearInterval(this.beat); this.beat = setInterval(() => { if (w.readyState === 1) w.send('{"type":"HEARTBEAT"}'); }, 5000);
   }
-  write(type, dst, payload) { if (this.w.readyState === 1) this.w.send(JSON.stringify({ type, dst, payload })); }
+  write(type, dst, payload) { const s = JSON.stringify({ type, dst, payload }); if (this.open && this.w.readyState === 1) this.w.send(s); else if (this.kept.length < 60) this.kept.push(s); }
   close() { this.done = true; document.removeEventListener('visibilitychange', this.look); clearTimeout(this.again); clearInterval(this.beat); try { this.w.close(); } catch {} }
 }
 /** one line to one other browser */
@@ -30,13 +30,15 @@ class Line {
     this.sure = c.createDataChannel('sure', { negotiated: true, id: 1 }); this.fast = c.createDataChannel('fast', { negotiated: true, id: 2, ordered: false, maxRetransmits: 0 });
     for (const d of [this.sure, this.fast]) d.onmessage = e => { if (typeof e.data !== 'string' || e.data.length > 60000) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') on.message(this, m); };
     this.sure.onopen = () => { this.up = true; clearTimeout(this.limit); on.up(this); }; this.sure.onclose = () => this.end();
-    c.onicecandidate = e => { if (e.candidate) post.write('CANDIDATE', id, { candidate: e.candidate.toJSON(), type: 'data', connectionId: this.name }); };
+    c.onicecandidate = e => { if (e.candidate?.candidate) post.write('CANDIDATE', id, { candidate: e.candidate.toJSON(), type: 'data', connectionId: this.name }); };
     c.onconnectionstatechange = () => { if (c.connectionState === 'failed') this.end(); else if (c.connectionState === 'disconnected') { clearTimeout(this.lost); this.lost = setTimeout(() => { if (c.connectionState !== 'connected') this.end(); }, 8000); } };
     this.limit = setTimeout(() => { if (!this.up) this.end(); }, 25000); if (call) this.call();
   }
-  async call() { try { await this.c.setLocalDescription(await this.c.createOffer()); this.post.write('OFFER', this.id, { sdp: this.c.localDescription.toJSON(), type: 'data', connectionId: this.name }); } catch (e) { console.warn(e); this.end(); } }
+  /** the server hangs up on a call that leaves out one of these words */
+  offer() { this.post.write('OFFER', this.id, { sdp: this.c.localDescription.toJSON(), type: 'data', connectionId: this.name, label: this.name, reliable: true, serialization: 'json' }); }
+  async call() { try { await this.c.setLocalDescription(await this.c.createOffer()); this.offer(); } catch (e) { console.warn(e); this.end(); } }
   /** the same call once more: perhaps the host was away for a moment */
-  again() { this.post.write('OFFER', this.id, { sdp: this.c.localDescription.toJSON(), type: 'data', connectionId: this.name }); }
+  again() { this.offer(); }
   async letter(m) {
     try {
       if (m.type === 'OFFER') { this.name = m.payload.connectionId; await this.c.setRemoteDescription(m.payload.sdp); await this.c.setLocalDescription(await this.c.createAnswer()); this.post.write('ANSWER', this.id, { sdp: this.c.localDescription.toJSON(), type: 'data', connectionId: this.name }); }
