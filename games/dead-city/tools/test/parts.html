@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>guns and parts</title><body style="margin:0;background:#777"><canvas id="c"></canvas>
+<script type="module">
+/* all guns with parts, without the map: fast pictures. window.pic(kind, kit, view) ; view: side, eye, hip, or [x,y,z,tx,ty,tz,fov] */
+import { THREE, load } from '../../js/stage.js'; import { clone } from '../../../shared/3d/vendor/utils/SkeletonUtils.js';
+const P = await import('../../js/parts.js').catch(e => (console.log('no parts yet', e.message), {}));
+const W = 960, H = 540, r = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = false;
+const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, W / H, .01, 60); s.background = new THREE.Color(.42, .4, .37);
+const sky = document.createElement('canvas'); sky.width = 256; sky.height = 128; const x = sky.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#7fa6d8'); g.addColorStop(.48, '#e8e2d4'); g.addColorStop(.52, '#9a7f5e'); g.addColorStop(1, '#4a3b2b'); x.fillStyle = g; x.fillRect(0, 0, 256, 128); x.fillStyle = '#fff8e0'; x.fillRect(60, 24, 14, 10); const t = new THREE.CanvasTexture(sky); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; s.environment = new THREE.PMREMGenerator(r).fromEquirectangular(t).texture; s.environmentIntensity = .9;
+const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(2, 3, 1); s.add(sun); let now;
+window.pic = async (k, kit = {}, view = 'side') => { const f = await load(`../../assets/guns/${k}.glb`); if (now) s.remove(now); now = clone(f.scene); now.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); s.add(now); const o = P.outfit?.(now, k, kit); now.updateMatrixWorld(true); const eye = now.getObjectByName('SightEye').getWorldPosition(new THREE.Vector3()), m = { sniper: .36, pistol: .06, smg: .1, shotgun: .2, ar: .14 }[k];
+  if (view === 'side') { cam.position.set(k === 'pistol' ? .5 : 1.15, .06, m); cam.lookAt(0, .02, m); cam.fov = 40; } else if (view === 'other') { cam.position.set(k === 'pistol' ? -.5 : -1.15, .2, m); cam.lookAt(0, .02, m); cam.fov = 40; } else if (view === 'eye') { cam.position.copy(eye); cam.position.y += o?.rise || 0; cam.lookAt(cam.position.x, cam.position.y, 5); cam.fov = 52; } else if (view === 'hip') { cam.position.set(.1, .24, -.28); cam.lookAt(.02, .06, .5); cam.fov = 58; } else { cam.position.fromArray(view); cam.lookAt(view[3], view[4], view[5]); cam.fov = view[6] || 40; }
+  cam.updateProjectionMatrix(); P.look?.(o, view === 'eye' ? 1 : 0); r.render(s, cam); return true; };
+window.ready = true;
+</script>

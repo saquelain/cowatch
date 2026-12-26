@@ -20,7 +20,7 @@
   <div class="tl"><div class="map"><canvas id="mm" width="360" height="228"></canvas></div><span id="place"></span></div>
   <div class="top"><div class="sc us"><b id="s0">0</b><i><em id="p0"></em></i></div><div class="mid"><b id="clock">5:00</b><span id="rule"></span></div><div class="sc them"><b id="s1">0</b><i><em id="p1"></em></i></div></div>
   <div class="tr"><button id="b-pause" aria-label="Pause"></button><div id="feed"></div></div>
-  <div id="medals"></div><div id="say"></div>
+  <div id="note"></div><div id="medals"></div><div id="say"></div>
   <div class="bl"><div class="hp"><b id="hp">100</b><i><em id="hpb"></em></i></div></div>
   <div class="br"><div class="fl" id="fl"></div><div class="am"><b id="am">30</b><span id="sp">120</span></div><div class="gn" id="gn"></div></div>
   <div id="board" class="hidden"></div>
@@ -29,14 +29,24 @@
 </section>
 
 <section id="menu" class="hidden">
-  <header><h1>Dead City</h1><div class="rk" id="rk"></div><div class="tools"><button id="b-sound" aria-label="Sound"></button><button id="b-set" aria-label="Settings"></button></div></header>
-  <div class="who"><h2 id="w-name"></h2><p id="w-role"></p></div>
+  <header><h1>Dead City</h1><div class="rk" id="rk"></div><div class="tools"><button id="b-day" aria-label="Challenges of the day"></button><button id="b-sound" aria-label="Sound"></button><button id="b-set" aria-label="Settings"></button></div></header>
+  <div class="today" id="m-day"></div><div class="who"><h2 id="w-name"></h2><p id="w-role"></p></div>
   <div class="pick">
     <div class="row"><h3>Soldier</h3><div id="m-who" class="faces"></div></div>
     <div class="row"><h3>Gun</h3><div id="m-gun" class="guns"></div></div>
     <div class="row maps"><h3>Map</h3><div id="m-map" class="places"></div></div>
     <div class="row match"><h3>Match</h3><div id="m-size" class="seg"></div><div id="m-rules" class="seg"></div><div id="m-level" class="seg"></div></div>
     <p id="m-text"></p><button id="b-go" class="go"></button>
+  </div>
+</section>
+
+<section id="bench" class="hidden">
+  <div class="pick">
+    <div class="bk"><button id="bn-back" class="plain"></button><h2>Gunsmith</h2></div>
+    <div id="bn-guns" class="guns five"></div>
+    <div id="bn-lv" class="lv"></div>
+    <div id="bn-slots" class="seg"></div><div id="bn-parts" class="parts"></div><p id="bn-text"></p>
+    <div id="bn-stats" class="stats"></div>
   </div>
 </section>
 

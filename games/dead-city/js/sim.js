@@ -13,7 +13,7 @@ export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', 
   const big = max(players[0].length, players[1].length);
   players.forEach((team, t) => team.forEach((p, i) => {
     const hp = Math.round(100 * (1 + (big / team.length - 1) * RULES[rules].tough));
-    M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, primary: p.gun, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
+    M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, primary: p.gun, kit: p.kit, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: false, hp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, foot: 0, safe: 0,
       guns: [], cur: 0, nades: { flash: 0, frag: 0, smoke: 0 }, kind: 'flash', view: VIEW, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
   }));
@@ -21,10 +21,12 @@ export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', 
 }
 export const blank = () => ({ f: 0, s: 0, yaw: 0, pitch: 0, jump: false, crouch: false, sprint: false, aim: false, fire: false, reload: false, swap: false, nade: false });
 export const gun = p => p.guns[p.cur];
+/** the numbers of the gun in the hands, parts included */
+export const nums = p => p.guns[p.cur].g;
 export const enemies = (M, p) => M.people.filter(q => q.team !== p.team && q.alive);
 const say = (M, type, o) => M.events.push({ type, ...o });
 
-function equip(p) { p.guns = [p.primary, 'pistol'].map(k => ({ k, mag: GUNS[k].mag, spare: GUNS[k].spare })); p.cur = 0; for (const k in NADES) p.nades[k] = NADES[k].each; }
+function equip(p) { p.guns = [p.primary, 'pistol'].map(k => { const g = p.kit?.[k] || GUNS[k]; return { k, g, mag: g.mag, spare: g.spare }; }); p.cur = 0; for (const k in NADES) p.nades[k] = NADES[k].each; }
 function place(M, p, s) {
   Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 });
   equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id });
@@ -77,7 +79,7 @@ function move(M, p, dt, I) {
   if (I.jump && p.ground && p.slide <= 0 && vault(M, p)) { I.jump = false; return; }
   // Space again in the air: hold on to what the hands reach, now or in the next moments of the jump
   if (p.ground) p.reach = 0; else if (I.jump && (p.human || p.bot.up > M.t)) p.reach = .6; if (p.reach > 0) { p.reach -= dt; if (vault(M, p, true)) { p.reach = 0; I.jump = false; return; } }
-  const W = M.world, g = GUNS[gun(p).k], l = max(1, hypot(I.f, I.s)), f = I.f / l, s = I.s / l, sn = sin(p.yaw), cs = cos(p.yaw);
+  const W = M.world, g = nums(p), l = max(1, hypot(I.f, I.s)), f = I.f / l, s = I.s / l, sn = sin(p.yaw), cs = cos(p.yaw);
   p.slideCd = max(0, p.slideCd - dt);
   const fast = hypot(p.vx, p.vz), wantSprint = I.sprint && I.f > .3 && !I.crouch && !I.aim && p.act !== 'reload' && !(I.fire && p.cool > 0);
   if (I.crouch && !p.crouch && p.ground && p.sprint && fast > 5.4 && p.slideCd <= 0) { p.slide = 1; p.slideCd = 1.7; p.vx *= 1.25; p.vz *= 1.25; say(M, 'slide', { id: p.id }); }
@@ -130,10 +132,10 @@ export function target(M, p, ox, oy, oz, dx, dy, dz, far, grow = 0) {
   }
   return best;
 }
-export const spread = p => { const g = GUNS[gun(p).k], v = hypot(p.vx, p.vz); return (g.hip + (g.aim - g.hip) * p.aim * p.aim) * (1 + (p.crouch && p.slide <= 0 ? -.25 : 0) + min(1, v / 5) * (g.scope ? 1.2 : .55) * (1 - p.aim * .45)) + (p.ground ? 0 : .03 + (g.scope ? .04 : 0)) + p.bloom * (1 - .55 * p.aim); };
+export const spread = p => { const g = nums(p), v = hypot(p.vx, p.vz); return (g.hip + (g.aim - g.hip) * p.aim * p.aim) * (1 + (p.crouch && p.slide <= 0 ? -.25 : 0) + min(1, v / 5) * (g.scope ? 1.2 : .55) * (1 - p.aim * .45)) + (p.ground ? 0 : .03 + (g.scope ? .04 : 0)) + p.bloom * (1 - .55 * p.aim); };
 
 function shoot(M, p) {
-  const G0 = gun(p), g = GUNS[G0.k], W = M.world, last = G0.mag === 1, sp = spread(p), oy = p.y + p.eye, yaw = p.yaw + p.kickY, pitch = p.pitch + p.kickP, ends = [], sum = new Map(); let head = null;
+  const G0 = gun(p), g = G0.g, W = M.world, last = G0.mag === 1, sp = spread(p), oy = p.y + p.eye, yaw = p.yaw + p.kickY, pitch = p.pitch + p.kickP, ends = [], sum = new Map(); let head = null;
   G0.mag--; p.cool = g.rate; p.safe = 0;
   for (let i = 0; i < (g.pellets || 1); i++) {
     const a = M.rand() * 2 * PI, r = g.pellets ? sp * sqrt((i + M.rand()) / g.pellets) : sp * sqrt(M.rand()), yy = yaw + cos(a) * r / max(.2, cos(pitch)), pp = pitch + sin(a) * r, dx = -sin(yy) * cos(pp), dy = sin(pp), dz = -cos(yy) * cos(pp);
@@ -142,7 +144,7 @@ function shoot(M, p) {
     if (h) { const k = d <= g.near ? 1 : d >= g.far ? g.least : 1 - (1 - g.least) * (d - g.near) / (g.far - g.near), dmg = g.damage * k * (h.part === 'head' ? g.head : h.part === 'legs' ? g.legs : 1); const e = sum.get(h.who) || { dmg: 0, head: false }; e.dmg += dmg; e.head ||= h.part === 'head'; sum.set(h.who, e); }
   }
   say(M, 'shot', { id: p.id, gun: G0.k, last, ends, aim: p.aim });
-  M.noises.push({ x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, r: 45, t: M.t });
+  M.noises.push({ x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, r: g.quiet || 45, t: M.t });
   const m = 1 - .3 * p.aim - (p.crouch ? .12 : 0); p.kickP += g.kick[0] * m * (.8 + M.rand() * .4); p.kickY += g.kick[1] * m * (M.rand() * 2 - 1) * 1.1; p.bloom = min(.03, p.bloom + g.bloom);
   for (const [q, e] of sum) hurt(M, q, p, e.dmg, e.head, G0.k);
 }
@@ -154,7 +156,7 @@ export function hurt(M, q, by, dmg, head, how) {
   q.alive = false; q.vault = null; q.hp = 0; q.deaths++; q.streak = 0; q.back = M.rule.respawn; q.sprint = false; q.aim = 0; q.act = ''; q.slide = 0;
   const e = { id: q.id, by: by ? by.id : -1, how, head, assist: [] };
   if (by) {
-    by.kills++; by.streak++; if (head) by.heads++; by.multi = M.t - by.multiT < 4 ? by.multi + 1 : 1; by.multiT = M.t; e.multi = by.multi; e.streak = by.streak; const G0 = by.guns[0]; G0.spare = min(GUNS[G0.k].spare, G0.spare + GUNS[G0.k].mag);
+    by.kills++; by.streak++; if (head) by.heads++; by.multi = M.t - by.multiT < 4 ? by.multi + 1 : 1; by.multiT = M.t; e.multi = by.multi; e.streak = by.streak; const G0 = by.guns[0]; G0.spare = min(G0.g.spare, G0.spare + G0.g.mag);
     for (const [id, d] of q.by) if (id !== by.id && d >= 30) { M.people[id].assists++; e.assist.push(id); }
     if (M.rules === 'dm') M.score[by.team]++;
   }
@@ -162,10 +164,10 @@ export function hurt(M, q, by, dmg, head, how) {
 }
 
 // ---- hands: shooting, reloading, changing guns, throwing ------------------------------------------
-const need = (p, g = gun(p)) => min(GUNS[g.k].mag - g.mag, g.spare);
+const need = (p, g = gun(p)) => min(g.g.mag - g.mag, g.spare);
 function hands(M, p, dt, I) {
   if (p.vault) { p.cool = max(0, p.cool - dt); p.aim = max(0, p.aim - dt * 8); p.trigger = I.fire; I.swap = I.nade = I.reload = false; return; }
-  const G0 = gun(p), g = GUNS[G0.k];
+  const G0 = gun(p), g = G0.g;
   p.cool = max(0, p.cool - dt); p.bloom *= exp(-dt * 7); const rc = exp(-dt * (p.cool > 0 && g.auto ? 2.6 : 9)); p.kickP *= rc; p.kickY *= rc;
   const canAim = I.aim && !p.sprint && p.act !== 'draw' && p.act !== 'put' && p.act !== 'nade' && p.act !== 'reload' && p.slide <= .35 && !(g.scope && p.cool > 0 && p.cool < g.rate - .3);
   p.aim = max(0, min(1, p.aim + (canAim ? dt : -dt * 1.2) / g.aimTime));
@@ -194,7 +196,7 @@ function hands(M, p, dt, I) {
   if (p.auto > 0 && (p.auto -= dt) <= 0 && !p.act && G0.mag === 0) startReload(M, p);
 }
 function startReload(M, p) {
-  const G0 = gun(p), g = GUNS[G0.k], empty = G0.mag === 0; if (need(p) <= 0) return; p.auto = 0;
+  const G0 = gun(p), g = G0.g, empty = G0.mag === 0; if (need(p) <= 0) return; p.auto = 0;
   if (g.shell) { p.act = 'shells'; p.stage = 0; p.open = empty; p.stopping = false; p.busy = .35; say(M, 'reload', { id: p.id, shells: true, empty }); return; }
   p.act = 'reload'; p.busy = empty ? g.reloadEmpty : g.reload; say(M, 'reload', { id: p.id, empty });
 }

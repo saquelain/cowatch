@@ -17,6 +17,8 @@ Build it: `python3 tools/build.py dead-city`.
 | `js/stage.js` | three.js scene: town with baked light, sun, shadows, camera |
 | `js/soldiers.js` | the six soldiers and their movements |
 | `js/hands.js` | your own arms and gun |
+| `js/career.js` | what stays between matches: gun levels, unlocks, challenges of the day (no graphics) |
+| `js/parts.js` | sights, muzzles, lasers, magazines and paints, made from simple shapes; `outfit()` puts them on a gun |
 | `js/fx.js`, `js/sound.js` | flashes, tracers, dust, holes, shells; sounds placed in the town |
 | `js/hud.js`, `js/main.js` | everything flat on the screen; menu, controls, settings, saves, the loop |
 
@@ -40,6 +42,12 @@ the further it is outside the edge and the further away; behind a wall it does n
 Smoke is a heap of soft balls that stop at walls (`smoke()` in `js/sim.js`). `veil()` measures the smoke between two points; the bots' eyes, the
 enemy marker, the aim help, muzzle flashes and flash grenades all ask it, and `js/smoke.js` draws the same balls. Bullets go through smoke.
 `node tools/test/smoke.mjs` checks it, `node tools/test/stairs.mjs` checks that nobody sees or shoots through stairs.
+Unlocks (`js/data.js`, bottom): ranks open guns, soldiers and five paints (`RANK_GIFTS`); every gun has ten levels of its own (`GUN_POINTS`,
+`TRACK`: 10 points a kill, 15 a headshot) that bring parts and paints. `tuned(k, kit)` returns the numbers of a gun with its parts on; only the
+player has a kit, bots use plain guns. Each day brings an easy, a middle and a hard challenge (`CHALLENGES`), picked from the date and never
+for a gun you do not have. Points for guns and challenges are paid at once, rank points for the match at its end. `node tools/test/career.mjs`
+checks all of it, `quiet.mjs` the silencer, `node open.js reward.js` and `gunsmith.js` the screens, `parts.js` draws guns with any parts.
+
 Windows that lead out of a small match (`window-A`, `window-B` in `town.json`) are boarded up by `boarded()` in `js/stage.js`.
 
 `node tools/test/nades.mjs` checks both, `node tools/throws.mjs` counts how the bots use them.

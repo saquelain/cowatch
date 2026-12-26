@@ -8,18 +8,21 @@ import * as Smoke from './smoke.js';
 import * as Sound from './sound.js';
 import * as Hud from './hud.js';
 import { icon } from './icons.js';
-import { GUNS, LEVELS, PRIMARY, MAPS, RULES, SIZES, SOLDIERS, SQUADS, rank, ruleText } from './data.js';
+import { CHALLENGES, GUNS, LEVELS, PAINTS, PARTS, PLAIN, PRIMARY, MAPS, PRIZE, RANKS, RANK_GIFTS, RULES, SIZES, SLOTS, SOLDIERS, SQUADS, rank, ruleText, tuned } from './data.js';
+import * as Career from './career.js';
+import { outfit, swatch } from './parts.js';
+import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
 import { makeWorld } from './world.js';
-import { EYE, glare, gun, hidden, newMatch, points, step, target, wrap } from './sim.js';
+import { EYE, glare, gun, hidden, newMatch, nums, points, step, target, wrap } from './sim.js';
 const { abs, atan2, cos, exp, floor, hypot, max, min, PI, random, round, sin, tan } = Math, { $, $$ } = Kit, KEY = 'dead-city-1', v = new THREE.Vector3(), w = new THREE.Vector3(), clamp = (x, a, b) => max(a, min(b, x));
-const FRESH = { who: 'ghost', gun: 'ar', size: '3v3', map: 'city', rules: 'dm', level: 'easy', xp: 0, played: 0, won: 0, kills: 0, deaths: 0, heads: 0, best: 0, side: 0, sens: 1, aimSens: .8, vol: .8, sound: true, music: true, fov: 75, quality: 'auto', invert: false, holdAim: true, holdDuck: true, autoFire: true, edges: true, told: 0 };
+const FRESH = { who: 'ghost', gun: 'ar', size: '3v3', map: 'city', rules: 'dm', level: 'easy', xp: 0, played: 0, won: 0, kills: 0, deaths: 0, heads: 0, best: 0, side: 0, sens: 1, aimSens: .8, vol: .8, sound: true, music: true, fov: 75, quality: 'auto', invert: false, holdAim: true, holdDuck: true, autoFire: true, edges: true, told: 0, guns: {}, day: null, fresh: [] };
 let P, mode = 'load', M = null, me = null, worlds = {}, crew = [], hands, model = null, modelKey = '', ready = null, K = {}, look = [0, 0], free = false, edge = 0, stick = [0, 0], pads = {}, lens = 75, bobT = 0, tilt = 0, shake = 0, deathT = 0, killer = null, watchI = 0, aimed = null, seen = new Map(), slow = 0, board = false, prevAim = 0, busyMenu = 0, assist = 0;
 
 // ---------------------------------------------------------------- the soldier in the menu
 const SPOT = { ...MAPS.city.spot };
 async function dressModel() {
-  const key = P.who + P.gun; if (key === modelKey) return; modelKey = key; const id = ++busyMenu, who = P.who, k = P.gun; const file = await loadSoldier(who); if (id !== busyMenu) return;
-  let s = model; if (!s || s.who !== who) { s = new Soldier(file, who, { fine: true }); s.root.visible = false; } await s.arm(k); if (id !== busyMenu) { if (s !== model) s.dispose(); return; } if (model && model !== s) model.dispose(); model = s; s.hold(k); s.root.visible = mode === 'menu'; s.reset();
+  const key = P.who + P.gun + JSON.stringify(P.guns[P.gun], (k, x) => k === 'xp' ? undefined : x); if (key === modelKey) return; modelKey = key; const id = ++busyMenu, who = P.who, k = P.gun; const file = await loadSoldier(who); if (id !== busyMenu) return;
+  let s = model; if (!s || s.who !== who) { s = new Soldier(file, who, { fine: true }); s.root.visible = false; } await s.outfit(k, P.guns[k]); if (id !== busyMenu) { if (s !== model) s.dispose(); return; } if (model && model !== s) model.dispose(); model = s; s.hold(k); s.root.visible = mode === 'menu'; s.reset();
 }
 const still = { x: SPOT.x, y: 0, z: SPOT.z, vx: 0, vz: 0, yaw: SPOT.yaw, pitch: 0, ground: true, aim: 0, step: 0, slide: 0 }; let turnBy = 0, menuT = 0;
 function menuFrame(dt) {
@@ -30,15 +33,65 @@ function menuFrame(dt) {
 }
 
 // ---------------------------------------------------------------- menu
-const chips = (el, list, now, set) => { el.innerHTML = list.map(([k, html]) => `<button data-k="${k}" aria-pressed="${k === now}">${html}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (!b) return; Synth.play('ui'); set(b.dataset.k); drawMenu(); Kit.save(); }; };
+const chips = (el, list, now, set, after = drawMenu) => { el.innerHTML = list.map(([k, html]) => `<button data-k="${k}" aria-pressed="${k === now}">${html}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (!b) return; Synth.play('ui'); set(b.dataset.k); after(); Kit.save(); }; };
+const thing = id => SOLDIERS[id]?.name || GUNS[id]?.name || (PAINTS[id] ? PAINTS[id] + ' paint' : PARTS[id]?.name), list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const lockOn = (id, html) => { const open = Career.has(P, id), r = RANK_GIFTS.findIndex(g => g.includes(id)); return [id, html + (open ? P.fresh.includes(id) ? '<u class="new"></u>' : '' : `<em class="lk">${icon('lock')}${RANKS[r][1]}</em>`)]; };
+/** a tap on something locked says when it opens */
+const mine = (id, set) => { P.fresh = P.fresh.filter(x => x !== id); if (Career.has(P, id)) return set(); const r = RANK_GIFTS.findIndex(g => g.includes(id)); Kit.toast(icon('lock'), `${thing(id)} opens at the rank ${RANKS[r][1]}`, `${RANKS[r][0] - P.xp} points to go. Every match and every challenge brings points.`); };
 function drawMenu() {
-  chips($('#m-who'), Object.keys(SOLDIERS).map(k => [k, Hud.face(k) + `<span>${SOLDIERS[k].name}</span>`]), P.who, k => { P.who = k; turnBy = 0; dressModel(); });
-  chips($('#m-gun'), PRIMARY.map(k => [k, Hud.gunPic(k) + `<span>${GUNS[k].name}</span>`]), P.gun, k => { P.gun = k; dressModel(); });
+  chips($('#m-who'), Object.keys(SOLDIERS).map(k => lockOn(k, Hud.face(k) + `<span>${SOLDIERS[k].name}</span>`)), P.who, k => mine(k, () => { P.who = k; turnBy = 0; dressModel(); }));
+  chips($('#m-gun'), [...PRIMARY.map(k => lockOn(k, Hud.gunPic(k) + `<span>${GUNS[k].name.replace(/ (.*)/, '<s> $1</s>')}</span>`)), ['bench', icon('wrench') + `<span>Upgrade</span>${P.fresh.some(f => f.includes(':')) ? '<u class="new"></u>' : ''}`]], P.gun, k => k === 'bench' ? setTimeout(() => openBench(P.gun)) : mine(k, () => { P.gun = k; dressModel(); }));
   chips($('#m-map'), Object.keys(MAPS).map(k => [k, `<img src="${MAPS[k].dir}thumb.webp" alt=""><span>${MAPS[k].name}</span>`]), P.map, k => { P.map = k; pickMap(); });
   chips($('#m-size'), Object.keys(SIZES).map(k => [k, k]), P.size, k => P.size = k); chips($('#m-rules'), Object.keys(RULES).map(k => [k, ruleText(k, P.map).name]), P.rules, k => P.rules = k); chips($('#m-level'), Object.keys(LEVELS).map(k => [k, LEVELS[k].name]), P.level, k => P.level = k);
   $('#w-name').textContent = SOLDIERS[P.who].name; $('#w-role').textContent = `${SQUADS[SOLDIERS[P.who].squad].name} squad. ${SOLDIERS[P.who].role}.`; $('#m-text').textContent = `${SIZES[P.size].text} ${ruleText(P.rules, P.map).text}${P.size === '2v3' && P.rules === 'hold' ? ' For you it counts double.' : ''}`;
-  const r = rank(P.xp); $('#rk').innerHTML = `${r.name}<i><em style="width:${r.part * 100}%"></em></i><span>${r.next ? `${r.left} points to ${r.next}` : 'Highest rank'}</span>`; $('#b-sound').innerHTML = icon(P.sound ? 'volume-2' : 'volume-x'); $('#b-set').innerHTML = icon('settings-2');
+  const r = rank(P.xp); $('#rk').innerHTML = `${r.name}<i><em style="width:${r.part * 100}%"></em></i><span>${r.next ? `${r.left} points to ${r.next}.<br> It opens ${list(RANK_GIFTS[r.i + 1].map(thing))}` : 'Highest rank'}</span>`; $('#b-sound').innerHTML = icon(P.sound ? 'volume-2' : 'volume-x'); $('#b-set').innerHTML = icon('settings-2');
+  $('#b-day').innerHTML = `${icon('calendar-check')}<span>${Career.doneToday(P)}/3</span>`; $('#m-day').innerHTML = dayHtml();
 }
+
+// ---------------------------------------------------------------- challenges of the day
+const dayRows = () => P.day.list.map(([id, n]) => { const C = CHALLENGES[id], ok = n >= C.n; return `<li class="${ok ? 'ok' : ''}"><span>${C.text}</span><b>${ok ? icon('check') : `${n}/${C.n}`}</b><i><em style="width:${n / C.n * 100}%"></em></i><small>+${PRIZE[C.t]} points</small></li>`; }).join('');
+const dayLeft = () => { const d = new Date(), e = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), h = Math.ceil((e - d) / 36e5); return h > 1 ? `New ones in ${h} hours` : 'New ones within the hour'; };
+const dayHtml = () => `<h3>Challenges today</h3><ul>${dayRows()}</ul><p>${P.day.all ? 'All three done, +' + PRIZE.all + ' extra points.' : `All three together bring ${PRIZE.all} extra points.`} ${dayLeft()}.</p>`;
+/** something happened in the match that a challenge may count */
+function did(what, gun = null, n = 1) {
+  for (const { id, prize } of Career.count(P, what, gun, n)) { const got = Career.promote(P, prize); run.prize += prize; run.got.push(...got.map(id => ({ id }))); Hud.note('calendar-check', id === 'all' ? 'All three challenges done' : 'Challenge done', `${id === 'all' ? 'Come back tomorrow for new ones' : CHALLENGES[id].text}, +${prize} points`); Sound.sting(true); Kit.save(); }
+}
+/** points for the gun that did it */
+function trainGun(k, n) { if (!P.guns[k]) return; for (const g of Career.feed(P, k, n)) { run.got.push(g); Hud.note('wrench', `${GUNS[k].name}: level ${g.level}`, `${thing(g.id)} unlocked`); } }
+let run = { prize: 0, got: [], xp: 0, guns: {}, slideT: -9 };
+
+// ---------------------------------------------------------------- the gunsmith: parts and paint for each gun
+const B = { k: 'ar', slot: 'sight', test: null, group: new THREE.Group(), gun: {}, t: 0, turn: 0, tip: 0, to: 0 }; scene.add(B.group); B.group.visible = false; B.group.rotation.order = 'XYZ';
+const LONG = { ar: [.9, .13, .02], smg: [.72, .09, .02], shotgun: [1.05, .19, .02], sniper: [1.25, .3, .03], pistol: [.34, .06, .0] }, FACE = { sight: .34, muzzle: -.62, mag: .1, side: PI - .45, paint: 0 };
+const partName = (k, slot, id) => id === 'std' ? (slot === 'sight' ? PLAIN.sight[k] : PLAIN[slot]) : slot === 'paint' ? PAINTS[id] : PARTS[id].name;
+async function openBench(k) { mode = 'bench'; show('bench'); B.t = 0; B.turn = 0; B.tip = 0; $('#bn-back').innerHTML = icon('arrow-left') + 'Back'; await pickGun(k); }
+function closeBench() { B.group.visible = false; menu(); }
+async function pickGun(k) {
+  B.k = k; B.test = null; if (!Career.choices(k, B.slot).length) B.slot = 'sight'; drawBench(); const f = await load(`assets/guns/${k}.glb`); if (!B.gun[k]) { const g = B.gun[k] = clone(f.scene); g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.frustumCulled = false; if (/^(Round|EmptyCase|HandShell|EmptyShell|TubeShell)$/.test(o.name)) o.visible = false; } }); } if (B.k !== k || mode !== 'bench') return;
+  B.group.clear(); B.group.add(B.gun[k]); B.group.visible = true; B.gun[k].position.set(0, -LONG[k][2] - .03, -LONG[k][1]); dressBench();
+}
+const kitNow = () => ({ ...P.guns[B.k], ...B.test && { [B.slot]: B.test } });
+const dressBench = () => { if (B.gun[B.k]) outfit(B.gun[B.k], B.k, kitNow()); };
+function drawBench() {
+  const k = B.k, G = P.guns[k], L = Career.level(G.xp), next = Career.upcoming(P, k), isNew = (g, id) => P.fresh.includes(g + ':' + id), slotNew = s => Career.choices(k, s).some(id => isNew(k, id));
+  // looked at: no longer new
+  const newHere = new Set(Career.choices(k, B.slot).filter(id => isNew(k, id))); P.fresh = P.fresh.filter(f => !(f.startsWith(k + ':') && newHere.has(f.split(':')[1])));
+  chips($('#bn-guns'), Object.keys(GUNS).map(g => [g, Hud.gunPic(g) + `<span>${GUNS[g].name.split(' ')[0]}</span>${P.fresh.some(f => f.startsWith(g + ':')) ? '<u class="new"></u>' : ''}`]), k, g => pickGun(g), drawBench);
+  $('#bn-lv').innerHTML = `<b>${GUNS[k].name}</b><span>Level ${L.l}</span><i><em style="width:${L.part * 100}%"></em></i><small>${next ? `${L.need - L.have} more points: level ${next[1]} opens ${thing(next[0])}` : 'Highest level'}${Career.has(P, k) || k === 'pistol' ? '' : `. The gun itself opens at the rank ${RANKS[RANK_GIFTS.findIndex(g => g.includes(k))][1]}`}</small>`;
+  chips($('#bn-slots'), Object.keys(SLOTS).filter(s => Career.choices(k, s).length > 1).map(s => [s, SLOTS[s] + (s !== B.slot && slotNew(s) ? '<u class="new"></u>' : '')]), B.slot, s => { B.slot = s; B.test = null; B.turn = 0; B.tip = 0; dressBench(); }, drawBench);
+  const now = B.test || G[B.slot]; chips($('#bn-parts'), Career.choices(k, B.slot).map(id => { const n = Career.needs(P, k, id); return [id, `${B.slot === 'paint' ? `<i style="background:${swatch(id)}"></i>` : ''}<span>${partName(k, B.slot, id)}</span>${n ? `<em class="lk">${icon('lock')}${n}</em>` : id === G[B.slot] ? `<em>${icon('check')}On</em>` : newHere.has(id) ? '<em class="nw">New</em>' : '<em>Yours</em>'}`]; }), now, id => { if (Career.needs(P, k, id)) B.test = id; else { B.test = null; G[B.slot] = id; } dressBench(); }, drawBench); $('#bn-parts').classList.toggle('paints', B.slot === 'paint');
+  const need = B.test && Career.needs(P, k, B.test), part = PARTS[now]; $('#bn-text').innerHTML = `${need ? `<b>${/^Level/.test(need) ? `Opens at level ${need.slice(6)} of this gun` : `Opens at the rank ${need}`}.</b> ` : ''}${part ? part.text : B.slot === 'paint' ? 'Paint changes only the look.' : 'As it came from the factory.'}`;
+  const a = tuned(k), b = tuned(k, kitNow()), one = x => max(.03, min(1, x)), S = { Damage: g => Math.sqrt(g.damage * (g.pellets || 1) / 160), Range: g => g.far / 100, 'Rate of fire': g => Math.sqrt(1 / g.rate / 15), Steady: g => Math.pow(.0062 / g.kick[0], .4), 'Hip fire': g => Math.sqrt(.011 / g.hip), 'Aim speed': g => .11 / g.aimTime, Rounds: g => Math.sqrt(g.mag / 45), Reload: g => 1.3 / (g.reload || g.shell * 4) };
+  $('#bn-stats').innerHTML = Object.entries(S).map(([n, f]) => { const x = one(f(a)), y = one(f(b)), up = y > x + .004, dn = y < x - .004; return `<span>${n}</span><i><em style="width:${min(x, y) * 100}%"></em>${up || dn ? `<u class="${up ? 'up' : 'dn'}" style="left:${min(x, y) * 100}%;width:${abs(y - x) * 100}%"></u>` : ''}</i>`; }).join('');
+}
+function benchFrame(dt) {
+  B.t += dt; const tall = innerWidth < innerHeight, asp = innerWidth / innerHeight, [len, , ] = LONG[B.k], a = SPOT.yaw + PI + .32, F = tall ? 34 : 30, wide = 2 * tan(F * PI / 360) * asp, d = min(len * (tall ? 1.15 : 1.0) / (wide * (tall ? .86 : .46)), 3.2), fx = -sin(a), fz = -cos(a), rx = -fz, rz = fx, side = tall ? 0 : d * wide * .235, up = tall ? d * 2 * tan(F * PI / 360) * .27 : d * .015, y = 1.32;
+  camera.position.set(SPOT.x - fx * d - rx * side, y - up, SPOT.z - fz * d - rz * side); camera.lookAt(v.set(SPOT.x - rx * side, y - up, SPOT.z - rz * side)); Stage.lens(F);
+  B.to += ((B.slot === 'side' && B.k === 'sniper' ? -.3 : FACE[B.slot] || 0) + B.turn + sin(B.t * .5) * .12 - B.to) * (1 - exp(-dt * 7)); B.lean = (B.lean || 0) + (B.tip - .12 - (B.lean || 0)) * (1 - exp(-dt * 9)); B.group.position.set(SPOT.x, y, SPOT.z);
+  // the left side of the gun looks at the camera; dragging turns it round, up and down tips it
+  B.group.quaternion.setFromAxisAngle(v.set(rx, 0, rz), -B.lean).multiply(q0.setFromAxisAngle(w.set(0, 1, 0), a - PI / 2 + PI + B.to));
+}
+const q0 = new THREE.Quaternion();
 const stand = () => { Object.assign(SPOT, MAPS[P.map].spot); still.x = SPOT.x; still.z = SPOT.z; still.yaw = SPOT.yaw; };
 /** takes the other map in; the menu waits with the old picture until it is there */
 let moveOn = null;
@@ -46,8 +99,8 @@ async function changeMap(k) { await Stage.loadMap(MAPS[k]); worlds = {}; stand()
 async function pickMap() {
   if (moveOn) return; const b = $('#b-go'); try { while (Stage.town.map !== MAPS[P.map]) { const k = P.map; b.disabled = true; b.textContent = `Loading ${MAPS[k].name}`; Stage.progress.on = q => { b.textContent = `Loading ${MAPS[k].name} ${floor(q * 100)}%`; }; await (moveOn = changeMap(k)); drawMenu(); } } catch (e) { console.error(e); P.map = Object.keys(MAPS).find(k => MAPS[k] === Stage.town.map); drawMenu(); Kit.toast(icon('x'), 'The map could not be loaded', 'Check your connection and try again.'); } moveOn = null; Stage.progress.on = null; b.disabled = false; goLabel();
 }
-function menu() { mode = 'menu'; clearCrew(); Stage.setGates([]); show('menu'); drawMenu(); dressModel(); Sound.tune('menu'); Sound.scenery(false); Platform.gameplayStop(); if (document.pointerLockElement) document.exitPointerLock(); }
-const show = id => { for (const s of ['hud', 'menu', 'end']) $('#' + s).classList.toggle('hidden', s !== id); $('#look').classList.toggle('hidden', id !== 'hud'); $('#pads').classList.toggle('hidden', !touch); if (id !== 'hud') { $('#vig').style.opacity = $('#white').style.opacity = 0; $('#scope').classList.add('hidden'); } if (model) model.root.visible = id === 'menu'; };
+function menu() { mode = 'menu'; Career.newDay(P); B.group.visible = false; clearCrew(); Stage.setGates([]); show('menu'); drawMenu(); dressModel(); Sound.tune('menu'); Sound.scenery(false); Platform.gameplayStop(); if (document.pointerLockElement) document.exitPointerLock(); }
+const show = id => { for (const s of ['hud', 'menu', 'bench', 'end']) $('#' + s).classList.toggle('hidden', s !== id); $('#look').classList.toggle('hidden', id !== 'hud'); $('#pads').classList.toggle('hidden', !touch); if (id !== 'hud') { $('#vig').style.opacity = $('#white').style.opacity = 0; $('#scope').classList.add('hidden'); } if (model) model.root.visible = id === 'menu'; };
 
 // ---------------------------------------------------------------- match
 const clearCrew = () => { crew.forEach(s => s.dispose()); crew = []; Fx.clear(); Smoke.update(null); };
@@ -57,23 +110,30 @@ async function play() {
 const goLabel = () => $('#b-go').innerHTML = `${icon('play')}Play`;
 async function build() {
   const S = SIZES[P.size], mine = SOLDIERS[P.who].squad, other = mine === 'night' ? 'iron' : 'night', shuffle = a => a.map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : SOLDIERS[w].gun, human: !t && !i }); if (Stage.town.map !== MAPS[P.map]) await changeMap(P.map);
+  const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : SOLDIERS[w].gun, human: !t && !i, kit: !t && !i ? { [P.gun]: tuned(P.gun, P.guns[P.gun]), pistol: tuned('pistol', P.guns.pistol) } : null }); if (Stage.town.map !== MAPS[P.map]) await changeMap(P.map);
   const W = worlds[P.map + S.map] ||= makeWorld(town.data, S.map); P.side ^= 1; M = newMatch(W, { size: P.size, rules: P.rules, level: P.level, side: P.side, seed: random() * 1e9 | 0, players: [A.map((w, i) => man(w, i, 0)), B.map((w, i) => man(w, i, 1))] }); me = M.people[0]; M.rule = { ...M.rule, ...ruleText(P.rules, P.map) };
-  clearCrew(); for (const p of M.people) { const s = new Soldier(await loadSoldier(p.who), p.who, { rim: !P.edges ? null : p.team ? new THREE.Color(.7, .13, .04) : new THREE.Color(.03, .11, .24) }); await s.arm(p.primary); await s.arm('pistol'); s.onStep = foot => boot(p, foot); crew.push(s); }
-  await hands.dress(P.who, [P.gun, 'pistol']); crew[0].ghost(true); Stage.setGates(W.mode.gatesClosed);
+  clearCrew(); for (const p of M.people) { const s = new Soldier(await loadSoldier(p.who), p.who, { rim: !P.edges ? null : p.team ? new THREE.Color(.7, .13, .04) : new THREE.Color(.03, .11, .24) }); if (p === me) for (const k of [P.gun, 'pistol']) { await s.arm(k, true); await s.outfit(k, P.guns[k]); } else { await s.arm(p.primary); await s.arm('pistol'); } s.onStep = foot => boot(p, foot); crew.push(s); }
+  await hands.dress(P.who, [P.gun, 'pistol'], P.guns); crew[0].ghost(true); Stage.setGates(W.mode.gatesClosed);
 }
 function start() {
-  mode = 'play'; seen.clear(); show('hud'); Hud.begin(M, me); Hud.dead(''); K = {}; killer = null; aimed = null; lens = P.fov; look = [0, 0]; edge = 0; calm = performance.now() + 250; Sound.tune('off'); Sound.scenery(true); Platform.gameplayStart(); board = false; Hud.board(false); hands.take(P.gun); lock();
+  mode = 'play'; Career.newDay(P); run = { prize: 0, got: [], xp: P.xp, guns: Object.fromEntries([P.gun, 'pistol'].map(k => [k, P.guns[k].xp])), slideT: -9 }; seen.clear(); show('hud'); Hud.begin(M, me); Hud.dead(''); K = {}; killer = null; aimed = null; lens = P.fov; look = [0, 0]; edge = 0; calm = performance.now() + 250; Sound.tune('off'); Sound.scenery(true); Platform.gameplayStart(); board = false; Hud.board(false); hands.take(P.gun); lock();
   if (P.told >= 4 && !P.smoked) { P.smoked = 1; Hud.tip(touch ? 'New: the cloud button throws a smoke grenade. Nobody sees through it.' : 'New: <kbd>E</kbd> throws a smoke grenade. Nobody sees through it.', 7); }
   if (P.told < 4) { if (++P.told > 2) P.smoked = 1; Hud.tip(P.told > 2 ? (touch ? 'Three grenades: the bomb hurts, the sun blinds, the cloud hides you. A flash on the screen blinds you too, so look away.' : '<kbd>G</kbd> frag grenade, <kbd>F</kbd> flash grenade, <kbd>E</kbd> smoke grenade. A flash on your screen blinds you too, so look away.') : touch ? 'Left thumb walks, right thumb looks. Push the stick to the edge to sprint.' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Shift</kbd> sprint, right mouse button aims, <kbd>C</kbd> while sprinting slides, <kbd>Space</kbd> vaults a window or climbs a crate', 9); }
 }
 function finish() {
-  mode = 'end'; if (document.pointerLockElement) document.exitPointerLock(); Platform.gameplayStop(); const won = M.over === me.team, draw = M.over === 2, pts = points(M, me), before = rank(P.xp); P.xp += pts; P.played++; if (won) P.won++; P.kills += me.kills; P.deaths += me.deaths; P.heads += me.heads; P.best = max(P.best, me.kills); const after = rank(P.xp); if (won) Platform.happytime(); Kit.save(); show('end'); Sound.sting(won);
-  $('#e-body').innerHTML = `<div class="res"><h2 class="${won ? 'us' : draw ? '' : 'them'}">${won ? 'You won' : draw ? 'Draw' : 'You lost'}</h2><span><b class="us">${floor(M.score[me.team])}</b> : <b class="them">${floor(M.score[1 - me.team])}</b></span></div>${Hud.table(M, me)}<div class="xp"><b>+${pts}</b><i><em style="width:${(after.i > before.i ? 0 : before.part) * 100}%"></em></i>${after.i > before.i ? `New rank: ${after.name}` : after.name}</div><div class="btns"><button class="go" id="e-again">${icon('rotate-cw')}Play again</button><button class="plain" id="e-menu">${icon('house')}Menu</button></div>`;
-  requestAnimationFrame(() => requestAnimationFrame(() => { const x = $('.xp em'); if (x) x.style.width = after.part * 100 + '%'; })); $('#e-again').onclick = () => { Synth.play('ui'); Platform.midgame().then(play); }; $('#e-menu').onclick = () => { Synth.play('ui'); Platform.midgame().then(menu); };
+  mode = 'end'; if (document.pointerLockElement) document.exitPointerLock(); Platform.gameplayStop(); const won = M.over === me.team, draw = M.over === 2, before = rank(run.xp), base = points(M, me); trainGun(P.gun, won ? 25 : 12); did('match'); if (won) { did('win'); did('win:' + P.map); did('win:' + P.rules); did('win:' + P.size); if (me.deaths <= 3) did('win:careful'); } run.got.push(...Career.promote(P, base).map(id => ({ id }))); const pts = base + run.prize; P.played++; if (won) P.won++; P.kills += me.kills; P.deaths += me.deaths; P.heads += me.heads; P.best = max(P.best, me.kills); const after = rank(P.xp); if (won) Platform.happytime(); Kit.save(); show('end'); Sound.sting(won);
+  $('#e-body').innerHTML = `<div class="res"><h2 class="${won ? 'us' : draw ? '' : 'them'}">${won ? 'You won' : draw ? 'Draw' : 'You lost'}</h2><span><b class="us">${floor(M.score[me.team])}</b> : <b class="them">${floor(M.score[1 - me.team])}</b></span></div>${Hud.table(M, me)}<div class="xp"><b>+${pts}</b><i><em style="width:${(after.i > before.i ? 0 : before.part) * 100}%"></em></i>${after.i > before.i ? `New rank: ${after.name}` : after.name}</div>${after.next ? `<p class="nx">${after.left} points to ${after.next}, which opens ${list(RANK_GIFTS[after.i + 1].map(thing))}</p>` : ''}${gotHtml()}${gunsHtml()}<div class="today">${dayHtml()}</div><div class="btns"><button class="go" id="e-again">${icon('rotate-cw')}Play again</button><button class="plain" id="e-menu">${icon('house')}Menu</button></div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { const x = $('.xp em'); if (x) x.style.width = after.part * 100 + '%'; })); $('#e-body').scrollTop = 0; for (const b of $$('#e-body [data-use]')) b.onclick = () => useIt(b); requestAnimationFrame(() => requestAnimationFrame(() => { for (const x of $$('#e-body .gl em')) x.style.width = x.dataset.to; })); $('#e-again').onclick = () => { Synth.play('ui'); Platform.midgame().then(play); }; $('#e-menu').onclick = () => { Synth.play('ui'); Platform.midgame().then(menu); };
   // the winners stand at the fountain or under the crane
   const W = draw ? 0 : M.over, team = M.people.filter(p => p.team === W); crew.forEach(s => { s.root.visible = false; s.ghost(false); }); team.forEach((p, i) => { const s = crew[p.id], x = (i - (team.length - 1) / 2) * 1.15; s.reset(); s.gun && s.hold(p.primary); s.root.visible = true; s.rim.value.setRGB(0, 0, 0); s.play(draw ? 'RifleIdle' : 'Victory', { whole: true, loop: true }); s.pose = { ...still, x: SPOT.x + x * cos(SPOT.yaw), z: SPOT.z - x * sin(SPOT.yaw), yaw: SPOT.yaw }; }); Stage.setGates([]); menuT = 0;
 }
+/* what this match brought: new parts, guns, soldiers, paints. The strongest first, one tap puts it on. */
+function gotHtml() {
+  if (!run.got.length) return ''; const L = [...run.got].sort((a, b) => (a.gun ? 1 : 0) - (b.gun ? 1 : 0));
+  return `<div class="got">${L.map(({ gun, id, level }) => { const paint = PAINTS[id], g = gun || P.gun; return `<div>${SOLDIERS[id] ? Hud.face(id) : paint ? `<i style="background:${swatch(id)}"></i>` : Hud.gunPic(gun || id)}<span><b>${thing(id)}</b>${gun ? `${GUNS[gun].name}, level ${level}` : SOLDIERS[id] ? 'New soldier' : paint ? 'New paint for all guns' : 'New gun'}</span><button data-use="${id}" data-gun="${g}">Use it</button></div>`; }).join('')}</div>`;
+}
+function useIt(b) { const id = b.dataset.use, k = b.dataset.gun; Synth.play('ui'); if (SOLDIERS[id]) P.who = id; else if (GUNS[id]) P.gun = id; else P.guns[k][PAINTS[id] ? 'paint' : PARTS[id].slot] = id; P.fresh = P.fresh.filter(f => f !== id && f !== k + ':' + id); b.innerHTML = icon('check') + 'On'; b.disabled = true; for (const o of $$('#e-body [data-use]')) if (o !== b && o.disabled && !(P.who === o.dataset.use || P.gun === o.dataset.use || Object.values(P.guns[o.dataset.gun]).includes(o.dataset.use))) { o.disabled = false; o.textContent = 'Use it'; } Kit.save(); }
+const gunsHtml = () => `<div class="gls">${Object.keys(run.guns).filter(k => P.guns[k].xp > run.guns[k]).map(k => { const a = Career.level(run.guns[k]), b = Career.level(P.guns[k].xp), n = Career.upcoming(P, k); return `<div class="gl"><b>${GUNS[k].name}</b><span>Level ${b.l}</span><i><em style="width:${b.l > a.l ? 0 : a.part * 100}%" data-to="${b.part * 100}%"></em></i><small>+${P.guns[k].xp - run.guns[k]}${n ? `, next: ${thing(n[0])}` : ''}</small></div>`; }).join('')}</div>`;
 function endFrame(dt) { for (const s of crew) if (s.root.visible) { s.shade.value = 1; s.update(dt, s.pose); } menuT += dt; const tall = innerWidth < innerHeight, a = SPOT.yaw + PI + .42 - min(1, menuT / 14) * .4, d = tall ? 7.4 : 5.2, off = tall ? 0 : d * tan(.4) * innerWidth / innerHeight * .5, fx = -sin(a), fz = -cos(a), ox = fz * off, oz = -fx * off; camera.position.set(SPOT.x - fx * d + ox, 1.4, SPOT.z - fz * d + oz); camera.lookAt(v.set(SPOT.x + ox, tall ? -.35 : 1.02, SPOT.z + oz)); Stage.lens(46); }
 
 // ---------------------------------------------------------------- what happened in the match
@@ -89,9 +149,9 @@ function events() {
       case 'kill': killed(e, p, s, mine); break;
       case 'jump': boot(p, 0, .45); break;
       case 'land': if (e.hard > 3) { const k = min(1, .5 + e.hard * .06); boot(p, 0, k); setTimeout(() => M && boot(p, 1, k * .9), 45); mine ? Sound.cue('land', min(.7, e.hard * .07)) : Sound.hear('land', p.x, p.y, p.z, { g: .7, far: 24 }); if (mine) hands.land = min(1, e.hard / 8); Fx.dust(p.x, p.y, p.z, 2); } break;
-      case 'vault': mine ? (Sound.cue('slide', .3), Sound.cue('land', .3)) : Sound.hear('slide', p.x, p.y, p.z, { g: .55, far: 20 }); if (mine) { hands.stop(); P[e.v.climb ? 'climbs' : 'vaults'] = (P[e.v.climb ? 'climbs' : 'vaults'] || 0) + 1; } Fx.dust(e.v.hand[0], e.v.hand[1], e.v.hand[2], 1); break;
-      case 'slide': mine ? Sound.cue('slide', .6) : Sound.hear('slide', p.x, p.y, p.z, { g: .8, far: 26 }); if (mine) hands.play('Slide', { fade: .1 }); break;
-      case 'reload': if (mine) { K.aim = pads.aim = false; paintPads(); } if (!mine) { s.play(gun(p).k === 'pistol' ? 'PistolReload' : e.empty && !e.shells ? 'RifleReloadEmpty' : 'RifleReload', { loop: false }); Sound.hear(gun(p).k === 'shotgun' ? 'shotgun-shell-in' : gun(p).k + '-magazine-out', p.x, p.y + 1.3, p.z, { g: .5, far: 16 }); } else if (e.shells) hands.play(e.empty ? 'ReloadStartOpen' : 'ReloadStart', { keep: true }); else hands.play(e.empty ? 'ReloadEmpty' : 'Reload', { fade: .12 }); break;
+      case 'vault': mine ? (Sound.cue('slide', .3), Sound.cue('land', .3)) : Sound.hear('slide', p.x, p.y, p.z, { g: .55, far: 20 }); if (mine) { hands.stop(); P[e.v.climb ? 'climbs' : 'vaults'] = (P[e.v.climb ? 'climbs' : 'vaults'] || 0) + 1; } Fx.dust(e.v.hand[0], e.v.hand[1], e.v.hand[2], 1); if (mine && e.v.climb) did('climb'); break;
+      case 'slide': mine ? Sound.cue('slide', .6) : Sound.hear('slide', p.x, p.y, p.z, { g: .8, far: 26 }); if (mine) { hands.play('Slide', { fade: .1 }); run.slideT = M.t; } break;
+      case 'reload': if (mine) { K.aim = pads.aim = false; paintPads(); } if (!mine) { s.play(gun(p).k === 'pistol' ? 'PistolReload' : e.empty && !e.shells ? 'RifleReloadEmpty' : 'RifleReload', { loop: false }); Sound.hear(gun(p).k === 'shotgun' ? 'shotgun-shell-in' : gun(p).k + '-magazine-out', p.x, p.y + 1.3, p.z, { g: .5, far: 16 }); } else if (e.shells) hands.play(e.empty ? 'ReloadStartOpen' : 'ReloadStart', { keep: true }); else hands.play(e.empty ? 'ReloadEmpty' : 'Reload', { fade: .12, speed: nums(me).hurry || 1 }); break;
       case 'shell': if (mine) hands.play(e.open ? 'LoadShellOpen' : 'LoadShell', { fade: .02, keep: true }); break;
       case 'shellEnd': if (mine) hands.play(e.open ? 'PumpClose' : 'ReloadEnd', { fade: .03 }); break;
       case 'put': if (mine) hands.play('PutAway', { speed: 2.1, keep: true, fade: .04 }); break;
@@ -103,7 +163,7 @@ function events() {
       case 'smoke': Sound.hear('smoke', e.x, e.y, e.z, { g: .9, near: 4, far: 40, wet: .3 }); break;
       case 'bang': Sound.hear('bang', e.x, e.y, e.z, { g: 1.5, near: 6, far: 90, wet: .7 }); Fx.bang(e.x, e.y, e.z); shake = min(1, shake + 3 / (3 + hypot(e.x - me.x, e.z - me.z))); break;
       case 'blast': { const d = hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - camera.position.z); Sound.hear('blast', e.x, e.y, e.z, { g: 1.9, near: 8, far: 130, wet: .8 }); Sound.hear('rubble', e.x, e.y, e.z, { g: .8, near: 5, far: 40, wet: .3 }); Fx.blast(e.x, e.y, e.z, e.floor); shake = min(1.7, shake + 9 / (3 + d)); if (me.alive && d < 9) Sound.stun(1 - d / 9); break; }
-      case 'blind': if (mine) Sound.flash(e.k); else if (e.by === me.id && e.k > .3) Hud.medal(p.team === me.team ? `You blinded ${p.name}` : `${p.name} blinded`, 0); break;
+      case 'blind': if (mine) Sound.flash(e.k); else if (e.by === me.id && e.k > .3) { Hud.medal(p.team === me.team ? `You blinded ${p.name}` : `${p.name} blinded`, 0); if (p.team !== me.team) did('blind'); } break;
       case 'roundEnd': { const won = e.win === me.team; Hud.say(e.win === 2 ? 'No one wins the round' : won ? 'Round won' : 'Round lost', `${M.score[me.team]} : ${M.score[1 - me.team]}`, 3); Sound.sting(won); break; }
       case 'over': Hud.say(M.over === 2 ? 'Draw' : M.over === me.team ? 'Victory' : 'Defeat', '', 2.4); slow = 2.2; break;
     }
@@ -113,8 +173,8 @@ function events() {
 const cloudy = q => { const c = camera.position; return hidden(M, c.x, c.y, c.z, q.x, q.y, q.z); };
 function shotFx(e, p, s, mine) {
   let fogged = false;   // the shooter is behind smoke: no muzzle flash, no line that gives them away
-  const g = GUNS[e.gun], hidden = mine && !watching(); Sound.shot(e.gun, mine, p.x, p.y + 1.4, p.z); s.shot(); if (p.team !== me.team) seen.set(p.id, M.t); const dir = v.set(-sin(p.yaw) * cos(p.pitch), sin(p.pitch), -cos(p.yaw) * cos(p.pitch)).clone(), from = new THREE.Vector3();
-  if (hidden) { hands.shot(e.last, p.aim); hands.muzzle(from); if (!(g.scope && p.aim > .8)) Fx.muzzle(from, dir, g.pellets ? 1.5 : 1, true); shake = min(1, shake + (g.pellets || g.scope ? .22 : .035)); } else { s.muzzleAt(from); fogged = cloudy(from); if (!fogged) Fx.muzzle(from, dir, g.pellets ? 1.4 : 1); }
+  const g = gun(p).k === e.gun ? nums(p) : GUNS[e.gun], hidden = mine && !watching(); Sound.shot(e.gun, mine, p.x, p.y + 1.4, p.z, g.quiet); s.shot(); if (p.team !== me.team) seen.set(p.id, M.t); const dir = v.set(-sin(p.yaw) * cos(p.pitch), sin(p.pitch), -cos(p.yaw) * cos(p.pitch)).clone(), from = new THREE.Vector3();
+  if (hidden) { hands.shot(e.last, g); hands.muzzle(from); if (!(g.scope && p.aim > .8) && !g.quiet) Fx.muzzle(from, dir, g.pellets ? 1.5 : 1, true); shake = min(1, shake + (g.pellets || g.scope ? .22 : .035)); } else { s.muzzleAt(from); fogged = cloudy(from); if (!fogged) Fx.muzzle(from, dir, g.pellets ? 1.4 : 1); }
   const side = { x: cos(p.yaw), z: -sin(p.yaw) }; if (!g.pellets && !g.scope && (hidden || from.distanceTo(camera.position) < 16)) Fx.shell({ x: from.x - dir.x * .35 + side.x * .06, y: from.y, z: from.z - dir.z * .35 + side.z * .06, floor: p.y }, side, C => Sound.hear('case-hits-ground', C.x, C.y, C.z, { g: .22, near: 2, far: 9, wet: .05 }));
   e.ends.forEach((q, i) => { if ((!g.pellets || i % 2 === 0) && !(fogged && cloudy(q))) Fx.tracer(from, q); if (q.who >= 0) { if (q.who !== me.id) { Fx.struck(q, q.part === 'head'); if (i === 0 && p.id !== me.id) Sound.hear('thud', q.x, q.y, q.z, { g: .5, far: 20 }); } } else if (q.surface !== 'sky') { Fx.impact(q, g.pellets ? .5 : 1); if (i < 2) Sound.hear('thud', q.x, q.y, q.z, { g: .45, far: 22, spread: .2 }); }
     if (!mine && i === 0 && p.team !== me.team && me.alive) { const ax = q.x - p.x, ay = q.y - p.y - p.eye, az = q.z - p.z, l = hypot(ax, ay, az) || 1, t = clamp(((me.x - p.x) * ax + (me.y + me.eye - p.y - p.eye) * ay + (me.z - p.z) * az) / l, 0, l), d = hypot(p.x + ax / l * t - me.x, p.y + p.eye + ay / l * t - me.y - me.eye, p.z + az / l * t - me.z); if (d < 1.6 && t > 2) Sound.hear('snap', p.x + ax / l * t, p.y + p.eye + ay / l * t, p.z + az / l * t, { g: .8, near: 1.2, far: 5, spread: .15, late: false }); } });
@@ -122,7 +182,8 @@ function shotFx(e, p, s, mine) {
 const MULTI = ['', '', 'Double kill', 'Triple kill', 'Four in a row', 'Unstoppable'];
 function killed(e, p, s, mine) {
   const by = M.people[e.by]; Hud.feed(M, e, me); p.face = by ? atan2(-(by.x - p.x), -(by.z - p.z)) : null; s.play('Death', { whole: true, speed: 1.35, fade: .1 }); Sound.hear('land', p.x, p.y, p.z, { g: .8, far: 26 }); seen.delete(p.id);
-  if (by === me && !mine) { Hud.medal(e.head ? 'Headshot' : `${p.name} down`, e.head ? 65 : 50, e.head); if (e.multi > 1) Hud.medal(MULTI[min(5, e.multi)], 0, true); else if (e.streak === 5 || e.streak === 10) Hud.medal(`${e.streak} without dying`, 0, true); } else if (e.assist.includes(me.id)) Hud.medal('Assist', 20);
+  if (by === me && !mine) { Hud.medal(e.head ? 'Headshot' : `${p.name} down`, e.head ? 65 : 50, e.head); if (GUNS[e.how]) trainGun(e.how, e.head ? 15 : 10); did('kill', e.how); if (e.head) did('head'); if (p.y < me.y - .9) did('high'); if (e.multi === 2) did('double'); if (e.multi === 3) did('triple'); if (e.streak === 5) did('row'); if (me.slide > 0 || M.t - run.slideT < 1.6) did('slide');
+    if (e.multi > 1) Hud.medal(MULTI[min(5, e.multi)], 0, true); else if (e.streak === 5 || e.streak === 10) Hud.medal(`${e.streak} without dying`, 0, true); } else if (e.assist.includes(me.id)) { Hud.medal('Assist', 20); trainGun(gun(me).k, 4); did('assist'); }
   if (mine) { killer = by; deathT = 0; s.ghost(false); hands.stop(); K.fire = false; Hud.dead('x'); $('#dead').innerHTML = by ? `<b>${by.name}</b>${Hud.gunPic(e.how)} ${ceilHp(by)} health left<div id="wait"></div>` : '<b>Own mistake</b><div id="wait"></div>'; }
 }
 const ceilHp = p => Math.ceil(max(0, p.hp)), watching = () => !me.alive;
@@ -145,7 +206,7 @@ function hopHint(dt) {
   const kind = on ? twice ? 3 : l.climb ? 2 : 1 : 0; if (kind !== hopOn) { hopOn = kind; if (on) $('#hop').innerHTML = (twice ? '<kbd>Space</kbd><kbd>Space</kbd>' : '<kbd>Space</kbd>') + `<span>${l.climb ? 'Climb' : 'Vault'}</span>`; $('#hop').classList.toggle('on', on && (P[l.climb ? 'climbs' : 'vaults'] || 0) < 10); $('#t-jump').classList.toggle('hop', on); }
 }
 function control(dt) {
-  const I = me.input, g = GUNS[gun(me).k], ads = me.aim > .4; let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + stick[1], s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + stick[0];
+  const I = me.input, g = nums(me), ads = me.aim > .4; let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + stick[1], s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + stick[0];
   I.f = clamp(f, -1, 1); I.s = clamp(s, -1, 1); I.aim = !!(K.aim || pads.aim); I.sprint = !!(K.ShiftLeft || K.ShiftRight) || (touch && hypot(...stick) > .96 && stick[1] > .7 && !pads.fire); I.crouch = !!(K.KeyC || K.duck || pads.duck || K.ControlLeft); if (K.jump || pads.jump) { I.jump = true; K.jump = pads.jump = false; if (K.duck || pads.duck) { K.duck = pads.duck = false; I.crouch = false; paintPads(); } } if (K.load || pads.load) { I.reload = true; K.load = pads.load = false; } if (K.swap) { I.swap = true; K.swap = false; } if (K.nade) { I.nade = K.nade; K.nade = ''; } I.fire = !!(K.fire || K.tap || pads.fire); K.tap = false;
   // the view follows the hand; far zoom turns slower
   const zoom = tan(lens * RAD / 2) / tan(P.fov * RAD / 2); let k = (ads ? P.aimSens / .8 * (.25 + .75 * zoom) * (g.scope ? .95 : 1) : 1) * P.sens; const turn = [look[0] * k, look[1] * k * (P.invert ? -1 : 1)]; look[0] = look[1] = 0; if (free && !document.pointerLockElement) turn[0] += edge * dt * -1.7;
@@ -157,11 +218,11 @@ function control(dt) {
   I.yaw = wrap(I.yaw - turn[0]); I.pitch = clamp(I.pitch - turn[1], -1.5, 1.5); return turn;
 }
 function cameraFrame(dt, turn) {
-  const g = GUNS[gun(me).k]; shake *= exp(-dt * 7); const sx = (random() - .5) * shake * .035, sy = (random() - .5) * shake * .035;
+  const g = nums(me); shake *= exp(-dt * 7); const sx = (random() - .5) * shake * .035, sy = (random() - .5) * shake * .035;
   if (me.alive) {
     deathT = 0; const sp = hypot(me.vx, me.vz), mv = me.ground && me.slide <= 0 ? min(1, sp / 5) : 0; if (mv > .1) { const c = crew[0], to = (c.foot + c.stride + .35) * PI; bobT += c.pace * PI * dt; const d = (to - bobT) % (2 * PI); bobT += atan2(sin(d), cos(d)) * (1 - exp(-dt * 16)); } const b = mv * (1 - me.aim * .85), by = abs(sin(bobT)) * -.032 * b + .016 * b, bx = cos(bobT) * .014 * b, side = (me.vx * cos(me.yaw) - me.vz * sin(me.yaw)) / 5; tilt += ((me.vault ? .1 * me.vault.k : me.slide > 0 ? .055 : -side * .011) - tilt) * (1 - exp(-dt * 9));
     camera.position.set(me.x + cos(me.yaw) * bx, me.y + me.eye - me.step + by - (hands.land || 0) * .06, me.z - sin(me.yaw) * bx); camera.rotation.set(clamp(me.pitch + me.kickP + sy - (me.vault ? .16 * me.vault.k : 0), -1.55, 1.55), me.yaw + me.kickY + sx, tilt + sx * .4);
-    const want = me.aim > 0 ? P.fov + (g.fov * (P.fov / 75) - P.fov) * me.aim * me.aim * (3 - 2 * me.aim) : P.fov + (me.sprint && sp > 5 ? 5 : 0); lens = me.aim > 0 && me.aim >= prevAim - .2 ? want : lens + (want - lens) * (1 - exp(-dt * 10)); prevAim = me.aim; Stage.lens(lens, 58 - 6 * me.aim); return;
+    const want = me.aim > 0 ? P.fov + (g.fov * (P.fov / 75) - P.fov) * me.aim * me.aim * (3 - 2 * me.aim) : P.fov + (me.sprint && sp > 5 ? 5 : 0); lens = me.aim > 0 && me.aim >= prevAim - .2 ? want : lens + (want - lens) * (1 - exp(-dt * 10)); prevAim = me.aim; Stage.lens(lens, 58 - (g.tube ? 20 : 6) * me.aim); return;
   }
   deathT += dt; let q = me, back = 3, up = 1.9, yaw = me.yaw; const mates = M.people.filter(p => p.team === me.team && p.alive), other = M.rules === 'rounds' && deathT > 2.4 && mates.length;
   if (other) { q = mates[watchI % mates.length]; yaw = q.yaw; back = 2.6; up = q.crouch ? 1.45 : 2; } const lx = q.x, ly = q.y + (other ? 1.55 : .7), lz = q.z; let dx, dz; if (!other && killer && killer !== me) { dx = me.x - killer.x; dz = me.z - killer.z; const l = hypot(dx, dz) || 1; dx /= l; dz /= l; } else { dx = sin(yaw); dz = cos(yaw); }
@@ -174,11 +235,17 @@ function lighting(dt, p, h) { const D = light.sunDir, W = M.world, z = W.zone(p.
 function matchFrame(dt) {
   let t = dt; if (slow > 0) { slow -= dt; t = dt * .35; if (slow <= 0) { finish(); return; } } const turn = control(dt);
   const n = max(1, Math.ceil(t * 62)); for (let i = 0; i < n; i++) { step(M, t / n); if (M.events.length) events(); if (mode !== 'play') return; }
-  const watch = cameraFrame(dt, turn), scoped = me.alive && GUNS[gun(me).k].scope && me.aim > .93; crew.forEach((s, i) => { const p = M.people[i]; if (i === 0) { if (me.alive !== s.hiddenNow) { s.hiddenNow = me.alive; s.ghost(me.alive); s.root.visible = true; } } s.near = camera.position.distanceTo(s.root.position) < 24; s.update(t, p); s.shade.value += (lighting(dt, p) - s.shade.value) * (1 - exp(-dt * 6)); s.rim.value.multiplyScalar(1); });
+  const watch = cameraFrame(dt, turn), scoped = me.alive && nums(me).scope && me.aim > .93; laserFrame(scoped); crew.forEach((s, i) => { const p = M.people[i]; if (i === 0) { if (me.alive !== s.hiddenNow) { s.hiddenNow = me.alive; s.ghost(me.alive); s.root.visible = true; } } s.near = camera.position.distanceTo(s.root.position) < 24; s.update(t, p); s.shade.value += (lighting(dt, p) - s.shade.value) * (1 - exp(-dt * 6)); s.rim.value.multiplyScalar(1); });
   for (const p of M.people) if (p.bot?.know && p.team === me.team && p.alive) for (const k of p.bot.know.values()) if (k.see) seen.set(k.id, M.t);
   lighting(dt, me, hands); gateHint(dt); hopHint(dt); if (me.alive) hands.update(t, me, turn, crew[0]); Fx.update(t, M.nades, M.clouds); Smoke.update(M, (x, y, z) => { const o = M.world.zone(x, y, z); return o?.indoor ? .3 + .5 * (o.ambient || .45) : 1; }); const z = M.world.zone(me.x, me.y + .6, me.z); Sound.place({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: me.alive ? me.yaw : camera.rotation.y, indoor: z?.indoor ? 1 : 0, sees: M.world.sees });
   if (me.alive && me.hp < me.maxHp * .3 && (beat -= dt) <= 0) { beat = .85; Sound.cue('beat', .5); }
   Hud.update(dt, M, me, { aimed, watch, seen, scoped }); if (board) Hud.board(true, M, me); hands.rig.visible = me.alive && !scoped; if (!test.skip) Stage.draw(me.alive && !scoped && M.phase !== 'over' || me.alive && M.phase === 'over' && !scoped);
+}
+/* the red point of the laser on whatever is in front of the gun */
+let dot = null; function laserFrame(scoped) {
+  const on = me.alive && nums(me).laser && !scoped && me.aim < .85 && !me.act && !me.vault && !(me.sprint && hypot(me.vx, me.vz) > 4) && M.phase !== 'over'; if (!on) { if (dot) dot.visible = false; return; }
+  if (!dot) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.16, '#ff5a40'); g.addColorStop(.34, 'rgba(255,30,12,.5)'); g.addColorStop(1, 'rgba(255,20,8,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); scene.add(dot); }
+  const o = camera.position, d = v.set(0, 0, -1).applyQuaternion(camera.quaternion), l = min(aimed?.d ?? 99, M.world.cast(o.x, o.y, o.z, d.x, d.y, d.z, 60)); dot.visible = l < 59; dot.position.copy(o).addScaledVector(d, max(.2, l - .05)); dot.scale.setScalar((.02 + l * .011) * tan(camera.fov * PI / 360) / .767);
 }
 let beat = 0;
 
@@ -189,7 +256,7 @@ const test = { hold: false, skip: false };   // for the automatic checks: stop t
 let real = 0; function frame(dt) {
   if (test.hold) return;
   const now = performance.now(), raw = min(.1, (now - real) / 1000 || dt); real = now; Sound.tick(); if (mode === 'load' || mode === 'wait') return; if (mode === 'play') { if (Kit.modalOpen) return; quality(raw); matchFrame(min(.06, max(dt, .001))); return; }
-  if (mode === 'menu') menuFrame(dt); else endFrame(dt); Fx.update(dt); Stage.draw(false);
+  if (mode === 'menu') menuFrame(dt); else if (mode === 'bench') benchFrame(dt); else endFrame(dt); Fx.update(dt); Stage.draw(false);
 }
 
 // ---------------------------------------------------------------- controls
@@ -199,7 +266,7 @@ let calm = 0;   // right after the mouse is caught or let go its first jump mean
 const paintPads = () => { for (const [id, k] of [['t-aim', 'aim'], ['t-duck', 'duck'], ['t-fire', 'fire'], ['t-fire2', 'fire']]) $('#' + id).classList.toggle('on', !!pads[k]); };
 function input() {
   const on = () => mode === 'play' && !Kit.modalOpen;
-  addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (Kit.modalOpen) { Kit.closeModal(); } else pause(); return; } if (!on()) { if (e.code === 'Enter' && !Kit.modalOpen && !e.repeat) { if (mode === 'menu') play(); else if (mode === 'end') $('#e-again')?.click(); } return; } if (/^(Space|Arrow|Tab|Key|Digit|Shift|Control|Quote|Slash)/.test(e.code) && !(e.ctrlKey && e.code !== 'ControlLeft') && !e.metaKey) e.preventDefault(); if (e.repeat) return; K[e.code] = true; if (e.code === 'KeyR') K.load = true; if (e.code === 'Space') K.jump = true;
+  addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (Kit.modalOpen) { Kit.closeModal(); } else if (mode === 'bench') closeBench(); else pause(); return; } if (!on()) { if (e.code === 'Enter' && !Kit.modalOpen && !e.repeat) { if (mode === 'menu') play(); else if (mode === 'end') $('#e-again')?.click(); } return; } if (/^(Space|Arrow|Tab|Key|Digit|Shift|Control|Quote|Slash)/.test(e.code) && !(e.ctrlKey && e.code !== 'ControlLeft') && !e.metaKey) e.preventDefault(); if (e.repeat) return; K[e.code] = true; if (e.code === 'KeyR') K.load = true; if (e.code === 'Space') K.jump = true;
     if (e.code === 'KeyQ' || (e.code === 'Digit1' && me.cur === 1) || (e.code === 'Digit2' && me.cur === 0)) K.swap = true; if (e.code === 'KeyG' || e.code === 'Digit3') K.nade = 'frag'; if (e.code === 'KeyF' || e.code === 'Digit4') K.nade = 'flash'; if (e.code === 'KeyE' || e.code === 'Digit5') K.nade = 'smoke'; if (e.code === 'KeyC' && !P.holdDuck) { K.duck = !K.duck; K.KeyC = false; } if (e.code === 'Tab') { board = true; } });
   addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'Tab') { board = false; Hud.board(false); } }); addEventListener('blur', () => { for (const k in K) K[k] = false; if (mode === 'play') pause(); });
   addEventListener('mousedown', e => { Sound.wake(); if (!on() || touch || e.target.closest('button')) return; if (!document.pointerLockElement && !free) { lock(); return; } if (e.button === 0) { if (!me.alive) watchI++; K.fire = K.tap = true; } if (e.button === 2) { if (P.holdAim) K.aim = true; else K.aim = !K.aim; } e.preventDefault(); });
@@ -213,8 +280,8 @@ function input() {
   const up = e => { for (const t of e.changedTouches) { const a = T.get(t.identifier); if (!a) continue; T.delete(t.identifier); if (a.stick) { stick = [0, 0]; nub.style.transform = ''; } if (a.k === 'fire') pads.fire = [...T.values()].some(q => q.k === 'fire'); paintPads(); } }; const Hd = $('#hud'), L = $('#look'); for (const n of [L, $('#pads')]) { n.addEventListener('touchstart', down, { passive: false }); n.addEventListener('touchmove', drag, { passive: false }); n.addEventListener('touchend', up); n.addEventListener('touchcancel', up); }
   for (const [id, ic] of [['t-fire', 'crosshair'], ['t-fire2', 'crosshair'], ['t-aim', 'target'], ['t-jump', 'chevrons-up'], ['t-duck', 'chevrons-down'], ['t-load', 'rotate-cw'], ['t-swap', 'repeat-2'], ['t-flash', 'sun'], ['t-frag', 'bomb'], ['t-smoke', 'cloud']]) { const b = $('#' + id); b.innerHTML = icon(ic); b.setAttribute('aria-label', id.slice(2)); }
   // turning the soldier in the menu
-  let px = null; const V = $('#view'); V.addEventListener('pointerdown', e => { Sound.wake(); Sound.tune(mode === 'menu' ? 'menu' : 'off'); if (mode === 'menu') { px = e.clientX; V.setPointerCapture(e.pointerId); } }); V.addEventListener('pointermove', e => { if (px != null) { turnBy += (e.clientX - px) * .009; px = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) V.addEventListener(n, () => px = null);
-  addEventListener('pointerdown', () => { Sound.wake(); if (mode === 'menu') Sound.tune('menu'); }, { capture: true }); $('#b-go').onclick = () => { Synth.play('ui'); play(); }; $('#b-pause').onclick = pause; $('#b-set').onclick = () => { Synth.play('ui'); settings(false); }; $('#b-sound').onclick = () => { P.sound = !P.sound; Sound.mute(!P.sound); Synth.play('ui'); drawMenu(); Kit.save(); }; $('#b-pause').innerHTML = icon('pause');
+  let px = null, py = 0; const V = $('#view'); V.addEventListener('pointerdown', e => { Sound.wake(); Sound.tune(mode === 'menu' || mode === 'bench' ? 'menu' : 'off'); if (mode === 'menu' || mode === 'bench') { px = e.clientX; py = e.clientY; V.setPointerCapture(e.pointerId); } }); V.addEventListener('pointermove', e => { if (px == null) return; if (mode === 'bench') { B.turn += (e.clientX - px) * .011; B.tip = clamp(B.tip + (e.clientY - py) * .008, -1.1, 1.1); } else turnBy += (e.clientX - px) * .009; px = e.clientX; py = e.clientY; }); for (const n of ['pointerup', 'pointercancel']) V.addEventListener(n, () => px = null);
+  addEventListener('pointerdown', () => { Sound.wake(); if (mode === 'menu') Sound.tune('menu'); }, { capture: true }); $('#b-go').onclick = () => { Synth.play('ui'); play(); }; $('#b-pause').onclick = pause; $('#bn-back').onclick = () => { Synth.play('ui'); closeBench(); }; $('#b-day').onclick = () => { Synth.play('ui'); Kit.modal({ title: 'Challenges today', body: `<div class="today">${dayHtml()}</div>`, buttons: [{ label: 'Close' }] }); }; $('#b-set').onclick = () => { Synth.play('ui'); settings(false); }; $('#b-sound').onclick = () => { P.sound = !P.sound; Sound.mute(!P.sound); Synth.play('ui'); drawMenu(); Kit.save(); }; $('#b-pause').innerHTML = icon('pause');
 }
 function settings(inGame) {
   const yes = [['1', 'On'], ['', 'Off']], seg = (id, list, now) => `<div class="seg" data-s="${id}">${list.map(([k, n]) => `<button data-k="${k}" aria-pressed="${String(k) === String(now)}">${n}</button>`).join('')}</div>`, range = (id, a, b, s) => `<input type="range" data-r="${id}" min="${a}" max="${b}" step="${s}" value="${P[id]}" aria-label="${id}">`, on = v => v ? '1' : '';
@@ -228,11 +295,11 @@ let leaving = false; const last = () => { real = performance.now(); };
 Kit.boot({
   saveKey: KEY, save: () => P && JSON.stringify(P), frame,
   async init() {
-    P = Kit.loadSave(KEY, FRESH); if (!SOLDIERS[P.who]) P.who = 'ghost'; if (!PRIMARY.includes(P.gun)) P.gun = 'ar'; if (!SIZES[P.size]) P.size = '3v3'; if (!MAPS[P.map]) P.map = 'city'; stand(); if (!RULES[P.rules]) P.rules = 'dm'; if (!LEVELS[P.level]) P.level = 'easy'; if (touch) document.body.classList.add('touch');
+    P = Kit.loadSave(KEY, FRESH); Career.mend(P); Career.newDay(P); if (!SIZES[P.size]) P.size = '3v3'; if (!MAPS[P.map]) P.map = 'city'; stand(); if (!RULES[P.rules]) P.rules = 'dm'; if (!LEVELS[P.level]) P.level = 'easy'; if (touch) document.body.classList.add('touch');
     Stage.progress.on = k => { if (!$('#l-bar')) return; $('#l-bar').style.width = k * 100 + '%'; if (k >= 1) $('#l-sub').textContent = 'Building the map'; }; await Promise.all([Stage.init($('#view'), MAPS[P.map]), document.fonts.load('800 100px Archivo').catch(() => {})]); await Fx.init().then(Smoke.init); hands = new Hands();
     Sound.volume(P.vol); Sound.mute(!P.sound); Sound.songOn(P.music); applyQuality(); input(); goLabel(); Stage.setGates([]); show('menu'); await dressModel(); menu(); menuFrame(.016); Stage.draw(false);
     // the rest arrives while you choose
     ready = Promise.all([Sound.fetchAll(), ...Object.keys(SOLDIERS).map(k => loadSoldier(k)), ...Object.keys(GUNS).map(k => load(`assets/guns/${k}-far.glb`)), load(`assets/arms/${P.who}.glb`), load('assets/arms/anim-gadget.glb'), load('assets/arms/anim-pistol.glb'), load('assets/guns/pistol.glb'), load(`assets/arms/anim-${P.gun}.glb`)]); ready.catch(e => console.error(e));
-    if (/^(localhost|127\.)/.test(location.hostname)) window.GAME = { test, play, menu, finish, Stage, Fx, Sound, Hud, get M() { return M; }, get me() { return me; }, get P() { return P; }, get mode() { return mode; }, get crew() { return crew; }, get hands() { return hands; }, get model() { return model; }, K, get keys() { return K; }, SPOT, still, frame, events, matchFrame, makeWorld, dressModel, THREE, scene, camera, set look(x) { look = x; } };
+    if (/^(localhost|127\.)/.test(location.hostname)) window.GAME = { test, Career, openBench, pickGun, drawBench, drawMenu, B, did, trainGun, get run() { return run; }, play, menu, finish, Stage, Fx, Sound, Hud, get M() { return M; }, get me() { return me; }, get P() { return P; }, get mode() { return mode; }, get crew() { return crew; }, get hands() { return hands; }, get model() { return model; }, K, get keys() { return K; }, SPOT, still, frame, events, matchFrame, benchFrame, makeWorld, dressModel, THREE, scene, camera, set look(x) { look = x; } };
   },
 });

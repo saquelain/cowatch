@@ -2,6 +2,7 @@
 import { THREE, load, scene, light } from './stage.js';
 import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
 import { GUNS } from './data.js';
+import { outfit } from './parts.js';
 const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math, V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), v1 = V(), v2 = V(), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), q5 = Q(), q6 = Q(), Y = new THREE.Vector3(0, 1, 0);
 const LOWER = /Hips|Leg|Foot|Toe|Coat/, split = new Map();
 /** a clip cut into legs and upper body */
@@ -50,6 +51,8 @@ export class Soldier {
   async arm(kind, fine = this.fine) {
     if (!this.guns[kind]) { const f = await load(`assets/guns/${kind}${fine ? '' : '-far'}.glb`), g = clone(f.scene); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const m = o.material = o.material.clone(); this.dress(m); if (/^(Round|EmptyCase|HandShell|EmptyShell|TubeShell)$/.test(o.name)) o.visible = false; } }); g.visible = false; this.guns[kind] = g; this.hand.add(g); } return this.guns[kind];
   }
+  /** parts and paint for one of the guns in the hands */
+  async outfit(kind, kit) { const g = await this.arm(kind), made = new Map(); outfit(g, kind, kit, o => { o.castShadow = o.receiveShadow = true; if (!o.name.startsWith('part-')) return; const b = o.material; if (!made.has(b)) { const m = b.clone(); if (m.isMeshStandardMaterial) this.dress(m); made.set(b, m); } o.material = made.get(b); if (o.userData.keep) o.castShadow = false; }); }
   hold(kind) { this.kind = kind; for (const k in this.guns) this.guns[k].visible = k === kind; this.gun = this.guns[kind]; this.mark = this.gun?.getObjectByName('LeftHand'); this.muzzle = this.gun?.getObjectByName('Muzzle'); }
   act(map, half, name) { let a = map.get(name); if (!a) { a = this.mixer.clipAction(halves(this.clips[name])[half]); a.play(); a.weight = 0; a.enabled = true; map.set(name, a); } return a; }
   blend(map, half, name, dt, fade, loop = true, at = -1) {

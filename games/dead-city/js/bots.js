@@ -1,5 +1,5 @@
 /* The other soldiers. They only use what a person could know: what they see, what they hear, where they were hit from. */
-import { GUNS, NADES } from './data.js';
+import { NADES } from './data.js';
 import { body, glare, gun, hidden, wrap } from './sim.js';
 const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt, exp } = Math;
 /** how high to throw so that it comes down d metres away, h metres below the eye */
@@ -7,7 +7,7 @@ function lob(h, d) { for (let a = -.3; a < .8; a += .04) { const v = sin(a + .12
 const pick = (M, a) => a[M.rand() * a.length | 0];
 
 export function think(M, p, dt) {
-  const white = glare(p), B = p.bot, W = M.world, L = p.level, I = p.input, G = gun(p), g = GUNS[G.k], ey = p.y + p.eye, live = M.phase === 'live';
+  const white = glare(p), B = p.bot, W = M.world, L = p.level, I = p.input, G = gun(p), g = G.g, ey = p.y + p.eye, live = M.phase === 'live';
   if (!B.ready) { Object.assign(B, { ready: true, know: new Map(), tick: M.rand() * .1, way: null, wi: 0, err: [0, 0], errT: 0, on: 0, burst: 0, rest: 0, side: 0, sideT: 0, mode: 'go', until: 0, goalT: 0, stuck: 0, lx: p.x, lz: p.z, duck: false, scan: M.rand() * 9, ty: p.yaw, tp: 0, seen: null }); }
   B.foot = null; I.f = I.s = 0; I.fire = I.aim = I.sprint = false; I.crouch = false; I.jump = false;
 

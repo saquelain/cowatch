@@ -31,7 +31,7 @@ export function hear(name, x, y, z, { g = 1, near = 3, far = 45, rate = 1, wet =
   play(name, g * k * (wall ? .62 : 1), { rate: rate * rnd(1 - spread, 1 + spread), pan: max(-.92, min(.92, right)), cut: min(20000, 21000 * exp(-d * .034) * (wall ? .3 : 1) * (back ? .72 : 1)), wet: wet * (.5 + min(1, d / 20)) + ear.indoor * .1, when: late ? d / 343 : 0 });
 }
 const LOUD = { ar: .62, smg: .5, pistol: .5, shotgun: .85, sniper: .95 };
-export const shot = (gun, mine, x, y, z) => mine ? play(gun + '-shot', LOUD[gun] * .8, { rate: rnd(.97, 1.03), wet: .3 + ear.indoor * .2 }) : hear(gun + '-shot', x, y, z, { g: LOUD[gun] * 1.25, near: 5, far: 95, wet: .5 });
+export const shot = (gun, mine, x, y, z, quiet) => quiet ? (play(gun + '-shot', LOUD[gun] * .5, { rate: rnd(1.12, 1.18), cut: 1150, wet: .04 + ear.indoor * .1 }), play('snap', .16, { rate: rnd(.5, .56), cut: 5200 })) : mine ? play(gun + '-shot', LOUD[gun] * .8, { rate: rnd(.97, 1.03), wet: .3 + ear.indoor * .2 }) : hear(gun + '-shot', x, y, z, { g: LOUD[gun] * 1.25, near: 5, far: 95, wet: .5 });
 /** one boot on the ground, at the moment the foot lands. foot: 0 left, 1 right; the same recording never twice in a row */
 const last = [0, 0]; export function stepAt(x, y, z, floor, loud, mine, friend, foot = 0) {
   last[foot] = (last[foot] + 1 + (random() * 2 | 0)) % 3; const n = (floor === 'wood' ? 'plank' : floor === 'metal' ? 'deck' : 'boot') + (last[foot] * 2 + foot), soft = loud < .5 ? 1500 : 20000;

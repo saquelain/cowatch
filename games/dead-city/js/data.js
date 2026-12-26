@@ -71,3 +71,46 @@ export const RANKS = [[0, 'Recruit'], [400, 'Private'], [1200, 'Corporal'], [260
 export const rank = xp => { let i = 0; while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++; const a = RANKS[i][0], b = RANKS[i + 1]?.[0]; return { i, name: RANKS[i][1], next: RANKS[i + 1]?.[1], part: b ? (xp - a) / (b - a) : 1, left: b ? b - xp : 0 }; };
 /** name and text of a rule on this map */
 export const ruleText = (rule, map) => ({ name: RULES[rule].name.replace('$', MAPS[map].hold), text: RULES[rule].text.replace('$', MAPS[map].hold) });
+
+// ---------------------------------------------------------------- what you earn
+/* parts for guns. do: what changes in the numbers of the gun. The shapes are in js/parts.js. */
+const mul = (g, o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(g[k]) ? g[k].map(x => x * v) : g[k] * v]));
+export const PARTS = {
+  holo: { slot: 'sight', name: 'Holo sight', text: 'A wide window. Aims 15% faster.', do: g => mul(g, { aimTime: .85 }) },
+  scope3: { slot: 'sight', name: '3x scope', text: 'Brings far enemies close. Aims a little slower.', do: g => ({ fov: 25, tube: true, ...mul(g, { aimTime: 1.25, aim: .7 }) }) },
+  reflex: { slot: 'sight', name: 'Reflex sight', text: 'A clear red dot. Aims 15% faster.', do: g => mul(g, { aimTime: .85 }) },
+  short: { slot: 'sight', name: 'Short scope', text: 'Less zoom, a wider view. Aims 25% faster.', do: g => ({ fov: 28, ...mul(g, { aimTime: .75 }) }) },
+  brake: { slot: 'muzzle', name: 'Muzzle brake', text: 'A quarter less kick.', do: g => mul(g, { kick: .75 }) },
+  choke: { slot: 'muzzle', name: 'Choke', text: 'Keeps the pellets 20% closer together.', do: g => mul(g, { hip: .8, aim: .8 }) },
+  silencer: { slot: 'muzzle', name: 'Silencer', text: 'Enemies only hear you close by, and see no flash. A little less range.', do: g => ({ quiet: 14, ...mul(g, { near: .85, far: .85 }) }) },
+  ext: { slot: 'mag', name: 'Big magazine', text: 'More rounds before you reload.', do: g => ({ mag: { 30: 42, 32: 45, 6: 8, 5: 8, 15: 22 }[g.mag] }) },
+  quick: { slot: 'mag', name: 'Quick magazine', text: 'Reloads 25% faster.', do: g => ({ hurry: 1.25, ...mul(g, { reload: .8, reloadEmpty: .8 }) }) },
+  laser: { slot: 'side', name: 'Laser', text: 'A third less spread from the hip.', do: g => ({ laser: true, ...mul(g, { hip: .67 }) }) },
+  bolt: { slot: 'side', name: 'Smooth bolt', text: 'The next shot comes 18% sooner.', do: g => ({ cycle: 1.22, ...mul(g, { rate: .82 }) }) },
+  pump: { slot: 'side', name: 'Smooth pump', text: 'The next shot comes 18% sooner.', do: g => ({ cycle: 1.22, ...mul(g, { rate: .82 }) }) },
+};
+export const SLOTS = { sight: 'Sight', muzzle: 'Muzzle', mag: 'Magazine', side: 'Extra', paint: 'Paint' };
+/* what the gun has from the start in each slot */
+export const PLAIN = { sight: { ar: 'Red dot', smg: 'Red dot', shotgun: 'Ghost ring', sniper: 'Long scope', pistol: 'Iron sights' }, muzzle: 'Standard', mag: 'Standard', side: 'None' };
+export const PAINTS = { factory: 'Factory', sand: 'Desert', night: 'Night', woodland: 'Woodland', digital: 'Digital', arctic: 'Arctic', carbon: 'Carbon', tiger: 'Tiger', crimson: 'Crimson', gold: 'Gold' };
+/* points a gun needs for level 1, 2, 3 ... and what levels 2, 3 ... bring */
+export const GUN_POINTS = [0, 40, 110, 210, 340, 500, 700, 940, 1220, 1550];
+export const TRACK = {
+  ar: ['brake', 'sand', 'laser', 'holo', 'ext', 'woodland', 'scope3', 'silencer', 'quick'],
+  smg: ['laser', 'sand', 'brake', 'ext', 'holo', 'woodland', 'silencer', 'quick', 'scope3'],
+  shotgun: ['choke', 'sand', 'reflex', 'ext', 'laser', 'woodland', 'pump', 'silencer', 'digital'],
+  sniper: ['brake', 'night', 'short', 'ext', 'bolt', 'woodland', 'silencer', 'quick', 'digital'],
+  pistol: ['reflex', 'sand', 'laser', 'ext', 'brake', 'woodland', 'silencer', 'quick', 'digital'],
+};
+/* what each rank brings: guns, soldiers, and paints for every gun */
+export const RANK_GIFTS = [[], ['smg', 'spectre'], ['shotgun', 'brick'], ['sniper', 'wraith'], ['zero'], ['arctic'], ['carbon'], ['tiger'], ['crimson'], ['gold']];
+/** the numbers of a gun with its parts on */
+export function tuned(k, kit) { let g = { ...GUNS[k] }; for (const s of ['sight', 'muzzle', 'mag', 'side']) { const q = PARTS[kit?.[s]]; if (q) g = { ...g, ...q.do(g) }; } return g; }
+
+/* Daily challenges. n: how many; what: which happening counts (see js/career.js); gun: only with this gun; a, b, c: easy, middle, hard - every day brings one of each. */
+export const CHALLENGES = {
+  kills15: { t: 'a', n: 15, what: 'kill', text: 'Take out 15 enemies' }, climb6: { t: 'a', n: 6, what: 'climb', text: 'Climb onto 6 crates, containers or roofs' }, assist4: { t: 'a', n: 4, what: 'assist', text: 'Get 4 assists' }, blind4: { t: 'a', n: 4, what: 'blind', text: 'Blind 4 enemies with flash grenades' }, play2: { t: 'a', n: 2, what: 'match', text: 'Finish 2 matches' }, pistol3: { t: 'a', n: 3, what: 'kill', gun: 'pistol', text: 'Take out 3 enemies with the pistol' },
+  heads5: { t: 'b', n: 5, what: 'head', text: 'Get 5 headshots' }, high3: { t: 'b', n: 3, what: 'high', text: 'Take out 3 enemies who stand lower than you' }, frag2: { t: 'b', n: 2, what: 'kill', gun: 'frag', text: 'Take out 2 enemies with frag grenades' }, double2: { t: 'b', n: 2, what: 'double', text: 'Get 2 double kills' }, slide2: { t: 'b', n: 2, what: 'slide', text: 'Take out 2 enemies during a slide or right after it' }, win2: { t: 'b', n: 2, what: 'win', text: 'Win 2 matches' }, ar10: { t: 'b', n: 10, what: 'kill', gun: 'ar', text: 'Take out 10 enemies with the Vanta AR' }, smg10: { t: 'b', n: 10, what: 'kill', gun: 'smg', text: 'Take out 10 enemies with the Hornet SMG' }, shotgun8: { t: 'b', n: 8, what: 'kill', gun: 'shotgun', text: 'Take out 8 enemies with the Breaker 12' }, sniper6: { t: 'b', n: 6, what: 'kill', gun: 'sniper', text: 'Take out 6 enemies with the Longreach' },
+  row5: { t: 'c', n: 1, what: 'row', text: 'Take out 5 enemies without dying' }, triple: { t: 'c', n: 1, what: 'triple', text: 'Get a triple kill' }, harbor: { t: 'c', n: 1, what: 'win:harbor', text: 'Win at the harbour' }, city: { t: 'c', n: 1, what: 'win:city', text: 'Win in the old town' }, hold: { t: 'c', n: 1, what: 'win:hold', text: 'Win a match of Hold' }, rounds: { t: 'c', n: 1, what: 'win:rounds', text: 'Win a match of Rounds' }, duel: { t: 'c', n: 1, what: 'win:1v1', text: 'Win a 1v1 duel' }, few: { t: 'c', n: 1, what: 'win:careful', text: 'Win a match and die 3 times or less' },
+};
+export const PRIZE = { a: 200, b: 300, c: 400, all: 500 };
