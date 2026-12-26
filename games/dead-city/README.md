@@ -22,7 +22,8 @@ Build it: `python3 tools/build.py dead-city`.
 
 Vaulting (`ledge` in `js/world.js`, `vault` in `js/sim.js`): Space in front of a window sill, railing or low wall (0.4 to 1.4 m high,
 free above and behind) carries you over it; everywhere else Space jumps. The bots' paths use the same places. The soldiers' move is
-`assets/soldiers/moves.glb`, made by `tools/anim/vault.py`. `node tools/test/vault.mjs` tries every such place; `vault.js` and `hop.js` show it.
+`assets/soldiers/moves.glb`, made by `tools/anim/vault.py`. The effort voice (`assets/sounds/huh0-3.wav`) comes from
+`tools/sound/grunt.py`; to use a recording, replace those four files. `node tools/test/vault.mjs` tries every such place; `vault.js` and `hop.js` show it.
 
 Grenades (`NADES` in `js/data.js`): one frag and two flashes per life. A flash follows one rule for everybody, thrower, friend,
 enemy and bot (`dazzle` in `js/sim.js`): on your screen it is plain white for 2 seconds and then fades; off the screen it is weaker
