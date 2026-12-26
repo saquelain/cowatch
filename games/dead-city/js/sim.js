@@ -55,7 +55,7 @@ function slideAxis(M, p, ax, d) {
 const soft = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Space at a window sill, railing or low wall: over it. Anything else: false, and the jump happens. */
 function vault(M, p) {
-  if (p.act === 'nade' || p.act === 'put') return false; const l = M.world.ledge(p.x, p.y, p.z, p.yaw); if (!l) return false; if (l.shut) { say(M, 'shut', { id: p.id }); return false; }
+  if (p.act === 'nade' || p.act === 'put') return false; const l = M.world.ledge(p.x, p.y, p.z, p.yaw); if (!l) return false;
   const v = hypot(p.vx, p.vz), d = hypot(l.x - p.x, l.z - p.z), T = min(.8, max(.5, .36 + d * .19 - v * .018 + max(0, l.h - 1) * .15)), up = min(.46, max(.32, (l.face - .15) / d)), over = min(.8, max(.56, (l.len - .22) / d));
   p.vault = { ...l, yaw: Math.atan2(-l.nx, -l.nz), t: 0, u: 0, T, up, over, x0: p.x, y0: p.y, z0: p.z, d, k: 0, lag: 1 + max(0, .5 - l.face) * 1.5 }; p.act = ''; p.busy = 0; p.auto = 0; p.slide = 0; p.sprint = false; p.crouch = false; p.queued = false; say(M, 'vault', { id: p.id, v: p.vault }); M.noises.push({ x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, r: 9, t: M.t }); return true;
 }

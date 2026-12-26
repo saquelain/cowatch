@@ -81,7 +81,6 @@ function events() {
       case 'jump': boot(p, 0, .45); break;
       case 'land': if (e.hard > 3) { const k = min(1, .5 + e.hard * .06); boot(p, 0, k); setTimeout(() => M && boot(p, 1, k * .9), 45); mine ? Sound.cue('land', min(.7, e.hard * .07)) : Sound.hear('land', p.x, p.y, p.z, { g: .7, far: 24 }); if (mine) hands.land = min(1, e.hard / 8); Fx.dust(p.x, p.y, p.z, 2); } break;
       case 'vault': mine ? (Sound.cue('slide', .3), Sound.cue('land', .3)) : Sound.hear('slide', p.x, p.y, p.z, { g: .55, far: 20 }); if (mine) { hands.stop(); P.vaults = (P.vaults || 0) + 1; } Fx.dust(e.v.hand[0], e.v.hand[1], e.v.hand[2], 1); break;
-      case 'shut': if (mine) { Hud.tip('No way through there: that part of the town is closed in a small match.', 2.6); Sound.cue('empty-click', .35); } break;
       case 'slide': mine ? Sound.cue('slide', .6) : Sound.hear('slide', p.x, p.y, p.z, { g: .8, far: 26 }); if (mine) hands.play('Slide', { fade: .1 }); break;
       case 'reload': if (!mine) { s.play(gun(p).k === 'pistol' ? 'PistolReload' : e.empty && !e.shells ? 'RifleReloadEmpty' : 'RifleReload', { loop: false }); Sound.hear(gun(p).k === 'shotgun' ? 'shotgun-shell-in' : gun(p).k + '-magazine-out', p.x, p.y + 1.3, p.z, { g: .5, far: 16 }); } else if (e.shells) hands.play(e.empty ? 'ReloadStartOpen' : 'ReloadStart', { keep: true }); else hands.play(e.empty ? 'ReloadEmpty' : 'Reload', { fade: .12 }); break;
       case 'shell': if (mine) hands.play(e.open ? 'LoadShellOpen' : 'LoadShell', { fade: .02, keep: true }); break;
@@ -125,12 +124,12 @@ const RAD = PI / 180; let gateT = 0;
 /** walking up to a closed gate: say why there is no way through */
 function gateHint(dt) {
   if ((gateT -= dt) > 0 || !me.alive || !M.world.mode.gatesClosed.length || M.phase !== 'live') return;
-  for (const g of town.data.gates) if (M.world.mode.gatesClosed.includes(g.name) && abs(me.x - (g.min[0] + g.max[0]) / 2) < 1.7 && me.z > g.min[2] - .3 && me.z < g.max[2] + .3 && -sin(me.yaw) * Math.sign(g.min[0]) > .5) { Hud.tip('This gate is closed. A 1v1 is fought between the barred gates.', 2.6); gateT = 6; Sound.cue('empty-click', .35); return; }
+  for (const g of town.data.gates) if (M.world.mode.gatesClosed.includes(g.name) && abs(me.x - (g.min[0] + g.max[0]) / 2) < 1.7 && me.z > g.min[2] - .3 && me.z < g.max[2] + .3 && me.y < g.max[1] && me.y + 1.8 > g.min[1] && -sin(me.yaw) * Math.sign(g.min[0]) > .5) { Hud.tip(/^window/.test(g.name) ? 'This window is boarded up. A 1v1 is fought between the barred gates.' : 'This gate is closed. A 1v1 is fought between the barred gates.', 2.6); gateT = 6; Sound.cue('empty-click', .35); return; }
 }
 /** a small sign while something can be vaulted, until you know it */
 let hopT = 0, hopOn = false;
 function hopHint(dt) {
-  if ((hopT -= dt) > 0) return; hopT = .1; const l = me.alive && !me.vault && me.ground && me.slide <= 0 && M.phase === 'live' && (touch || (P.vaults || 0) < 10) && M.world.ledge(me.x, me.y, me.z, me.yaw), on = !!l && !l.shut;
+  if ((hopT -= dt) > 0) return; hopT = .1; const l = me.alive && !me.vault && me.ground && me.slide <= 0 && M.phase === 'live' && (touch || (P.vaults || 0) < 10) && M.world.ledge(me.x, me.y, me.z, me.yaw), on = !!l;
   if (on !== hopOn) { hopOn = on; $('#hop').classList.toggle('on', on && (P.vaults || 0) < 10); $('#t-jump').classList.toggle('hop', on); }
 }
 function control(dt) {

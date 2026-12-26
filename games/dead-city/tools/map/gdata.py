@@ -38,8 +38,10 @@ cover=[]
 for p,d,k in ch:
     for m in(1,-1): cover.append(dict(x=round(m*p[0],2)+0.,y=round(p[1],2),z=round(m*p[2],2)+0.,facing=round(math.atan2(-m*d[0],-m*d[1]),3),type=k))
 cols=[dict(min=r3(c['min']),max=r3(c['max']),surface=c['surface'],kind=c['kind'],name=c['name'].replace('prop-','')) for c in g.C]; clips=[dict(min=r3(c['min']),max=r3(c['max']),surface='none',kind='clip',name=c['name']) for c in g.clip]; gates=[dict(name=q['name'],min=r3(q['min']),max=r3(q['max']),surface='wood',kind='gate') for q in g.T['gates']]
+# the two windows that look out of the small match: planks in the game (js/stage.js boarded()), here only the part that stops people and bullets
+WIN=[dict(name='window-A',min=[-20.98,4.4,-8.0],max=[-20.67,5.9,-6.7],surface='wood',kind='gate'),dict(name='window-B',min=[20.67,4.4,6.7],max=[20.98,5.9,8.0],surface='wood',kind='gate')]
 J=dict(name='Dead City',units='metres',up='+Y',yaw='radians, 0 looks to -Z, positive turns left (three.js camera.rotation.y)',bounds=dict(min=[-29,0,-18],max=[29,14,18]),player=dict(radius=.32,height=1.8,crouchHeight=1.2,eye=1.62,step=.36,runSpeed=5.8,note='the map was checked with these numbers'),
- modes=modes,respawns=re,gates=gates,zones=Z,
+ modes=modes,respawns=re,gates=gates+WIN,zones=Z,
  objectives=dict(hill=dict(x=0.,y=0.,z=0.,radius=6.,name='Fountain'),bombSites=[dict(name='A',x=-13.6,y=0.,z=8.6,radius=2.5),dict(name='B',x=13.6,y=0.,z=-8.6,radius=2.5)],pickups=[dict(x=x,y=y,z=z) for a,y,b in((0.,0.,-15.),(-3.3,0.,0.),(-17.,3.4,-8.6)) for x,z in((a,b),(-a+0.,-b+0.))]),
  light=dict(lightMapIntensity=round(math.pi*1.25,4),sun=dict(position=[-25,100,65],color=[1.,.90,.74],intensity=4.2,shadowCamera=dict(left=-40,right=40,top=32,bottom=-32,near=60,far=190)),ambient=dict(sky=[.52,.66,.92],ground=[.62,.45,.28],intensity=1.7),toneMapping='AgXToneMapping',exposure=1.25),
  fog=dict(color=[.66,.66,.62],near=60,far=420),minimap=dict(image='minimap.png',min=[-30,-19],max=[30,19],note='world x -> right, world z -> down'),

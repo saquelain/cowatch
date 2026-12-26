@@ -6,7 +6,7 @@ export function makeWorld(town, mode) {
   const M = town.modes[mode], closed = new Set(M.gatesClosed), list = town.colliders.concat(town.gates.filter(g => closed.has(g.name)), M.clips || []);
   const n = list.length, B = new Float32Array(n * 6), shot = new Uint8Array(n), grid = Array.from({ length: NX * NZ }, () => []), stamp = new Uint32Array(n); let tick = 0;
   list.forEach((c, i) => {
-    B.set(c.min, i * 6); B.set(c.max, i * 6 + 3); shot[i] = c.kind === 'solid' || c.kind === 'gate' ? 1 : 0;
+    B.set(c.min, i * 6); B.set(c.max, i * 6 + 3); shot[i] = c.kind === 'solid' || c.kind === 'gate' || c.kind === 'step' ? 1 : 0;   // stairs are solid stone; railings and people-only walls let bullets through
     for (let x = clampi(Math.floor((c.min[0] - X0 - .4) / CELL), NX); x <= clampi(Math.floor((c.max[0] - X0 + .4) / CELL), NX); x++) for (let z = clampi(Math.floor((c.min[2] - Z0 - .4) / CELL), NZ); z <= clampi(Math.floor((c.max[2] - Z0 + .4) / CELL), NZ); z++) grid[z * NX + x].push(i);
   });
 
@@ -23,7 +23,7 @@ export function makeWorld(town, mode) {
   function cast(ox, oy, oz, dx, dy, dz, max) {
     let best = max, box = -1, axis = 1, sign = 1;
     if (dy < 0) { const t = -oy / dy; if (t < best) { best = t; box = -2; } }
-    const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9); tick++;
+    const ix = 1 / (dx || -1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || -1e-9); tick++; // -1e-9: the same side as sx and sz below
     let gx = clampi(Math.floor((ox - X0) / CELL), NX), gz = clampi(Math.floor((oz - Z0) / CELL), NZ);
     const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(CELL * ix), tz = Math.abs(CELL * iz);
     let nx = ((X0 + (gx + (dx > 0 ? 1 : 0)) * CELL) - ox) * ix, nz = ((Z0 + (gz + (dz > 0 ? 1 : 0)) * CELL) - oz) * iz, t0 = 0;
@@ -45,7 +45,7 @@ export function makeWorld(town, mode) {
 
   // ---- walking grid -----------------------------------------------------------------------------
   const P = town.nav.nodes, count = P.length / 3, S = town.nav.cell, key = (x, z) => (Math.round(x / S) + 200) * 1000 + Math.round(z / S) + 200, at = new Map(), adj = Array.from({ length: count }, () => []), r = town.player.radius;
-  const open = i => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (const g of town.gates) if (closed.has(g.name) && x > g.min[0] - r && x < g.max[0] + r && z > g.min[2] - r && z < g.max[2] + r && y < g.max[1]) return false; return true; };
+  const open = i => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (const g of town.gates) if (closed.has(g.name) && x > g.min[0] - r && x < g.max[0] + r && z > g.min[2] - r && z < g.max[2] + r && y < g.max[1] && y + 1.8 > g.min[1]) return false; return true; };
   const ok = Uint8Array.from({ length: count }, (_, i) => open(i) ? 1 : 0);
   const link = (a, b) => { if (ok[a] && ok[b]) adj[a].push(b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])); };
   for (let i = 0; i < town.nav.links.length; i += 2) { link(town.nav.links[i], town.nav.links[i + 1]); link(town.nav.links[i + 1], town.nav.links[i]); }
@@ -77,14 +77,14 @@ export function makeWorld(town, mode) {
         let q = t - .42, under; while (q > 0 && (under = block(qx, q - .05, qz, r, 1.2)) < 0) q -= .05; q = q <= .001 ? 0 : Math.max(0, under >= 0 ? top(under) : 0); if (block(qx, q, qz, r, 1.2) >= 0) { ok = false; break; }
         const end = Math.max(q, t - 1); if (block(qx, end, qz, r, 1.2) >= 0) { ok = false; break; }
         let n = -1, e = .8 ** 2; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const m of at.get(key(qx + i * S, qz + j * S)) || []) { const g = (P[m * 3] - qx) ** 2 + (P[m * 3 + 2] - qz) ** 2; if (Math.abs(P[m * 3 + 1] - q) < .45 && g < e) { e = g; n = m; } }
-        if (n < 0 || !reach[n]) return n < 0 && !closed.size ? null : { shut: true };
+        if (n < 0 || !reach[n]) return null; // nowhere to stand, or a part that is closed in this match
         return { x: qx, y: end, z: qz, floor: q, node: n, top: t, h, nx, nz, face, thick, len: k, hand: [sx + nx * (face + Math.min(.26, thick * .7)) + nz * .3, t, sz + nz * (face + Math.min(.26, thick * .7)) - nx * .3], surface: b.surface };
       }
     }
     return null;
   }
   const leaps = new Map();
-  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2); if (l && !l.shut && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
+  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2); if (l && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
 
   const G = new Float32Array(count), from = new Int32Array(count), seen = new Uint32Array(count), hf = [], hi = []; let turn = 0;
   const push = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k) { const p = k - 1 >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hi[k] = hi[p]; k = p; } hf[k] = f; hi[k] = i; };
