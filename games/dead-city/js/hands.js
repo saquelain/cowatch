@@ -3,7 +3,7 @@ import { THREE, load, hands as scene, handCam, camera, light } from './stage.js'
 import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
 import { NADES } from './data.js';
 import { look as lens, outfit } from './parts.js';
-import { cue } from './sound.js';
+import { cue, part } from './sound.js';
 import { reach, strideTime } from './soldiers.js';
 const { abs, cos, exp, hypot, max, min, PI, sin } = Math, v = new THREE.Vector3();
 /* sounds inside the reloads and shots: seconds from the start of the gun's own clip */
@@ -14,6 +14,7 @@ const CUES = {
   sniper: { Reload: [[.08, 'magazine-out'], [.96, 'magazine-in']], ReloadEmpty: [[.08, 'magazine-out'], [.96, 'magazine-in'], [1.21, 'bolt-forward'], [1.44, 'bolt-down']], Fire: [[.33, 'bolt-up'], [.46, 'bolt-back'], [.74, 'bolt-forward'], [.98, 'bolt-down']], FireLast: [[.33, 'bolt-up'], [.46, 'bolt-back']] },
   shotgun: { Fire: [[.18, 'pump-back'], [.42, 'pump-forward']], FireLast: [[.18, 'pump-back']], LoadShell: [[.44, 'shell-in']], LoadShellOpen: [[.44, 'shell-in']], PumpClose: [[.04, 'pump-forward']] },
 };
+CUES.scout = CUES.sniper; const ARMS = { scout: 'sniper' }; // works like the heavy rifle, only faster
 const soft = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, FLAT = new THREE.Quaternion(.7179, .0855, -.0918, .6848), UP = new THREE.Vector3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
 const LOOPS = ['Idle', 'Aim', 'Walk', 'AimWalk', 'Run', 'Sprint', 'IdleEmpty', 'AimEmpty'];
 
@@ -21,7 +22,7 @@ export class Hands {
   constructor() { this.rig = new THREE.Group(); scene.add(this.rig); this.sets = {}; this.one = null; this.ow = 0; this.sway = [0, 0]; this.bob = 0; this.kick = 0; this.timers = []; this.shade = { value: 1 }; this.lit = 1; this.drop = 0; this.roll = 0; }
   /** arms of one soldier with the given guns */
   async dress(who, guns, kits = {}) {
-    const [file, gad, moves, ...anims] = await Promise.all([load(`assets/arms/${who}.glb`), load('assets/arms/anim-gadget.glb'), load('assets/soldiers/moves.glb'), ...guns.map(k => load(`assets/arms/anim-${k}.glb`))]), files = await Promise.all(guns.map(k => load(`assets/guns/${k}.glb`))), cans = await Promise.all(Object.keys(NADES).map(k => load(`assets/guns/${k}.glb`)));
+    const [file, gad, moves, ...anims] = await Promise.all([load(`assets/arms/${who}.glb`), load('assets/arms/anim-gadget.glb'), load('assets/soldiers/moves.glb'), ...guns.map(k => load(`assets/arms/anim-${ARMS[k] || k}.glb`))]), files = await Promise.all(guns.map(k => load(`assets/guns/${k}.glb`))), cans = await Promise.all(Object.keys(NADES).map(k => load(`assets/guns/${k}.glb`)));
     if (this.arms) { this.rig.remove(this.arms); this.mixer.stopAllAction(); for (const k in this.sets) this.sets[k].gm.stopAllAction(); }
     this.arms = clone(file.scene); this.arms.rotation.y = PI; this.rig.add(this.arms); this.mixer = new THREE.AnimationMixer(this.arms); this.slot = this.arms.getObjectByName('WeaponR'); this.sets = {}; this.one = null; this.gun = null;
     guns.forEach((k, i) => {
@@ -43,7 +44,7 @@ export class Hands {
     const S = this.gun; if (!S?.clips[name]) return; const c = S.clips[name], twin = S.clips['Aim' + name] ? 'Aim' + name : null; if (this.one) for (const a of this.one.acts) if (a) a.weight = 0;
     const acts = [name, twin].map(n => { if (!n) return null; const a = this.act(S, n); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.timeScale = speed; a.play(); a.weight = 0; return a; });
     this.one = { name, acts, t: 0, len: c.duration / speed, fade, keep }; const u = c.userData || {}, g = u.gunClip && S.gun[u.gunClip]; this.timers.length = 0;
-    if (g) { const d = (u.gunDelay || 0) / speed; this.later(d, () => { S.gm.stopAllAction(); const a = S.gm.clipAction(g); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.timeScale = speed; a.play(); if (!d) S.gm.update(0); }); for (const [t, s] of CUES[S.k]?.[u.gunClip] || []) this.later(d + t / speed, () => cue(S.k + '-' + s, .55)); }
+    if (g) { const d = (u.gunDelay || 0) / speed; this.later(d, () => { S.gm.stopAllAction(); const a = S.gm.clipAction(g); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.timeScale = speed; a.play(); if (!d) S.gm.update(0); }); for (const [t, s] of CUES[S.k]?.[u.gunClip] || []) this.later(d + t / speed, () => part(S.k, s, .55)); }
   }
   later(t, f) { if (t <= 0) f(); else this.timers.push([t, f]); }
   /** shells left open: the pump stays back until it is loaded */

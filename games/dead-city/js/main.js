@@ -8,7 +8,7 @@ import * as Smoke from './smoke.js';
 import * as Sound from './sound.js';
 import * as Hud from './hud.js';
 import { icon } from './icons.js';
-import { CHALLENGES, GUNS, LEVELS, PAINTS, PARTS, PLAIN, PRIMARY, MAPS, PRIZE, RANKS, RANK_GIFTS, RULES, SIZES, SLOTS, SOLDIERS, SQUADS, rank, ruleText, tuned } from './data.js';
+import { botGun, CHALLENGES, GUNS, LEVELS, PAINTS, PARTS, PLAIN, PRIMARY, MAPS, PRIZE, RANKS, RANK_GIFTS, RULES, SIZES, SLOTS, SOLDIERS, SQUADS, rank, ruleText, tuned } from './data.js';
 import * as Career from './career.js';
 import { outfit, swatch } from './parts.js';
 import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
@@ -62,7 +62,7 @@ let run = { prize: 0, got: [], xp: 0, guns: {}, slideT: -9 };
 
 // ---------------------------------------------------------------- the gunsmith: parts and paint for each gun
 const B = { k: 'ar', slot: 'sight', test: null, group: new THREE.Group(), gun: {}, t: 0, turn: 0, tip: 0, to: 0 }; scene.add(B.group); B.group.visible = false; B.group.rotation.order = 'XYZ';
-const LONG = { ar: [.9, .13, .02], smg: [.72, .09, .02], shotgun: [1.05, .19, .02], sniper: [1.25, .3, .03], pistol: [.34, .06, .0] }, FACE = { sight: .34, muzzle: -.62, mag: .1, side: PI - .45, paint: 0 };
+const LONG = { ar: [.9, .13, .02], smg: [.72, .09, .02], shotgun: [1.05, .19, .02], sniper: [1.25, .3, .03], scout: [1.08, .2, .03], pistol: [.34, .06, .0] }, FACE = { sight: .34, muzzle: -.62, mag: .1, side: PI - .45, paint: 0 };
 const partName = (k, slot, id) => id === 'std' ? (slot === 'sight' ? PLAIN.sight[k] : PLAIN[slot]) : slot === 'paint' ? PAINTS[id] : PARTS[id].name;
 async function openBench(k) { mode = 'bench'; show('bench'); B.t = 0; B.turn = 0; B.tip = 0; $('#bn-back').innerHTML = icon('arrow-left') + 'Back'; await pickGun(k); }
 function closeBench() { B.group.visible = false; menu(); }
@@ -87,7 +87,7 @@ function drawBench() {
 function benchFrame(dt) {
   B.t += dt; const tall = innerWidth < innerHeight, asp = innerWidth / innerHeight, [len, , ] = LONG[B.k], a = SPOT.yaw + PI + .32, F = tall ? 34 : 30, wide = 2 * tan(F * PI / 360) * asp, d = min(len * (tall ? 1.15 : 1.0) / (wide * (tall ? .86 : .46)), 3.2), fx = -sin(a), fz = -cos(a), rx = -fz, rz = fx, side = tall ? 0 : d * wide * .235, up = tall ? d * 2 * tan(F * PI / 360) * .27 : d * .015, y = 1.32;
   camera.position.set(SPOT.x - fx * d - rx * side, y - up, SPOT.z - fz * d - rz * side); camera.lookAt(v.set(SPOT.x - rx * side, y - up, SPOT.z - rz * side)); Stage.lens(F);
-  B.to += ((B.slot === 'side' && B.k === 'sniper' ? -.3 : FACE[B.slot] || 0) + B.turn + sin(B.t * .5) * .12 - B.to) * (1 - exp(-dt * 7)); B.lean = (B.lean || 0) + (B.tip - .12 - (B.lean || 0)) * (1 - exp(-dt * 9)); B.group.position.set(SPOT.x, y, SPOT.z);
+  B.to += ((B.slot === 'side' && GUNS[B.k].scope ? -.3 : FACE[B.slot] || 0) + B.turn + sin(B.t * .5) * .12 - B.to) * (1 - exp(-dt * 7)); B.lean = (B.lean || 0) + (B.tip - .12 - (B.lean || 0)) * (1 - exp(-dt * 9)); B.group.position.set(SPOT.x, y, SPOT.z);
   // the left side of the gun looks at the camera; dragging turns it round, up and down tips it
   B.group.quaternion.setFromAxisAngle(v.set(rx, 0, rz), -B.lean).multiply(q0.setFromAxisAngle(w.set(0, 1, 0), a - PI / 2 + PI + B.to));
 }
@@ -110,7 +110,7 @@ async function play() {
 const goLabel = () => $('#b-go').innerHTML = `${icon('play')}Play`;
 async function build() {
   const S = SIZES[P.size], mine = SOLDIERS[P.who].squad, other = mine === 'night' ? 'iron' : 'night', shuffle = a => a.map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : SOLDIERS[w].gun, human: !t && !i, kit: !t && !i ? { [P.gun]: tuned(P.gun, P.guns[P.gun]), pistol: tuned('pistol', P.guns.pistol) } : null }); if (Stage.town.map !== MAPS[P.map]) await changeMap(P.map);
+  const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), light = Math.random() < .5, man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : botGun(w, light), human: !t && !i, kit: !t && !i ? { [P.gun]: tuned(P.gun, P.guns[P.gun]), pistol: tuned('pistol', P.guns.pistol) } : null }); if (Stage.town.map !== MAPS[P.map]) await changeMap(P.map);
   const W = worlds[P.map + S.map] ||= makeWorld(town.data, S.map); P.side ^= 1; M = newMatch(W, { size: P.size, rules: P.rules, level: P.level, side: P.side, seed: random() * 1e9 | 0, players: [A.map((w, i) => man(w, i, 0)), B.map((w, i) => man(w, i, 1))] }); me = M.people[0]; M.rule = { ...M.rule, ...ruleText(P.rules, P.map) };
   clearCrew(); for (const p of M.people) { const s = new Soldier(await loadSoldier(p.who), p.who, { rim: !P.edges ? null : p.team ? new THREE.Color(.7, .13, .04) : new THREE.Color(.03, .11, .24) }); if (p === me) for (const k of [P.gun, 'pistol']) { await s.arm(k, true); await s.outfit(k, P.guns[k]); } else { await s.arm(p.primary); await s.arm('pistol'); } s.onStep = foot => boot(p, foot); crew.push(s); }
   await hands.dress(P.who, [P.gun, 'pistol'], P.guns); crew[0].ghost(true); Stage.setGates(W.mode.gatesClosed);
@@ -118,6 +118,7 @@ async function build() {
 function start() {
   mode = 'play'; Career.newDay(P); run = { prize: 0, got: [], xp: P.xp, guns: Object.fromEntries([P.gun, 'pistol'].map(k => [k, P.guns[k].xp])), slideT: -9 }; seen.clear(); show('hud'); Hud.begin(M, me); Hud.dead(''); K = {}; killer = null; aimed = null; lens = P.fov; look = [0, 0]; edge = 0; calm = performance.now() + 250; Sound.tune('off'); Sound.scenery(true); Platform.gameplayStart(); board = false; Hud.board(false); hands.take(P.gun); lock();
   if (P.told >= 4 && !P.smoked) { P.smoked = 1; Hud.tip(touch ? 'New: the cloud button throws a smoke grenade. Nobody sees through it.' : 'New: <kbd>E</kbd> throws a smoke grenade. Nobody sees through it.', 7); }
+  else if (P.told >= 4 && !P.vested) { P.vested = 1; Hud.tip('New: everybody wears a vest. It takes half of every hit in the chest and stomach until it is torn. Head, arms and legs are open, and the Longreach goes straight through it.', 10); }
   if (P.told < 4) { if (++P.told > 2) P.smoked = 1; Hud.tip(P.told > 2 ? (touch ? 'Three grenades: the bomb hurts, the sun blinds, the cloud hides you. A flash on the screen blinds you too, so look away.' : '<kbd>G</kbd> frag grenade, <kbd>F</kbd> flash grenade, <kbd>E</kbd> smoke grenade. A flash on your screen blinds you too, so look away.') : touch ? 'Left thumb walks, right thumb looks. Push the stick to the edge to sprint.' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Shift</kbd> sprint, right mouse button aims, <kbd>C</kbd> while sprinting slides, <kbd>Space</kbd> vaults a window or climbs a crate', 9); }
 }
 function finish() {
@@ -145,7 +146,7 @@ function events() {
       case 'round': if (M.rules === 'rounds') Hud.say(`Round ${e.n}`, M.world.small ? 'One against one. The barred gates stay closed.' : 'Stay alive. One life each.', 2.2); else Hud.say(M.rule.name, M.rules === 'dm' ? `First side to ${M.limit} wins${M.world.small ? '. The barred gates stay closed.' : ''}` : `Stand at the ${MAPS[P.map].hold} to score`, 2.4); break;
       case 'go': if (M.rules !== 'rounds' || M.round === 1) Hud.say('Go', '', .8); Sound.cue('tick', .7); break;
       case 'shot': shotFx(e, p, s, mine); break;
-      case 'hurt': if (e.by === me.id && !mine) { Hud.hit(e.dead ? 'dead' : e.head ? 'head' : ''); Sound.cue(e.dead ? 'kill' : e.head ? 'head' : 'hit', e.dead ? .75 : .55); } if (mine) { Sound.cue('hurt', .6); shake = min(1, shake + e.dmg / 60); const q = M.people[e.by]; if (q) Hud.from(atan2(-(q.x - me.x), -(q.z - me.z))); } break;
+      case 'hurt': if (e.by === me.id && !mine) { Hud.hit(e.dead ? 'dead' : e.head ? 'head' : e.torn ? 'torn' : e.held ? 'vest-on' : ''); Sound.cue(e.dead ? 'kill' : e.head ? 'head' : e.torn ? 'torn' : e.held ? 'plate' : 'hit', e.dead ? .75 : .55); } if (mine) { Sound.cue('hurt', e.held ? .4 : .6); if (e.held) { Hud.vest(e.torn); Sound.cue(e.torn ? 'torn' : 'plate', e.torn ? .8 : .5); } shake = min(1, shake + e.dmg / 60); const q = M.people[e.by]; if (q) Hud.from(atan2(-(q.x - me.x), -(q.z - me.z))); } break;
       case 'kill': killed(e, p, s, mine); break;
       case 'jump': boot(p, 0, .45); break;
       case 'land': if (e.hard > 3) { const k = min(1, .5 + e.hard * .06); boot(p, 0, k); setTimeout(() => M && boot(p, 1, k * .9), 45); mine ? Sound.cue('land', min(.7, e.hard * .07)) : Sound.hear('land', p.x, p.y, p.z, { g: .7, far: 24 }); if (mine) hands.land = min(1, e.hard / 8); Fx.dust(p.x, p.y, p.z, 2); } break;

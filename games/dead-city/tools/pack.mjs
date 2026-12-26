@@ -1,8 +1,8 @@
 /* Makes the small game files from the full model packs.
- *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|moves|guns|arms|small|nades|all]
+ *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|moves|guns|arms|small|nades|all] [only this gun]
  * Needs @gltf-transform/core, extensions, functions, meshoptimizer and sharp. */
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { createRequire } from 'module';
-const [, , IN, MODS, WHAT = 'all'] = process.argv, mod = p => import(pathToFileURL(path.join(MODS, 'node_modules', p)).href), OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '../assets');
+const [, , IN, MODS, WHAT = 'all', ONLY] = process.argv, mod = p => import(pathToFileURL(path.join(MODS, 'node_modules', p)).href), OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '../assets');
 const { NodeIO, Document } = await mod('@gltf-transform/core/dist/index.js'), X = await mod('@gltf-transform/extensions/dist/index.js'), F = await mod('@gltf-transform/functions/dist/index.js'), M = await mod('meshoptimizer/index.js');
 const sharp = createRequire(path.join(path.resolve(MODS), 'x.js'))('sharp');
 await M.MeshoptEncoder.ready; await M.MeshoptDecoder.ready; await M.MeshoptSimplifier.ready;
@@ -35,11 +35,11 @@ if (on('arms')) {
   for (const n of ['ar', 'smg', 'sniper', 'shotgun', 'pistol', 'gadget']) await out(await io.read(find(`anim-${n}.glb`)), `arms/anim-${n}.glb`);
 }
 if (on('nades')) for (const n of ['flash', 'frag', 'smoke']) { const d = await io.read(find(`gadget-${n}.glb`)); await pictures(d, 256); await out(d, `guns/${n}.glb`); }
-const GUNS = { ar: 'ar-rifle-light', smg: 'smg-light', sniper: 'sniper-light', shotgun: 'shotgun-light', pistol: 'pistol-light' };
-if (on('guns')) for (const k in GUNS) { const d = await io.read(find(GUNS[k] + '.glb')); await pictures(d, 1024, 84); await out(d, `guns/${k}.glb`); }
+const GUNS = { ar: 'ar-rifle-light', smg: 'smg-light', sniper: 'sniper-light', scout: 'scout-light', shotgun: 'shotgun-light', pistol: 'pistol-light' };
+if (on('guns')) for (const k in GUNS) { if (ONLY && k !== ONLY) continue; const d = await io.read(find(GUNS[k] + '.glb')); await pictures(d, 1024, 84); await out(d, `guns/${k}.glb`); }
 
 // Guns in other players' hands: one mesh, one material, colours in the corners, about 4,000 triangles.
-if (on('small')) for (const k in GUNS) {
+if (on('small')) for (const k in GUNS) { if (ONLY && k !== ONLY) continue;
   const d = await io.read(find(GUNS[k] + '.glb')), R = d.getRoot(), P = [], C = [], I = [], pix = new Map(), skip = /^(Round|EmptyCase|EmptyShell|Shell|HandShell|TubeShell|MagazineRounds|RecoilSpring|BufferSpring|Buffer|Hammer)$/;
   for (const t of R.listTextures()) { const r = await sharp(t.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true }); pix.set(t, r); }
   const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, marks = {};

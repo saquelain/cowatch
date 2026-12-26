@@ -1,6 +1,6 @@
 /* The match: people, movement, guns, damage, rules. Runs without graphics, so tools/balance.mjs can play thousands of matches.
  * Everything that is worth showing or hearing is put into match.events. */
-import { GUNS, LEVELS, NADES, RULES, SIZES, VIEW } from './data.js';
+import { GUNS, LEVELS, NADES, RULES, SIZES, VEST, VIEW } from './data.js';
 import { think } from './bots.js';
 export const EYE = 1.66, LOW = 1.12, TALL = 1.8, SHORT = 1.2, R = .32, RUN = 5, SPRINT = 6.9, CROUCH = 2.5, G = 15, JUMP = 5.1;
 const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt, exp } = Math;
@@ -14,7 +14,7 @@ export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', 
   players.forEach((team, t) => team.forEach((p, i) => {
     const hp = Math.round(100 * (1 + (big / team.length - 1) * RULES[rules].tough));
     M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, primary: p.gun, kit: p.kit, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
-      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: false, hp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, foot: 0, safe: 0,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: false, hp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, foot: 0, safe: 0,
       guns: [], cur: 0, nades: { flash: 0, frag: 0, smoke: 0 }, kind: 'flash', view: VIEW, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
   }));
   startRound(M); return M;
@@ -28,7 +28,7 @@ const say = (M, type, o) => M.events.push({ type, ...o });
 
 function equip(p) { p.guns = [p.primary, 'pistol'].map(k => { const g = p.kit?.[k] || GUNS[k]; return { k, g, mag: g.mag, spare: g.spare }; }); p.cur = 0; for (const k in NADES) p.nades[k] = NADES[k].each; }
 function place(M, p, s) {
-  Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 });
+  Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 });
   equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id });
 }
 function startRound(M) {
@@ -105,14 +105,17 @@ function move(M, p, dt, I) {
 }
 
 // ---- where a body can be hit --------------------------------------------------------------------
-const H = { head: [0, 0, 0], a: [0, 0, 0], b: [0, 0, 0], k: [0, 0, 0] };
-/** head centre, chest top, hips, feet for the pose the soldier is in */
+const H = { head: [0, 0, 0], a: [0, 0, 0], b: [0, 0, 0], k: [0, 0, 0], arms: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] };
+/* arms with a gun in the hands, measured on the models: shoulder, elbow, hand; [right, up, forward] from the top of the chest */
+const ARMS = [[-.12, .02, .12], [-.1, -.15, .28], [.06, -.1, .48], [.28, .03, 0], [.4, -.14, .06], [.2, -.02, .2]];
+/** head centre, chest top, hips, feet, arms for the pose the soldier is in */
 export function body(p) {
   const v = min(1, hypot(p.vx, p.vz) / 2), c = p.crouch ? (p.slide > 0 ? 2 : 1 - v * .45) : 0, sx = -sin(p.yaw), sz = -cos(p.yaw), run = p.crouch ? 0 : v * (p.sprint ? .12 : .06);
   const set = (o, f, y) => { o[0] = p.x + sx * f; o[1] = p.y + y; o[2] = p.z + sz * f; };
   if (p.vault) { const k = p.vault.k, m = (a, b) => a + (b - a) * k; set(H.head, m(.1, .12), m(1.73, .84)); set(H.a, m(0, .02), m(1.42, .55)); set(H.b, 0, m(1, .3)); set(H.k, m(0, .5), m(.12, .16)); }
   else if (c === 2) { set(H.head, -.12, .92); set(H.a, -.12, .68); set(H.b, 0, .3); set(H.k, .7, .2); }
   else { set(H.head, .1 + run + c * .2, 1.73 - c * .53 - run * .4); set(H.a, run * .6 + c * .12, 1.42 - c * .5); set(H.b, 0, 1 - c * .45); set(H.k, c * .12, .12); }
+  ARMS.forEach(([r, u, f], i) => { const o = H.arms[i]; f += c === 1 ? .1 : 0; o[0] = H.a[0] - sz * r + sx * f; o[1] = H.a[1] + u; o[2] = H.a[2] + sx * r + sz * f; });
   return H;
 }
 /* closest approach of a line o + d·t to a segment a-b */
@@ -127,8 +130,9 @@ export function target(M, p, ox, oy, oz, dx, dy, dz, far, grow = 0) {
   for (const q of M.people) {
     if (!q.alive || q.team === p.team) continue; const x = q.x - ox, y = q.y + .9 - oy, z = q.z - oz, t = x * dx + y * dy + z * dz; if (t < -1 || x * x + y * y + z * z - t * t > (1.5 + grow) ** 2) continue;
     const b = body(q); let h = toSegment(ox, oy, oz, dx, dy, dz, b.head, [b.head[0], b.head[1] + .05, b.head[2]], .15 + grow, d); if (h >= 0) { d = h; best = { who: q, part: 'head', d }; }
-    h = toSegment(ox, oy, oz, dx, dy, dz, b.a, b.b, .235 + grow, d); if (h >= 0 && (h < d - .12 || best?.who !== q)) { d = h; best = { who: q, part: 'body', d }; }
+    h = toSegment(ox, oy, oz, dx, dy, dz, b.a, b.b, .21 + grow, d); if (h >= 0 && (h < d - .12 || best?.who !== q)) { d = h; best = { who: q, part: 'body', d }; }
     h = toSegment(ox, oy, oz, dx, dy, dz, b.b, b.k, .2 + grow, d); if (h >= 0 && (h < d - .05 || best?.who !== q)) { d = h; best = { who: q, part: 'legs', d }; }
+    if (best?.who !== q && !q.vault) for (const i of [0, 1, 3, 4]) { h = toSegment(ox, oy, oz, dx, dy, dz, b.arms[i], b.arms[i + 1], .06 + grow, d); if (h >= 0) { d = h; best = { who: q, part: 'arms', d }; } } // only where the shot misses everything behind the arm
   }
   return best;
 }
@@ -141,18 +145,20 @@ function shoot(M, p) {
     const a = M.rand() * 2 * PI, r = g.pellets ? sp * sqrt((i + M.rand()) / g.pellets) : sp * sqrt(M.rand()), yy = yaw + cos(a) * r / max(.2, cos(pitch)), pp = pitch + sin(a) * r, dx = -sin(yy) * cos(pp), dy = sin(pp), dz = -cos(yy) * cos(pp);
     const far = W.cast(p.x, oy, p.z, dx, dy, dz, 120), box = W.ray.box, axis = W.ray.axis, sign = W.ray.sign, h = target(M, p, p.x, oy, p.z, dx, dy, dz, far), d = h ? h.d : far;
     ends.push({ x: p.x + dx * d, y: oy + dy * d, z: p.z + dz * d, who: h ? h.who.id : -1, part: h?.part, axis, sign, surface: h ? '' : box === -1 ? 'sky' : box === -2 ? 'ground' : W.surface(box) });
-    if (h) { const k = d <= g.near ? 1 : d >= g.far ? g.least : 1 - (1 - g.least) * (d - g.near) / (g.far - g.near), dmg = g.damage * k * (h.part === 'head' ? g.head : h.part === 'legs' ? g.legs : 1); const e = sum.get(h.who) || { dmg: 0, head: false }; e.dmg += dmg; e.head ||= h.part === 'head'; sum.set(h.who, e); }
+    if (h) { const k = d <= g.near ? 1 : d >= g.far ? g.least : 1 - (1 - g.least) * (d - g.near) / (g.far - g.near), dmg = g.damage * k * (h.part === 'head' ? g.head : h.part === 'legs' ? g.legs : h.part === 'arms' ? g.arms || .85 : 1); const e = sum.get(h.who) || { dmg: 0, vest: 0, head: false, sure: false }; e.dmg += dmg; if (g.sure) e.sure ||= h.part !== 'legs'; else if (h.part === 'body') e.vest += dmg; e.head ||= h.part === 'head'; sum.set(h.who, e); }
   }
   say(M, 'shot', { id: p.id, gun: G0.k, last, ends, aim: p.aim });
   M.noises.push({ x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, r: g.quiet || 45, t: M.t });
   const m = 1 - .3 * p.aim - (p.crouch ? .12 : 0); p.kickP += g.kick[0] * m * (.8 + M.rand() * .4); p.kickY += g.kick[1] * m * (M.rand() * 2 - 1) * 1.1; p.bloom = min(.03, p.bloom + g.bloom);
-  for (const [q, e] of sum) hurt(M, q, p, e.dmg, e.head, G0.k);
+  for (const [q, e] of sum) hurt(M, q, p, e.dmg, e.head, G0.k, e.vest, e.sure);
 }
-export function hurt(M, q, by, dmg, head, how) {
+/** vest: how much of the damage arrives at chest and stomach; sure: it kills whatever is left */
+export function hurt(M, q, by, dmg, head, how, vest = 0, sure = false) {
   if (!q.alive || q.safe > 0 || M.phase !== 'live') return;
-  if (q.human && by && !by.human) dmg *= by.level.hurt; dmg = min(q.hp, dmg); q.hp -= dmg; q.hurtT = 0;
+  if (q.human && by && !by.human && !(sure && by.level.hurt > .7)) { dmg *= by.level.hurt; vest *= by.level.hurt; } else if (sure) dmg = max(dmg, q.hp);
+  const held = min(q.vest, vest * VEST.part), torn = held > 0 && held >= q.vest; q.vest -= held; dmg = min(q.hp, dmg - held); q.hp -= dmg; q.hurtT = 0;
   if (by) { by.damage += dmg; q.by.set(by.id, (q.by.get(by.id) || 0) + dmg); if (q.bot) { q.bot.hitBy = by.id; q.bot.hitT = M.t; } }
-  say(M, 'hurt', { id: q.id, by: by ? by.id : -1, dmg, head, hp: q.hp, dead: q.hp <= .01 }); if (q.hp > .01) return;
+  say(M, 'hurt', { id: q.id, by: by ? by.id : -1, dmg, head, held, torn, hp: q.hp, dead: q.hp <= .01 }); if (q.hp > .01) return;
   q.alive = false; q.vault = null; q.hp = 0; q.deaths++; q.streak = 0; q.back = M.rule.respawn; q.sprint = false; q.aim = 0; q.act = ''; q.slide = 0;
   const e = { id: q.id, by: by ? by.id : -1, how, head, assist: [] };
   if (by) {

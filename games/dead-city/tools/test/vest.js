@@ -1,0 +1,7 @@
+// the light rifle in the hands (bolt, reload), what a hit in the vest looks like, and a soldier carrying the rifle
+module.exports=async(p,shot)=>{await p.evaluate(async()=>{window.hurt=(await import('./js/sim.js')).hurt;const G=GAME,P=G.P;P.xp=50000;P.gun='scout';P.told=9;P.smoked=P.vested=1;P.size='1v1';G.test.hold=true;P.who='zero';await G.play();G.look=[0,0];const M=G.M,foe=M.people[1],s=G.crew[1];window.foe=foe;window.pos=[-20,-12];window.run=t=>{G.test.skip=true;for(let i=0;i<t*60;i++){foe.bot.off=1;foe.hp=foe.maxHp;[foe.x,foe.z]=pos;G.matchFrame(1/60)}G.test.skip=false;for(let i=0;i<3;i++)G.matchFrame(.001)};run(4.4);await s.arm('scout');foe.guns[0]={...G.me.guns[0]};run(.5)});
+const at=async(n,f)=>{await p.evaluate(f);await shot('v_'+n);if(process.env.LOG)console.log(n,await p.evaluate(()=>[GAME.me.hp,GAME.me.vest,document.querySelector('#mark').className,document.querySelector('#mark').style.opacity].join(' ')))};
+await at('bolt',()=>{GAME.keys.fire=true;run(.05);GAME.keys.fire=false;run(.45)});await at('reload',()=>{run(1);GAME.keys.reload=true;run(.5)});
+await at('hit',()=>{run(2);GAME.me.safe=0;hurt(GAME.M,GAME.me,foe,24,false,'ar',24);run(.02)});await at('torn',()=>{run(.5);GAME.me.vest=8;hurt(GAME.M,GAME.me,foe,40,false,'ar',40);run(.02)});
+await at('mark',()=>{const me=GAME.me,d=2.6;pos=[me.x-Math.sin(me.yaw)*d-Math.cos(me.yaw)*.5,me.z-Math.cos(me.yaw)*d+Math.sin(me.yaw)*.5];foe.y=me.y;foe.safe=0;run(.6);foe.input.yaw=me.yaw-1.9;foe.vest=5;run(.3);hurt(GAME.M,foe,me,20,false,'scout',20);run(.02)});
+};

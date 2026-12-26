@@ -56,6 +56,7 @@ const SEAT = {
   smg: { rail: .0957, sight: 'Sight', z: .034, m: [.0142, .03], s: [.0185, .15], laser: [.034, .06, .29, -PI / 2], more: [0, -.036, .0065], loop: .011, back: .05 },
   shotgun: { rail: .0935, sight: 'Sight', z: .09, rise: .013, m: [.0135, .03], s: [.021, .2], laser: [.0245, .05, .545, -PI / 2], tube: [.033, .575, .066] },
   sniper: { rail: .106, sight: 'Scope', z: .02, m: [.0195, .1, .108], s: [.0245, .26], more: [0, -.022, 0], loop: .02, back: .112 },
+  scout: { rail: .106, sight: 'Scope', z: .02, m: [.0128, .024], s: [.0195, .19], more: [0, -.02, 0], loop: .018, back: .022 },
   pistol: { rail: .0885, z: -.014, rise: .0115, on: 'Slide', m: [.0118, .006], s: [.0148, .125], laser: [0, .0235, .118, 0], more: [0, -.017, -.0045], loop: .013, back: .006 },
 };
 function part(name, o) {
@@ -111,7 +112,7 @@ export function outfit(gun, k, kit = {}, ready = null) {
   if (sight) { const rise = sight === 'reflex' || S.rise ? S.rise || 0 : 0, y = line.y + rise, o = part(sight, { down: +(y - S.rail).toFixed(4) }); o.position.set(0, y, sight === 'scope3' ? line.z + .066 : sight === 'short' ? line.z + .085 : S.z); put(o, S.on ? find(S.on) : body); info.rise = rise; }
   const muzzle = find('Muzzle'); muzzle.position.copy(mz); if (kit.muzzle && kit.muzzle !== 'std') { const q = kit.muzzle === 'silencer', o = part(kit.muzzle, q ? { r: S.s[0], l: S.s[1] } : { r: S.m[0], ...S.m[2] && { l: S.m[2] } }), back = q && S.back || S.m[1]; o.position.set(mz.x, mz.y, mz.z - back); put(o); muzzle.position.z += (q ? S.s[1] : kit.muzzle === 'choke' ? .07 : S.m[2] || .054) - back; }
   if (kit.side === 'laser') { const o = part('laser', {}), [x, y, z, turn] = S.laser; o.rotation.z = turn; o.position.set(x, y, z); put(o); }
-  const bolt = kit.side === 'bolt' || kit.side === 'pump'; gun.traverse(o => { if (o.isMesh && (k === 'sniper' ? o.name === 'Bolt_1' : k === 'shotgun' && o.name === 'Pump_1')) { const m = o.material, K = o.userData.raw2 ||= { c: m.color.clone(), r: m.roughness, m: m.metalness }; if (bolt) { m.color.setRGB(.75, .3, .035); m.roughness = .32; m.metalness = 1; } else { m.color.copy(K.c); m.roughness = K.r; m.metalness = K.m; } } });
+  const bolt = kit.side === 'bolt' || kit.side === 'pump'; gun.traverse(o => { if (o.isMesh && (k === 'sniper' || k === 'scout' ? o.name === (k === 'sniper' ? 'Bolt_1' : 'Bolt_0') : k === 'shotgun' && o.name === 'Pump_1')) { const m = o.material, K = o.userData.raw2 ||= { c: m.color.clone(), r: m.roughness, m: m.metalness }; if (bolt) { m.color.setRGB(.75, .3, .035); m.roughness = .32; m.metalness = 1; } else { m.color.copy(K.c); m.roughness = K.r; m.metalness = K.m; } } });
   if (kit.mag === 'ext') { if (S.tube) { const o = part('tube', { l: S.tube[2] }); o.position.set(0, S.tube[0], S.tube[1]); put(o); } else { const M = find('Magazine'); for (const c of M.children.filter(c => c.isMesh && !c.userData.part)) { const o = new THREE.Mesh(c.geometry, c.material); gun.updateMatrixWorld(true); o.applyMatrix4(gun.matrixWorld.clone().invert().multiply(c.matrixWorld)); o.position.add(new THREE.Vector3(...S.more)); o.userData.keep = true; put(o, M); } } }
   if (kit.mag === 'quick') { const o = part('loop', { w: S.loop }), M = find('Magazine'); o.position.fromArray(M.userData.foot ||= foot(gun, M)); put(o, M); }
   coat(gun, kit.paint || 'factory'); return info;

@@ -42,6 +42,12 @@ the further it is outside the edge and the further away; behind a wall it does n
 Smoke is a heap of soft balls that stop at walls (`smoke()` in `js/sim.js`). `veil()` measures the smoke between two points; the bots' eyes, the
 enemy marker, the aim help, muzzle flashes and flash grenades all ask it, and `js/smoke.js` draws the same balls. Bullets go through smoke.
 `node tools/test/smoke.mjs` checks it, `node tools/test/stairs.mjs` checks that nobody sees or shoots through stairs.
+Hits (`hurt`, `target`, `body` in `js/sim.js`): head, body (chest and stomach), arms and legs are separate. Everybody starts a life with a vest (`VEST`):
+it takes half of every hit in the body until 50 points are used up, and nothing of hits in the head, arms or legs or of explosions. The Longreach
+(`sure`) kills with any hit except the legs, vest or not; the Harrier kills in one hit only without a vest or in the head. Both marksmen carry the same
+rifle in a match (`botGun`), so that no side has the only Longreach. `node tools/test/hits.mjs` checks every case and prints the hits each gun needs,
+`node open.js vest.js` shows it. The Harrier's model is `createScout` in `shared/3d/guns.js`; its arms are those of the Longreach, played faster.
+
 Unlocks (`js/data.js`, bottom): ranks open guns, soldiers and five paints (`RANK_GIFTS`); every gun has ten levels of its own (`GUN_POINTS`,
 `TRACK`: 10 points a kill, 15 a headshot) that bring parts and paints. `tuned(k, kit)` returns the numbers of a gun with its parts on; only the
 player has a kit, bots use plain guns. Each day brings an easy, a middle and a hard challenge (`CHALLENGES`), picked from the date and never

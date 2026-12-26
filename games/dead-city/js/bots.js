@@ -1,5 +1,5 @@
 /* The other soldiers. They only use what a person could know: what they see, what they hear, where they were hit from. */
-import { NADES } from './data.js';
+import { GUNS, NADES } from './data.js';
 import { body, glare, gun, hidden, wrap } from './sim.js';
 const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt, exp } = Math;
 /** how high to throw so that it comes down d metres away, h metres below the eye */
@@ -94,7 +94,7 @@ export function think(M, p, dt) {
         const m = B.way[min(B.way.length - 1, B.wi + 5)]; if (!look) look = [atan2(-(m[0] - p.x), -(m[2] - p.z)) + sin(M.t * .9 + B.scan) * .28, atan2((m[1] - p.y) * .8, max(2, hypot(m[0] - p.x, m[2] - p.z)))];
         I.sprint = !T && abs(a) < .6 && d > .8 && !I.aim && (!fresh || hypot(fresh.x - p.x, fresh.z - p.z) > 14 || B.mode === 'cover' || B.mode === 'run');
         // near a corner where someone was heard: slower and ready
-        if (fresh && !I.sprint && M.t - fresh.t < 3 && B.mode !== 'cover') I.aim = hypot(fresh.x - p.x, fresh.z - p.z) < 16 && G.k !== 'sniper';
+        if (fresh && !I.sprint && M.t - fresh.t < 3 && B.mode !== 'cover') I.aim = hypot(fresh.x - p.x, fresh.z - p.z) < 16 && !G.g.scope;
       }
     } else if (B.mode === 'cover') { I.crouch = !T; if (fresh && !look) look = [atan2(-(fresh.x - p.x), -(fresh.z - p.z)), 0]; }
     B.goalT += dt; if (B.goalT > 14 || B.quit) { B.quit = false; B.foot = null; B.way = null; B.goalT = 0; }
@@ -143,7 +143,7 @@ function plan(M, p, B, fresh) {
   if (M.rules === 'hold' && M.rand() < .78) { const a = M.rand() * 2 * PI, r = 2.8 + M.rand() * 2.6; t = [O.hill.x + cos(a) * r, 0, O.hill.z + sin(a) * r]; }
   else if (fresh) t = [fresh.x, fresh.y, fresh.z];
   else if (M.quiet > (W.small ? 6 : 10)) { const E = M.people.filter(q => q.team !== p.team && q.alive); if (E.length) { const q = pick(M, E); t = [q.x + (M.rand() - .5) * 8, q.y, q.z + (M.rand() - .5) * 8]; } }
-  if (!t && W.tops.length && M.rand() < (p.primary === 'sniper' ? .6 : .42)) for (let i = 0; i < 8 && !t; i++) { const c = pick(M, W.tops); if (c[1] < 1.8 && i < 5) continue; const d = hypot(c[0] - p.x, c[2] - p.z), side = (p.team ^ M.side) ? -1 : 1; if (d > 5 && d < 30 && c[0] * side > -20) t = c; }   // up onto something
-  if (!t) { const far = p.primary === 'sniper' ? W.cover.filter(c => c.y > 2 || abs(c.z) > 13) : null; for (let i = 0; i < 6; i++) { t = far?.length && M.rand() < .5 ? (c => [c.x, c.y, c.z])(pick(M, far)) : W.point(M.rand() * W.points | 0); const d = hypot(t[0] - p.x, t[2] - p.z), side = (p.team ^ M.side) ? -1 : 1; if (d > 9 && t[0] * side > -14 + i * -2) break; } }
+  if (!t && W.tops.length && M.rand() < (GUNS[p.primary].scope ? .6 : .42)) for (let i = 0; i < 8 && !t; i++) { const c = pick(M, W.tops); if (c[1] < 1.8 && i < 5) continue; const d = hypot(c[0] - p.x, c[2] - p.z), side = (p.team ^ M.side) ? -1 : 1; if (d > 5 && d < 30 && c[0] * side > -20) t = c; }   // up onto something
+  if (!t) { const far = GUNS[p.primary].scope ? W.cover.filter(c => c.y > 2 || abs(c.z) > 13) : null; for (let i = 0; i < 6; i++) { t = far?.length && M.rand() < .5 ? (c => [c.x, c.y, c.z])(pick(M, far)) : W.point(M.rand() * W.points | 0); const d = hypot(t[0] - p.x, t[2] - p.z), side = (p.team ^ M.side) ? -1 : 1; if (d > 9 && t[0] * side > -14 + i * -2) break; } }
   p.bot.taste += .37; B.way = W.path(p.x, p.y, p.z, ...t, p.bot.taste); B.wi = 0; if (!B.way) B.pause = M.t + .3;
 }
