@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Dead City</title>
-<meta name="description" content="Two squads, a desert town and a harbour. A first-person shooter against bots: 1v1, 2v2, 3v3 and 2v3.">
+<meta name="description" content="Two squads, a desert town and a harbour. A first-person shooter with friends or against bots: 1v1, 2v2, 3v3 and 2v3.">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared/kit.css">
 <link rel="stylesheet" href="css/game.css">
@@ -36,7 +36,7 @@
     <div class="row"><h3>Gun</h3><div id="m-gun" class="guns"></div></div>
     <div class="row maps"><h3>Map</h3><div id="m-map" class="places"></div></div>
     <div class="row match"><h3>Match</h3><div id="m-size" class="seg"></div><div id="m-rules" class="seg"></div><div id="m-level" class="seg"></div></div>
-    <p id="m-text"></p><button id="b-go" class="go"></button>
+    <p id="m-text"></p><div class="gos"><button id="b-go" class="go"></button><button id="b-net" class="go two"></button></div>
   </div>
 </section>
 
@@ -48,6 +48,10 @@
     <div id="bn-slots" class="seg"></div><div id="bn-parts" class="parts"></div><p id="bn-text"></p>
     <div id="bn-stats" class="stats"></div>
   </div>
+</section>
+
+<section id="lobby" class="hidden">
+  <div class="pick"><div class="bk"><button id="lo-back" class="plain"></button><h2>Play with friends</h2></div><div id="lo-body"></div></div>
 </section>
 
 <section id="end" class="hidden"><div class="box" id="e-body"></div></section>

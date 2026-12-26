@@ -9,11 +9,11 @@ export const rng = seed => { let s = seed >>> 0 || 1; return () => { s = s + 0x6
 
 /** players: [[{ who, gun, name, human }...], [...]]; side: which half of the town team 0 starts in */
 export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', players, seed = 1, side = 0 }) {
-  const rand = rng(seed), M = { world, size, rule: RULES[rules], rules, level: LEVELS[level], limit: RULES[rules].limit[size], rand, t: 0, clock: RULES[rules].time, phase: 'ready', wait: 3.2, round: 1, score: [0, 0], side, people: [], events: [], noises: [], flashes: [], nades: [], clouds: [], over: null, last: null };
+  const rand = rng(seed), M = { world, size, rule: RULES[rules], rules, level: LEVELS[level], limit: RULES[rules].limit[size], rand, t: 0, clock: RULES[rules].time, phase: 'ready', wait: 3.2, round: 1, score: [0, 0], side, people: [], events: [], noises: [], flashes: [], nades: [], clouds: [], over: null, last: null, net: '' };
   const big = max(players[0].length, players[1].length);
   players.forEach((team, t) => team.forEach((p, i) => {
     const hp = Math.round(100 * (1 + (big / team.length - 1) * RULES[rules].tough));
-    M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, primary: p.gun, kit: p.kit, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
+    M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, far: !!p.far, life: 0, thrown_: 0, primary: p.gun, kit: p.kit, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: false, hp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, foot: 0, safe: 0,
       guns: [], cur: 0, nades: { flash: 0, frag: 0, smoke: 0 }, kind: 'flash', view: VIEW, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
   }));
@@ -28,8 +28,8 @@ const say = (M, type, o) => M.events.push({ type, ...o });
 
 function equip(p) { p.guns = [p.primary, 'pistol'].map(k => { const g = p.kit?.[k] || GUNS[k]; return { k, g, mag: g.mag, spare: g.spare }; }); p.cur = 0; for (const k in NADES) p.nades[k] = NADES[k].each; }
 function place(M, p, s) {
-  Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 });
-  equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id });
+  Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 }); p.life++;
+  equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id, life: p.life, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
 }
 function startRound(M) {
   M.phase = 'ready'; M.wait = M.round === 1 ? 3.2 : 2.6; M.clock = M.rule.time; M.nades.length = M.clouds.length = 0; M.noises.length = 0; M.quiet = 0;
@@ -65,14 +65,14 @@ function vault(M, p, air = false) {
 function climbing(M, p, dt) {
   const v = p.vault, u = min(1, (v.t += dt) / v.T), near = max(0, v.face - .36), rise = v.tall ? .16 * soft(0, .22, u) + .44 * soft(.26, .6, u) + .4 * soft(.5, .86, u) : soft(.06, .6, u), s = (v.tall ? near * soft(0, .25, u) + (v.d - near) * soft(.56, .96, u) : near * soft(0, .34, u) + (v.d - near) * soft(.34, .95, u)) / v.d;
   v.u = u; v.k = v.tall ? soft(.46, .68, u) * (1 - soft(.78, 1, u)) : soft(0, .3, u) * (1 - soft(.6, 1, u)); p.x = v.x0 + (v.x - v.x0) * s; p.z = v.z0 + (v.z - v.z0) * s; p.y = v.y0 + (v.top - v.y0) * rise; p.eye = EYE + (1.02 - EYE) * v.k; p.h = SHORT; p.step *= exp(-dt * 13); p.ground = true; p.vx = v.nx * v.d / v.T; p.vz = v.nz * v.d / v.T; if (u < 1) return;
-  p.x = v.x; p.y = v.top; p.z = v.z; p.vx = v.nx * 1.5; p.vz = v.nz * 1.5; p.vy = 0; p.crouch = M.world.block(p.x, p.y, p.z, R, TALL) >= 0; p.h = p.crouch ? SHORT : TALL; p.vault = null; p.foot = 1; say(M, 'land', { id: p.id, hard: 2.2 });
+  p.x = v.x; p.y = v.top; p.z = v.z; p.vx = v.nx * 1.5; p.vz = v.nz * 1.5; p.vy = 0; p.crouch = M.world.block(p.x, p.y, p.z, R, TALL) >= 0; p.h = p.crouch ? SHORT : TALL; p.vault = null; p.foot = 1; if (!p.far) say(M, 'land', { id: p.id, hard: 2.2 });
 }
 function vaulting(M, p, dt) {
   if (p.vault.climb) return climbing(M, p, dt);
   const v = p.vault, u = min(1, (v.t += dt) / v.T), a = soft(0, v.up, u), b = soft(v.over, 1, u), s = (u * .7 + soft(0, 1, u) * .3) ** v.lag, along = (v.x - v.x0) * v.nx + (v.z - v.z0) * v.nz, X = v.x - v.x0 - v.nx * along, Z = v.z - v.z0 - v.nz * along; v.k = a * (1 - b); v.u = u < v.up ? u / v.up * .38 : u < v.over ? .38 + (u - v.up) / (v.over - v.up) * .3 : .68 + (u - v.over) / (1 - v.over) * .32; // the same moments as in the animation
   p.x = v.x0 + v.nx * along * s + X * a; p.z = v.z0 + v.nz * along * s + Z * a; p.y = b > 0 ? v.top + (v.y - v.top) * b : v.y0 + (v.top - v.y0) * a; p.eye = EYE + (.7 - EYE) * v.k; p.h = SHORT; p.step *= exp(-dt * 13); p.ground = true;
   p.vx = v.nx * v.d / v.T; p.vz = v.nz * v.d / v.T; if (u < 1) return;
-  const W = M.world, fast = min(5.4, v.d / v.T * 1.2); p.x = v.x; p.y = v.y; p.z = v.z; p.vx = v.nx * fast; p.vz = v.nz * fast; p.ground = v.y - v.floor < .02; p.vy = p.ground ? 0 : -.5; p.crouch = W.block(p.x, p.y, p.z, R, TALL) >= 0; p.h = p.crouch ? SHORT : TALL; p.vault = null; p.foot = 1; if (p.ground) say(M, 'land', { id: p.id, hard: 3.4 });
+  const W = M.world, fast = min(5.4, v.d / v.T * 1.2); p.x = v.x; p.y = v.y; p.z = v.z; p.vx = v.nx * fast; p.vz = v.nz * fast; p.ground = v.y - v.floor < .02; p.vy = p.ground ? 0 : -.5; p.crouch = W.block(p.x, p.y, p.z, R, TALL) >= 0; p.h = p.crouch ? SHORT : TALL; p.vault = null; p.foot = 1; if (p.ground && !p.far) say(M, 'land', { id: p.id, hard: 3.4 });
 }
 function move(M, p, dt, I) {
   if (p.vault) { I.jump = false; vaulting(M, p, dt); return; }
@@ -154,6 +154,7 @@ function shoot(M, p) {
 }
 /** vest: how much of the damage arrives at chest and stomach; sure: it kills whatever is left */
 export function hurt(M, q, by, dmg, head, how, vest = 0, sure = false) {
+  if (M.net === 'guest') { if (by && q.alive) say(M, 'hit', { id: by.id, who: q.id, life: q.life, dmg, head, how, vest, sure }); return; }   // the host decides what a hit does
   if (!q.alive || q.safe > 0 || M.phase !== 'live') return;
   if (q.human && by && !by.human && !(sure && by.level.hurt > .7)) { dmg *= by.level.hurt; vest *= by.level.hurt; } else if (sure) dmg = max(dmg, q.hp);
   const held = min(q.vest, vest * VEST.part), torn = held > 0 && held >= q.vest; q.vest -= held; dmg = min(q.hp, dmg - held); q.hp -= dmg; q.hurtT = 0;
@@ -183,7 +184,7 @@ function hands(M, p, dt, I) {
   I.swap = I.nade = I.reload = false;
   if (p.act) {
     p.busy -= dt;
-    if (p.act === 'nade' && !p.thrown && p.busy < .32) { p.thrown = true; p.nades[p.kind]--; const c = cos(p.pitch + .12), y = p.yaw, v = 14; M.nades.push({ kind: p.kind, id: p.id, team: p.team, x: p.x - sin(y) * .3, y: p.y + p.eye + .05, z: p.z - cos(y) * .3, vx: -sin(y) * c * v + p.vx * .5, vy: sin(p.pitch + .12) * v + 1.5, vz: -cos(y) * c * v + p.vz * .5, t: NADES[p.kind].fuse }); say(M, 'thrown', { id: p.id, n: M.nades.at(-1) }); }
+    if (p.act === 'nade' && !p.thrown && p.busy < .32) { p.thrown = true; p.nades[p.kind]--; const c = cos(p.pitch + .12), y = p.yaw, v = 14; M.nades.push({ uid: p.id + '-' + ++p.thrown_, kind: p.kind, id: p.id, team: p.team, x: p.x - sin(y) * .3, y: p.y + p.eye + .05, z: p.z - cos(y) * .3, vx: -sin(y) * c * v + p.vx * .5, vy: sin(p.pitch + .12) * v + 1.5, vz: -cos(y) * c * v + p.vz * .5, t: NADES[p.kind].fuse }); say(M, 'thrown', { id: p.id, n: M.nades.at(-1) }); }
     if (p.act === 'shells') { // one shell at a time; firing stops it
       if (I.fire && G0.mag > 0 && !p.stopping) p.stopping = true;
       if (p.busy <= 0) { if (p.stage === 0) { p.stage = 1; p.busy = g.shell; say(M, 'shell', { id: p.id, open: p.open }); } else if (p.stage === 1) { G0.mag++; G0.spare--; if (need(p) > 0 && !p.stopping) { p.busy = g.shell; say(M, 'shell', { id: p.id, open: p.open }); } else { p.stage = 2; p.busy = p.open ? .66 : .3; say(M, 'shellEnd', { id: p.id, open: p.open }); } } else p.act = ''; }
@@ -210,11 +211,11 @@ function startReload(M, p) {
 function nades(M, dt) {
   const W = M.world;
   for (let i = M.nades.length - 1; i >= 0; i--) {
-    const n = M.nades[i]; n.t -= dt; n.vy -= 14 * dt; let l = hypot(n.vx, n.vy, n.vz) || 1, d = l * dt;
+    const n = M.nades[i]; n.t -= dt; if (M.net === 'guest' && n.t < -4) { M.nades.splice(i, 1); continue; } n.vy -= 14 * dt; let l = hypot(n.vx, n.vy, n.vz) || 1, d = l * dt;
     const c = W.cast(n.x, n.y, n.z, n.vx / l, n.vy / l, n.vz / l, d + .05);
     if (c < d + .05) { const k = max(0, c - .05) / l; n.x += n.vx * k; n.y += n.vy * k; n.z += n.vz * k; const a = W.ray.box === -2 ? 1 : W.ray.axis, v = 'v' + 'xyz'[a]; if (l > 1.2) say(M, 'bounce', { x: n.x, y: n.y, z: n.z, loud: min(1, abs(n[v]) / 6) }); n[v] *= -.42; for (const q of ['vx', 'vy', 'vz']) if (q !== v) n[q] *= .72; if (a === 1 && abs(n.vy) < .6) n.vy = 0; }
     else { n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; } if (n.y < .06) { n.y = .06; if (n.vy < 0) n.vy *= -.4; }
-    if (n.t > 0 || (n.kind === 'smoke' && n.t > -2 && l > 2.5)) continue; M.nades.splice(i, 1); (n.kind === 'frag' ? blast : n.kind === 'smoke' ? smoke : bang)(M, n);   // a smoke can waits until it has come down
+    if (n.t > 0 || M.net === 'guest' || (n.kind === 'smoke' && n.t > -2 && l > 2.5)) continue; M.nades.splice(i, 1); (n.kind === 'frag' ? blast : n.kind === 'smoke' ? smoke : bang)(M, n);   // a smoke can waits until it has come down
   }
   const g = NADES.smoke; for (let i = M.clouds.length - 1; i >= 0; i--) if ((M.clouds[i].t += dt) > g.last + g.fade) M.clouds.splice(i, 1);
 }
@@ -222,13 +223,13 @@ function nades(M, dt) {
  *  The same balls are drawn (js/smoke.js) and hide people (veil), so what you cannot see through, a bot cannot see through. */
 const HEAP = [[0, 1, 1.5], [0, 2.3, 1.3]]; for (const [n, r, y, s] of [[6, 1.8, 1, 1.45], [4, 1.4, 2.4, 1.2], [12, 3.7, 1, 1.45]]) for (let i = 0; i < n; i++) HEAP.push([r, y, s, (i + (n === 12 ? .5 : .2)) / n * 2 * PI]);
 const ROUND = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [.7, 0, .7], [-.7, 0, .7], [.7, 0, -.7], [-.7, 0, -.7], [0, 1, 0], [0, -1, 0]];
-function smoke(M, n) {
+export function smoke(M, n) {
   const W = M.world, balls = [], roof = W.cast(n.x, n.y + .1, n.z, 0, 1, 0, 4);
   for (const [r, h, s, a = 0] of HEAP) {
     const y = n.y + min(h, max(.25, roof - .5)), dx = sin(a), dz = cos(a), d = r ? min(r, W.cast(n.x, y, n.z, dx, 0, dz, r + 1) - .5) : 0; if (r && d < r * .3) continue;
     const x = n.x + dx * d, z = n.z + dz * d; let q = s; for (const v of ROUND) q = min(q, W.cast(x, y, z, ...v, s) + .28); if (q > .4) balls.push([x, y, z, q]);
   }
-  const c = { id: n.id, team: n.team, x: n.x, y: n.y, z: n.z, t: 0, balls }; M.clouds.push(c); say(M, 'smoke', { id: n.id, x: n.x, y: n.y, z: n.z, c });
+  const c = { id: n.id, team: n.team, x: n.x, y: n.y, z: n.z, t: 0, balls }; M.clouds.push(c); say(M, 'smoke', { id: n.id, uid: n.uid, x: n.x, y: n.y, z: n.z });
 }
 /** how big and how thick a cloud is after t seconds */
 export const swell = t => 1 - (1 - min(1, t / NADES.smoke.grow)) ** 3, thick = t => min(1, t / .4) * min(1, max(0, 1 - (t - NADES.smoke.last) / NADES.smoke.fade));
@@ -257,24 +258,49 @@ export function dazzle(M, p, x, y, z) {
   return clear * max(0, 1 - off / g.turn) * max(0, 1 - max(0, d - 3) / (g.far - 3));
 }
 function bang(M, n) {
-  const g = NADES.flash, by = M.people[n.id]; say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t });
+  const g = NADES.flash, by = M.people[n.id]; say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id, uid: n.uid }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t });
   for (const p of M.people) {
     if (!p.alive) continue; const k = dazzle(M, p, n.x, n.y, n.z); if (k < .04) continue; p.blind = max(p.blind, (g.full + g.fade) * k); say(M, 'blind', { id: p.id, by: n.id, k });
     if ((p.team !== n.team || p === by) && hypot(n.x - p.x, n.y - p.y - 1, n.z - p.z) < 2) hurt(M, p, p === by ? null : by, 12, false, 'flash');
   }
 }
 /** hurts enemies and the one who threw it; walls stop it, half cover halves it */
-function blast(M, n) {
-  const g = NADES.frag, W = M.world, by = M.people[n.id], y = n.y + .15, c = W.cast(n.x, y, n.z, 0, -1, 0, 3); say(M, 'blast', { x: n.x, y: n.y, z: n.z, id: n.id, floor: c < 3 ? y - c : null }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 40, t: M.t });
+export function blast(M, n) {
+  const g = NADES.frag, W = M.world, by = M.people[n.id], y = n.y + .15, c = W.cast(n.x, y, n.z, 0, -1, 0, 3); say(M, 'blast', { x: n.x, y: n.y, z: n.z, id: n.id, uid: n.uid, floor: c < 3 ? y - c : null }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 40, t: M.t });
   for (const p of M.people) {
     if (!p.alive || (p.team === n.team && p !== by)) continue; const b = body(p), d = max(0, hypot(n.x - p.x, max(0, n.y - p.y - p.h, p.y - n.y), n.z - p.z) - R); if (d >= g.far) continue;
     let open = 0; for (const [q, w] of [[b.head, .3], [b.a, .4], [[p.x, p.y + .35, p.z], .3]]) if (W.sees(n.x, y, n.z, q[0], q[1], q[2]) || W.sees(n.x, y + .6, n.z, q[0], q[1], q[2])) open += w; if (!open) continue;
-    const k = 1 - max(0, d - g.near) / (g.far - g.near), push = 5 * k * open / (d + .6); if (!p.vault) { p.vx += (p.x - n.x) * push; p.vz += (p.z - n.z) * push; }
+    const k = 1 - max(0, d - g.near) / (g.far - g.near), push = 5 * k * open / (d + .6); if (!p.vault && !p.far) { p.vx += (p.x - n.x) * push; p.vz += (p.z - n.z) * push; } if (M.net === 'guest') continue;
     hurt(M, p, p === by ? null : by, g.damage * k ** 1.5 * (.35 + .65 * open), false, 'frag');
   }
 }
 
 // ---- one small step of time ----------------------------------------------------------------------
+/** somebody who is played here */
+function own(M, p, dt, live) {
+  const I = p.input; p.yaw = I.yaw; p.pitch = max(-1.5, min(1.5, I.pitch)); p.blind = max(0, p.blind - dt); p.safe = max(0, p.safe - dt); p.hurtT += dt;
+  if (!live) { p.vx = p.vz = 0; I.jump = I.swap = I.nade = I.reload = false; if (M.phase === 'ready') { if (p.act) hands(M, p, dt, { ...I, fire: false, aim: false }); return; } }
+  move(M, p, dt, live ? I : { ...I, f: 0, s: 0, crouch: false }); hands(M, p, dt, live ? I : { ...I, fire: false });
+}
+/** somebody who is played on another computer: js/net.js moves them, only what follows from it is done here */
+function carry(M, p, dt) {
+  p.hurtT += dt; p.blind = max(0, p.blind - dt); p.bloom *= exp(-dt * 7); if (p.vault) { vaulting(M, p, dt); return; }
+  p.h = p.crouch ? SHORT : TALL; p.eye += ((p.slide > 0 ? .82 : p.crouch ? LOW : EYE) - p.eye) * (1 - exp(-dt * 13)); p.step *= exp(-dt * 13);
+}
+/** people do not stand inside each other */
+function apart(M, dt) {
+  for (let i = 0; i < M.people.length; i++) for (let j = i + 1; j < M.people.length; j++) { const a = M.people[i], b = M.people[j]; if (!a.alive || !b.alive || a.vault || b.vault || a.far && b.far || abs(a.y - b.y) > 1.5) continue; let x = b.x - a.x, z = b.z - a.z, d = hypot(x, z); if (d > .62) continue; if (d < .01) { x = 1; z = 0; d = 1; } const k = (.62 - d) / 2 * min(1, dt * 14); if (!a.far) { slideAxis(M, a, 'x', -x / d * k); slideAxis(M, a, 'z', -z / d * k); } if (!b.far) { slideAxis(M, b, 'x', x / d * k); slideAxis(M, b, 'z', z / d * k); } }
+}
+/** A guest's step: only the own soldier, grenades and smoke. Everything else comes from the host. */
+export function stepGuest(M, me, dt) {
+  M.t += dt; if (M.phase === 'over') { M.wait -= dt; return; } const live = M.phase === 'live'; M.noises.length = 0; if (live) M.clock -= dt; else M.wait -= dt;
+  for (const p of M.people) { if (!p.alive) { p.back -= dt; continue; } if (p !== me) carry(M, p, dt); else { if (p.auto_) think(M, p, dt); own(M, p, dt, live); } }
+  apart(M, dt); nades(M, dt);
+}
+/** a new life at a place the host has chosen */
+export function born(M, p, s, life) { place(M, p, s); p.life = life; }
+/** a guest's grenade in the host's match, or the other way round */
+export function toss(M, n) { if (!M.nades.some(q => q.uid === n.uid)) M.nades.push(n); }
 const n0 = (M, t) => M.people.filter(p => p.team === t).length;
 export function step(M, dt) {
   M.t += dt;
@@ -284,14 +310,10 @@ export function step(M, dt) {
   const live = M.phase === 'live'; while (M.noises.length && M.t - M.noises[0].t > .6) M.noises.shift();
   for (const p of M.people) {
     if (!p.alive) { if (live && M.rule.respawn && (p.back -= dt) <= 0) respawn(M, p); continue; }
-    if (!p.human || p.auto_) think(M, p, dt);
-    const I = p.input; p.yaw = I.yaw; p.pitch = max(-1.5, min(1.5, I.pitch)); p.blind = max(0, p.blind - dt); p.safe = max(0, p.safe - dt); p.hurtT += dt;
-    if (!live) { p.vx = p.vz = 0; I.jump = I.swap = I.nade = I.reload = false; if (M.phase === 'ready') { if (p.act) hands(M, p, dt, { ...I, fire: false, aim: false }); continue; } }
-    move(M, p, dt, live ? I : { ...I, f: 0, s: 0, crouch: false }); hands(M, p, dt, live ? I : { ...I, fire: false });
-    if (p.hurtT > 4.5 && p.hp < p.maxHp) p.hp = min(p.maxHp, p.hp + dt * 22);
+    if (p.far) { carry(M, p, dt); p.safe = max(0, p.safe - dt); } else { if (!p.human || p.auto_) think(M, p, dt); own(M, p, dt, live); }
+    if (p.hurtT > 4.5 && p.hp < p.maxHp && M.phase !== 'ready') p.hp = min(p.maxHp, p.hp + dt * 22);
   }
-  // people do not stand inside each other
-  for (let i = 0; i < M.people.length; i++) for (let j = i + 1; j < M.people.length; j++) { const a = M.people[i], b = M.people[j]; if (!a.alive || !b.alive || a.vault || b.vault || abs(a.y - b.y) > 1.5) continue; let x = b.x - a.x, z = b.z - a.z, d = hypot(x, z); if (d > .62) continue; if (d < .01) { x = 1; z = 0; d = 1; } const k = (.62 - d) / 2 * min(1, dt * 14); slideAxis(M, a, 'x', -x / d * k); slideAxis(M, a, 'z', -z / d * k); slideAxis(M, b, 'x', x / d * k); slideAxis(M, b, 'z', z / d * k); }
+  apart(M, dt);
   nades(M, dt); if (!live) return;
   M.clock -= dt; M.quiet += dt;
   if (M.rules === 'hold') {

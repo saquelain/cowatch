@@ -10,6 +10,7 @@ const mm = E.mm.getContext('2d'), pic = new Image(); const v = new THREE.Vector3
 const mmss = t => { t = max(0, ceil(t)); return `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`; };
 
 export function begin(M, me) { notes.length = 0; noteT = 0; $('#note').classList.remove('on'); pic.src = town.map.dir + 'minimap.webp'; E.warn.firstElementChild.innerHTML = icon('bomb'); E.vest.firstElementChild.innerHTML = icon('shield'); for (const k of ['feed', 'medals', 'dirs', 'names']) E[k].innerHTML = ''; tags = M.people.filter(p => p !== me).map(p => { const s = document.createElement('span'); s.textContent = p.name; s.className = p.team === me.team ? '' : 'foe'; s.style.display = 'none'; E.names.append(s); return { p, s, on: false }; }); set('rule', M.rule.name); E.dead.classList.add('hidden'); for (const k in last) if (k.endsWith('w')) delete last[k]; E.say.classList.remove('on'); }
+export function rename(p) { const t = tags.find(t => t.p === p); if (t) t.s.textContent = p.name; }
 export function say(a, b = '', t = 1.8) { E.say.innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`; E.say.classList.add('on'); sayT = t; }
 export function tip(html, t = 5) { E.tip.innerHTML = html; E.tip.classList.add('on'); tipT = t; }
 export function medal(text, pts, big) { const d = document.createElement('div'); d.className = big ? 'big' : ''; d.innerHTML = text + (pts ? `<em>+${pts}</em>` : ''); E.medals.append(d); while (E.medals.children.length > 4) E.medals.firstChild.remove(); setTimeout(() => d.style.opacity = 0, 1700); setTimeout(() => d.remove(), 2100); }

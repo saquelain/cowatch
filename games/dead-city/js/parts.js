@@ -105,6 +105,7 @@ function coat(gun, id) {
 /** kit: { sight, muzzle, mag, side, paint }. ready(mesh): called for each new mesh (shadows, light rules). Returns what the arms need to know. */
 export function outfit(gun, k, kit = {}, ready = null) {
   const S = SEAT[k], find = n => gun.getObjectByName(n), U = gun.userData; for (const o of U.parts || []) o.parent?.remove(o); U.parts = [];
+  if (!find('SightEye')) { coat(gun, kit.paint || 'factory'); return null; }   // the light model for far away takes only paint
   if (!U.muzzle) U.muzzle = find('Muzzle').position.clone(); const line = find('SightEye').position, body = find('Recoil') || gun, mz = U.muzzle, info = { rise: 0, lens: null };
   // everything is placed in the gun's own space first, then handed to the piece that moves with it
   const put = (o, to = body) => { gun.updateMatrixWorld(true); gun.add(o); to.attach(o); U.parts.push(o); o.traverse(m => { if (m.isMesh) { m.userData.part = 1; m.frustumCulled = false; if (m.userData.lens) info.lens = m; ready?.(m); } }); return o; };

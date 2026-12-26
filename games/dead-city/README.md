@@ -1,6 +1,6 @@
 # Dead City
 
-A first-person shooter in the browser. Two squads of three fight over one desert town, against bots:
+A first-person shooter in the browser. Two squads of three fight over one desert town, with friends or against bots:
 1v1, 2v2, 3v3 and 2v3, with three sets of rules (Deathmatch, Rounds, Hold the fountain) and three levels.
 
 Run it: `cd games && python3 -m http.server 8000`, then open http://localhost:8000/dead-city/.
@@ -60,6 +60,22 @@ Windows that lead out of a small match (`window-A`, `window-B` in `town.json`) a
 
 `sim.js`, `bots.js` and `world.js` know nothing about the picture, so they can also run on a server.
 That is the starting point for real online matches; today every other player is a bot.
+
+## With friends
+
+"With friends" in the menu opens a game with a code of five letters and a link (`#join-abcde`). Up to six people, bots take the empty places,
+and somebody who comes in the middle takes the place of a bot. No server of our own:
+
+- `js/link.js` is the line: WebRTC from browser to browser. The free public PeerJS server only introduces the browsers to each other, and its relay
+  helps where two networks let no direct line through.
+- `js/lobby.js` is the lobby and says who sits where. `js/net.js` is the match over the line.
+- The browser of whoever created the game runs the match (bots, damage, score). Everybody moves and shoots on their own computer without delay and
+  reports hits. The others are shown about 60 ms late, so that they move smoothly.
+- The match does not pause for anybody. In a hidden tab a small worker keeps the time.
+
+claude.ai pages allow no WebRTC. A page with `<meta name="friends" content="https://...">` shows that address in place of the lobby.
+`node tools/test/net.mjs [size] [rules] [guests] [delay ms] [loss %]` plays whole matches over a bad line; `friends.js` plays with several real browser pages
+(`GUESTS=3 LATE=1 OUT=1 node open.js friends.js`), with the meeting server played by the script.
 
 ## Tools
 
