@@ -33,7 +33,8 @@ export function update(dt, M, me, { aimed, watch, seen, scoped }) {
 }
 function map(M, me, p, seen) {
   const W = 360, H = 228, a = town.data.minimap.min, b = town.data.minimap.max, X = x => (x - a[0]) / (b[0] - a[0]) * W, Z = z => (z - a[1]) / (b[1] - a[1]) * H; if (pic.complete && pic.naturalWidth) mm.drawImage(pic, 0, 0, W, H); mm.fillStyle = 'rgba(20,17,13,.18)'; mm.fillRect(0, 0, W, H);
-  mm.fillStyle = '#5d2c1a'; for (const g of town.data.gates) if (M.world.mode.gatesClosed.includes(g.name)) mm.fillRect(X(g.min[0]) - 2, Z(g.min[2]), 5, Z(g.max[2]) - Z(g.min[2]));
+  const shut = town.data.gates.filter(g => M.world.mode.gatesClosed.includes(g.name)); // what lies behind closed gates is dark, the gates are red
+  if (shut.length) { mm.fillStyle = 'rgba(20,17,13,.62)'; mm.fillRect(0, 0, X(-20.75), H); mm.fillRect(X(20.75), 0, W, H); } for (const g of shut) { const z = Z(g.min[2]), l = Z(g.max[2]) - z, x = X((g.min[0] + g.max[0]) / 2); mm.fillStyle = '#17130e'; mm.fillRect(x - 5, z - 2, 10, l + 4); mm.fillStyle = '#ff4a2e'; mm.fillRect(x - 3, z, 6, l); }
   if (M.rules === 'hold') { const h = town.data.objectives.hill; mm.beginPath(); mm.arc(X(h.x), Z(h.z), h.radius * W / (b[0] - a[0]), 0, 7); mm.lineWidth = 4; mm.strokeStyle = M.holder === 2 ? '#f3b559' : M.holder === me.team ? '#7cc0f5' : M.holder === 1 - me.team ? '#ff7a55' : '#f6f1e7'; mm.stroke(); }
   for (const q of M.people) { if (!q.alive) continue; const foe = q.team !== me.team; if (foe && !(seen.get(q.id) > M.t - 1.2)) continue; mm.save(); mm.translate(X(q.x), Z(q.z)); mm.lineWidth = 3; mm.strokeStyle = '#17130e'; mm.fillStyle = foe ? '#ff5b33' : q === p ? '#ffd27d' : '#7cc0f5'; mm.beginPath(); if (foe) mm.arc(0, 0, 6.5, 0, 7); else { mm.rotate(-q.yaw); const k = q === p ? 1.25 : 1; mm.moveTo(0, -11 * k); mm.lineTo(7.5 * k, 8 * k); mm.lineTo(0, 4 * k); mm.lineTo(-7.5 * k, 8 * k); mm.closePath(); } mm.stroke(); mm.fill(); mm.restore(); }
 }

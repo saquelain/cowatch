@@ -38,7 +38,7 @@ export async function init(canvas) {
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(sky).texture; pm.dispose(); scene.environment = hands.environment = env; scene.environmentIntensity = .3; hands.environmentIntensity = .34;
   const root = file.scene, gates = {}, done = new Set(), aniso = Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); let lm = null;
   root.traverse(o => {
-    if (/^gate-[AB]-/.test(o.name)) gates[o.name] = o; if (!o.isMesh) return; o.matrixAutoUpdate = false; o.updateMatrix();
+    if (data.gates.some(g => g.name === o.name)) gates[o.name] = o; if (!o.isMesh) return; o.matrixAutoUpdate = false; o.updateMatrix();
     const m = o.material, far = o.name.startsWith('far'), flat = m.name === 'decals'; o.receiveShadow = !far; o.userData.caster = !far && !flat; m.shadowSide = THREE.DoubleSide; if (done.has(m)) return; done.add(m);
     if (m.aoMap) { if (!lm) { lm = m.aoMap; lm.colorSpace = THREE.SRGBColorSpace; lm.channel = 1; lm.anisotropy = 1; lm.needsUpdate = true; } m.lightMap = lm; m.lightMapIntensity = L.lightMapIntensity; m.aoMap = null; }
     for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = aniso;
@@ -62,11 +62,26 @@ export async function init(canvas) {
   const sky2 = new THREE.HemisphereLight(0xffffff, 0xffffff, .95); sky2.color.setRGB(.6, .66, .8); sky2.groundColor.setRGB(.78, .57, .36);   // warm light comes back from the sand scene.add(sky2);
   light = { sunDir: new THREE.Vector3(...L.sun.position).normalize(), data: L };
   const hs = new THREE.DirectionalLight(0xffffff, L.sun.intensity * .9); hs.color.copy(sun.color); hs.position.copy(light.sunDir); const ha = sky2.clone(); ha.intensity = .95; ha.color.setRGB(.74, .7, .68); hands.add(hs, hs.target, ha); light.handSun = hs; light.handSky = ha;
-  town = { data, root, gates }; resize(); addEventListener('resize', resize); return town;
+  const signs = {}; for (const g of data.gates) if (gates[g.name]) scene.add(signs[g.name] = barrier(g));
+  town = { data, root, gates, signs }; resize(); addEventListener('resize', resize); return town;
+}
+/** red and white boards and a sign, so that nobody takes a closed gate for a way through */
+let paint = null;
+function barrier(g) {
+  if (!paint) {
+    const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f(x, w, h); const r = i => { const v = Math.sin(i * 91.7) * 4375.5; return v - Math.floor(v); }; for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(92,66,42,${.1 + r(i) * .3})`; x.fillRect(r(i + .3) * w, r(i + .6) * h, 2 + r(i + .1) * w * .05, 1 + r(i + .8) * 3); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const stripes = cv(1024, 64, (x, w, h) => { x.fillStyle = '#ded5c4'; x.fillRect(0, 0, w, h); x.fillStyle = '#a92317'; for (let i = -1; i < 9; i++) { x.beginPath(); x.moveTo(i * 128, h); x.lineTo(i * 128 + 64, h); x.lineTo(i * 128 + 108, 0); x.lineTo(i * 128 + 44, 0); x.fill(); } });
+    const words = cv(1024, 400, (x, w, h) => { x.fillStyle = '#a92317'; x.fillRect(0, 0, w, h); x.strokeStyle = '#e9e0cf'; x.lineWidth = 12; x.strokeRect(20, 20, w - 40, h - 40); x.fillStyle = '#e9e0cf'; x.beginPath(); x.arc(196, h / 2, 112, 0, 7); x.fill(); x.fillStyle = '#a92317'; x.fillRect(118, h / 2 - 24, 156, 48); x.fillStyle = '#e9e0cf'; x.font = '800 150px Archivo, sans-serif'; x.textBaseline = 'middle'; x.fillText('Closed', 352, h / 2 + 8, 610); });
+    const m = map => new THREE.MeshStandardMaterial({ map, roughness: .82 }); paint = { stripes: m(stripes), words: m(words), wood: new THREE.MeshStandardMaterial({ color: 0x6d5137, roughness: .95 }) };
+  }
+  const G = new THREE.Group(), w = g.max[2] - g.min[2], h = 2.5, side = g.min[0] < 0 ? 1 : -1, box = (l, t, d, mat) => { const e = paint.wood, o = new THREE.Mesh(new THREE.BoxGeometry(l, t, d), [e, e, e, e, mat, e]); o.receiveShadow = true; G.add(o); return o; };
+  const len = Math.hypot(w, h) * .97, a = Math.atan2(h, w); const p = box(len, .2, .035, paint.stripes), q = box(len, .2, .035, paint.stripes); p.position.set(0, 1.35, .03); p.rotation.z = a; q.position.set(0, 1.35, .068); q.rotation.z = -a;
+  const s = box(1.5, .586, .04, paint.words); s.position.set(0, 1.62, .115); s.rotation.z = .022;
+  G.position.set((side > 0 ? g.max[0] : g.min[0]) + side * .05, g.min[1], (g.min[2] + g.max[2]) / 2); G.rotation.y = side * Math.PI / 2; G.visible = false; return G;
 }
 /** shows the closed gates and draws the town's shadows again */
 export function setGates(closed) {
-  for (const g in town.gates) town.gates[g].visible = closed.includes(g); const hide = []; for (const o of scene.children) if (o.userData.person && o.visible) { o.visible = false; hide.push(o); }
+  for (const g in town.gates) town.gates[g].visible = town.signs[g].visible = closed.includes(g); const hide = []; for (const o of scene.children) if (o.userData.person && o.visible) { o.visible = false; hide.push(o); }
   town.root.traverse(o => { if (o.isMesh) o.castShadow = o.userData.caster; }); scene.updateMatrixWorld(true);
   sun.shadow.needsUpdate = true; moving.shadow.needsUpdate = false; camera.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; renderer.setViewport(0, 0, 2, 2); renderer.render(scene, camera); renderer.setViewport(0, 0, W, HH);
   town.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); hide.forEach(o => o.visible = true);

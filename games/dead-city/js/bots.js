@@ -44,7 +44,7 @@ export function think(M, p, dt) {
       else if (p.cool <= 0) { I.fire = !p.trigger; if (I.fire) B.rest = (G.k === 'pistol' ? .1 + dist * .006 : .15) / L.burst; }
     }
     // step sideways, come closer, back off
-    if ((B.sideT -= dt) <= 0) { B.sideT = .35 + M.rand() * .8; B.side = g.scope && dist > 12 ? 0 : pick(M, [-1, 1, 1, -1, 0]); B.duck = M.rand() < (dist > 14 ? .3 : .08) && L.turn > 5; }
+    if ((B.sideT -= dt) <= 0) { B.sideT = .7 + M.rand() * 1.1; B.side = g.scope && dist > 12 ? 0 : pick(M, B.side ? [B.side, -B.side, -B.side, 0] : [-1, 1, 1, -1, 0]); B.duck = M.rand() < (dist > 14 ? .3 : .08) && L.turn > 5; }
     I.s = B.side; I.f = dist > g.like[1] ? 1 : dist < g.like[0] ? -.7 : 0; I.crouch = B.duck && dist > 9; go = false;
     if (hurt && B.mode !== 'cover' && dist > 5 && M.rand() < dt * 1.5) hide(M, p, B, T);
     if (B.mode === 'cover') go = true;
@@ -86,11 +86,16 @@ export function think(M, p, dt) {
   if (abs(I.f) + abs(I.s) > .4) { B.stuck += dt; if (B.stuck > .45) { const m = hypot(p.x - B.lx, p.z - B.lz); if (m < .3 && live) { B.jam = (B.jam || 0) + 1; if (B.jam % 2 === 1) I.jump = true; else { B.way = null; p.bot.taste++; B.side = -B.side; } } else B.jam = 0; B.stuck = 0; B.lx = p.x; B.lz = p.z; } } else { B.stuck = 0; B.lx = p.x; B.lz = p.z; }
 
   // ---- turning: quick at first, then careful ----------------------------------------------------
+  if (look && !T && abs(wrap(look[0] - B.ty)) > .6) { if (M.t < (B.gaze || 0)) look = null; else B.gaze = M.t + .7; }   // no quick looking to and fro
   if (look) { B.ty = look[0]; B.tp = look[1]; }
   if (p.blind > .3) { B.ty += (M.rand() - .5) * dt * 22; if (T) I.fire = M.rand() < .4; }
   const dy = wrap(B.ty - I.yaw), dp = B.tp - I.pitch, cap = L.turn * dt * (T ? 1 : .8), k = 1 - exp(-dt * (T ? 7 + L.turn : 7)); I.yaw = wrap(I.yaw + max(-cap, min(cap, dy * k))); I.pitch += max(-cap, min(cap, dp * k));
   // feet follow the way, not the eyes
   if (go && B.way && live && (I.f || I.s)) { const n = B.way[B.wi], a = wrap(atan2(-(n[0] - p.x), -(n[2] - p.z)) - I.yaw), l = min(1, hypot(I.f, I.s)); I.f = cos(a) * l; I.s = -sin(a) * l; }
+  // a person does not crouch, aim or change direction ten times a second
+  if (I.crouch !== B.low) { if (M.t < (B.lowT || 0)) I.crouch = B.low; else { B.low = I.crouch; B.lowT = M.t + 1; } }
+  if (I.aim !== B.sight) { if (M.t < (B.sightT || 0) && !I.sprint) I.aim = B.sight; else { B.sight = I.aim; B.sightT = M.t + .7; } } if (I.aim) I.sprint = false;
+  const ease = 1 - exp(-dt * 11); B.mf = (B.mf || 0) + (I.f - (B.mf || 0)) * ease; B.ms = (B.ms || 0) + (I.s - (B.ms || 0)) * ease; I.f = abs(B.mf) < .05 ? 0 : B.mf; I.s = abs(B.ms) < .05 ? 0 : B.ms;
 }
 function newError(M, B, L, k) { const a = M.rand() * 2 * PI, r = (L.floor + (L.err - L.floor) * max(0, k - .35)) * (.4 + M.rand()); B.err = [cos(a) * r, sin(a) * r * .7]; }
 function hide(M, p, B, T) {

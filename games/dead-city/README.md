@@ -26,9 +26,11 @@ That is the starting point for real online matches; today every other player is 
 ## Tools
 
 - `tools/balance.mjs [size] [rules] [level] [matches]`: bots play whole matches without a picture and count who wins.
+- `tools/calm.mjs [size] [rules] [level] [matches]`: counts how nervously the bots turn, crouch and change direction.
 - `tools/pack.mjs`: packs the soldiers, guns and arms small (meshopt, WebP).
 - `tools/make-icons.mjs`: writes `js/icons.js` from Lucide.
-- `tools/test/`: browser checks with Playwright: `node open.js guns.js` (also match, phone, keys, many). They expect the
+- `tools/test/`: browser checks with Playwright: `node open.js guns.js` (also match, phone, keys, many, gates, poses;
+  `jerk.js` and `dance.js` look for bodies that twist or spin). They expect the
   games folder at http://localhost:8790/games/ and use `window.GAME`, which exists only on localhost.
 - `tools/map/`: the Blender and Python scripts that made the town. They expect to run in `/tmp/deadcity/map`; read them before reuse.
 

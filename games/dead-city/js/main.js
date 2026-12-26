@@ -73,7 +73,7 @@ function events() {
     const p = e.id != null ? M.people[e.id] : null, s = p && crew[p.id], mine = p === me;
     switch (e.type) {
       case 'spawn': s.reset(); s.hold(gun(p).k); s.root.visible = true; if (mine) { hands.take(gun(p).k); killer = null; Hud.dead(''); lens = P.fov; look = [0, 0]; K.fire = false; pads.aim = pads.duck = false; paintPads(); } break;
-      case 'round': if (M.rules === 'rounds') Hud.say(`Round ${e.n}`, M.world.small ? 'One against one' : 'Stay alive. One life each.', 2.2); else Hud.say(RULES[M.rules].name, M.rules === 'dm' ? `First side to ${M.limit} wins` : 'Stand at the fountain to score', 2.4); break;
+      case 'round': if (M.rules === 'rounds') Hud.say(`Round ${e.n}`, M.world.small ? 'One against one. The barred gates stay closed.' : 'Stay alive. One life each.', 2.2); else Hud.say(RULES[M.rules].name, M.rules === 'dm' ? `First side to ${M.limit} wins${M.world.small ? '. The barred gates stay closed.' : ''}` : 'Stand at the fountain to score', 2.4); break;
       case 'go': if (M.rules !== 'rounds' || M.round === 1) Hud.say('Go', '', .8); Sound.cue('tick', .7); break;
       case 'shot': shotFx(e, p, s, mine); break;
       case 'hurt': if (e.by === me.id && !mine) { Hud.hit(e.dead ? 'dead' : e.head ? 'head' : ''); Sound.cue(e.dead ? 'kill' : e.head ? 'head' : 'hit', e.dead ? .75 : .55); } if (mine) { Sound.cue('hurt', .6); shake = min(1, shake + e.dmg / 60); const q = M.people[e.by]; if (q) Hud.from(atan2(-(q.x - me.x), -(q.z - me.z))); } break;
@@ -115,7 +115,12 @@ function killed(e, p, s, mine) {
 const ceilHp = p => Math.ceil(max(0, p.hp)), watching = () => !me.alive;
 
 // ---------------------------------------------------------------- each frame of a match
-const RAD = PI / 180;
+const RAD = PI / 180; let gateT = 0;
+/** walking up to a closed gate: say why there is no way through */
+function gateHint(dt) {
+  if ((gateT -= dt) > 0 || !me.alive || !M.world.mode.gatesClosed.length || M.phase !== 'live') return;
+  for (const g of town.data.gates) if (M.world.mode.gatesClosed.includes(g.name) && abs(me.x - (g.min[0] + g.max[0]) / 2) < 1.7 && me.z > g.min[2] - .3 && me.z < g.max[2] + .3 && -sin(me.yaw) * Math.sign(g.min[0]) > .5) { Hud.tip('This gate is closed. A 1v1 is fought between the barred gates.', 2.6); gateT = 6; Sound.cue('empty-click', .35); return; }
+}
 function control(dt) {
   const I = me.input, g = GUNS[gun(me).k], ads = me.aim > .4; let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + stick[1], s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + stick[0];
   I.f = clamp(f, -1, 1); I.s = clamp(s, -1, 1); I.aim = !!(K.aim || pads.aim); I.sprint = !!(K.ShiftLeft || K.ShiftRight) || (touch && hypot(...stick) > .96 && stick[1] > .7 && !pads.fire); I.crouch = !!(K.KeyC || K.duck || pads.duck || K.ControlLeft); if (K.jump || pads.jump) { I.jump = true; K.jump = pads.jump = false; if (K.duck || pads.duck) { K.duck = pads.duck = false; I.crouch = false; paintPads(); } } if (K.load || pads.load) { I.reload = true; K.load = pads.load = false; } if (K.swap) { I.swap = true; K.swap = false; } if (K.nade) { I.nade = true; K.nade = false; } I.fire = !!(K.fire || K.tap || pads.fire); K.tap = false;
@@ -147,7 +152,7 @@ function matchFrame(dt) {
   const n = max(1, Math.ceil(t * 62)); for (let i = 0; i < n; i++) { step(M, t / n); if (M.events.length) events(); if (mode !== 'play') return; }
   const watch = cameraFrame(dt, turn), scoped = me.alive && GUNS[gun(me).k].scope && me.aim > .93; crew.forEach((s, i) => { const p = M.people[i]; if (i === 0) { if (me.alive !== s.hiddenNow) { s.hiddenNow = me.alive; s.ghost(me.alive); s.root.visible = true; } } s.near = camera.position.distanceTo(s.root.position) < 24; s.update(t, p); s.shade.value += (lighting(dt, p) - s.shade.value) * (1 - exp(-dt * 6)); s.rim.value.multiplyScalar(1); });
   for (const p of M.people) if (p.bot?.know && p.team === me.team && p.alive) for (const k of p.bot.know.values()) if (k.see) seen.set(k.id, M.t);
-  lighting(dt, me, hands); if (me.alive) hands.update(t, me, turn); Fx.update(t, M.nades); const z = M.world.zone(me.x, me.y + .6, me.z); Sound.place({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: me.alive ? me.yaw : camera.rotation.y, indoor: z?.indoor ? 1 : 0, sees: M.world.sees });
+  lighting(dt, me, hands); gateHint(dt); if (me.alive) hands.update(t, me, turn); Fx.update(t, M.nades); const z = M.world.zone(me.x, me.y + .6, me.z); Sound.place({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: me.alive ? me.yaw : camera.rotation.y, indoor: z?.indoor ? 1 : 0, sees: M.world.sees });
   if (me.alive && me.hp < me.maxHp * .3 && (beat -= dt) <= 0) { beat = .85; Sound.cue('beat', .5); }
   Hud.update(dt, M, me, { aimed, watch, seen, scoped }); if (board) Hud.board(true, M, me); hands.rig.visible = me.alive && !scoped; if (!test.skip) Stage.draw(me.alive && !scoped && M.phase !== 'over' || me.alive && M.phase === 'over' && !scoped);
 }

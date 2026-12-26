@@ -29,7 +29,7 @@ export const SOLDIERS = {
 /* tough (in RULES): how much extra health the smaller side gets */
 /* team sizes [you and yours, the others]; map: which gates and starting points of the town are used */
 export const SIZES = {
-  '1v1': { teams: [1, 1], map: '1v1', text: 'Duel. The gates close and the town gets smaller.' },
+  '1v1': { teams: [1, 1], map: '1v1', text: 'Duel. The gates are barred, so the town is smaller.' },
   '2v2': { teams: [2, 2], map: '2v2', text: 'You and one partner.' },
   '3v3': { teams: [3, 3], map: '3v3', text: 'Full squads. The whole town.' },
   '2v3': { teams: [2, 3], map: '2v3', text: 'You are one fewer. Your side is tougher.' },
