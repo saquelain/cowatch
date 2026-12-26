@@ -66,7 +66,7 @@ export class Hands {
   }
   /** over a ledge: the left hand lies on it while the body goes past */
   plant(p) {
-    const J = p.vault; if (!J || !this.arm.lh) return; const u = J.u, w = soft(.02, .2, u) * (1 - soft(.54, .78, u)); if (w < .02) return; const f = Math.tan(handCam.fov * PI / 360) / Math.tan(camera.fov * PI / 360);
+    const J = p.vault; if (!J || !this.arm.lh) return; const u = J.u, w = soft(.02, .2, u) * (1 - (J.climb ? soft(.46, .68, u) : soft(.54, .78, u))); if (w < .02) return; const f = Math.tan(handCam.fov * PI / 360) / Math.tan(camera.fov * PI / 360);
     v.set(J.hand[0] - J.nx * .05, J.hand[1] + .07, J.hand[2] - J.nz * .05).sub(camera.position).applyQuaternion(qa.copy(camera.quaternion).invert()); v.x *= f; v.y *= f; v.z = min(v.z, .06); v.applyQuaternion(camera.quaternion); this.rig.updateMatrixWorld(true);
     reach(this.arm, v.clone(), w); const lh = this.arm.lh; qb.setFromAxisAngle(UP, J.yaw + PI).multiply(FLAT); lh.getWorldQuaternion(qa).slerp(qb, w); lh.parent.getWorldQuaternion(qb); lh.quaternion.copy(qb.invert().multiply(qa)); for (const [b, q] of this.planted) b.quaternion.slerp(q, w);
   }

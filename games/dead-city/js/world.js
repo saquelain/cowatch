@@ -1,5 +1,5 @@
 /* The town as numbers: boxes that stop people and bullets, lines of sight, and the walking grid. No graphics in here. */
-const CELL = 2, WAIST = .95;
+const CELL = 2, WAIST = .95, WIDE = .75;
 const clampi = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
 
 export function makeWorld(town, mode) {
@@ -62,9 +62,10 @@ export function makeWorld(town, mode) {
   let any = false;
   { const s = M.spawns.A[0], q = [near(s.x, s.y, s.z)]; reach[q[0]] = 1; while (q.length) { const i = q.pop(); for (let k = 0; k < adj[i].length; k += 2) if (!reach[adj[i][k]]) { reach[adj[i][k]] = 1; q.push(adj[i][k]); } } any = true; }
 
-  // ---- vaulting: window sills, railings, low walls ------------------------------------------------
+  // ---- vaulting: window sills, railings, low walls; climbing: crates, wagons ------------------------------------------------
   /** What is in front of someone at x, y, z looking along yaw, if it can be vaulted: how high, where the hand goes, where the feet land.
-   *  Only what reaches the waist, and window sills a little lower: the rest is jumped over (`low` finds those places too, for the bots). */
+   *  Only what reaches the waist, and window sills a little lower: the rest is jumped over (`low` finds those places too, for the bots).
+   *  What is wider than WIDE and has room to stand on is climbed instead: then `climb` is set and the feet land on top. */
   function ledge(x, y, z, yaw, low = false) {
     const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let c = -1, s = .3; for (; s < 1.06; s += .05) if ((c = block(x + dx * s, y + .42, z + dz * s, .03, .9)) >= 0) break; if (c < 0) return null;
     const b = list[c], t = b.max[1], h = t - y; if (h < (low ? .42 : .8) || h > 1.4 || b.kind === 'gate' || b.kind === 'clip') return null;
@@ -72,6 +73,11 @@ export function makeWorld(town, mode) {
     const px = x + dx * (s - .05), pz = z + dz * (s - .05), ox = px + .03 <= b.min[0] || px - .03 >= b.max[0], oz = pz + .03 <= b.min[2] || pz - .03 >= b.max[2], alongX = ox && oz ? Math.abs(dx) > Math.abs(dz) : ox, d = alongX ? dx : dz; if (Math.abs(d) < .6) return null;
     const nx = alongX ? Math.sign(d) : 0, nz = alongX ? 0 : Math.sign(d), face = Math.max(0, alongX ? (nx > 0 ? b.min[0] - x : x - b.max[0]) : (nz > 0 ? b.min[2] - z : z - b.max[2]));
     if (!low && h < WAIST - .005 && block(x + nx * (face + .06), t + 1.1, z + nz * (face + .06), .04, .75) < 0) return null; // a window has a frame above, there is no jumping through it
+    if (!low && h >= WAIST - .005) { // how far does the top go on, and is there room to stand?
+      let wide = .1; while (wide < 1.2 && block(x + nx * (face + wide), t - .2, z + nz * (face + wide), .03, .18) >= 0 && block(x + nx * (face + wide), t + .02, z + nz * (face + wide), .03, 1.6) < 0) wide += .05;
+      const k = face + Math.max(.36, Math.min(.42, wide / 2)), qx = x + nx * k, qz = z + nz * k; let clear = true; for (let e = 0; clear && e < face - .3; e += .1) clear = block(x + nx * e, y + .5, z + nz * e, .16, .9) < 0;
+      if (wide > WIDE && clear && block(qx, t + .01, qz, r, 1.8) < 0) return { climb: true, x: qx, y: t, z: qz, floor: t, node: -1, top: t, h, nx, nz, face, thick: wide, len: k, hand: [x + nx * (face + .1) + nz * .29, t, z + nz * (face + .1) - nx * .29], surface: b.surface };
+    }
     for (const side of [0, .1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5]) { // a narrow window: shift to its middle
       const sx = x + Math.abs(nz) * side, sz = z + Math.abs(nx) * side; let thick = 0, ok = true;
       for (let k = face - .28; ok && k < face + 1.3; k += .05) {

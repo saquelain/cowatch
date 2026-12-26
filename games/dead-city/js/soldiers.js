@@ -70,7 +70,7 @@ export class Soldier {
       const sn = sin(p.yaw), cs = cos(p.yaw), f = -(p.vx * sn + p.vz * cs), s = p.vx * cs - p.vz * sn, v = hypot(f, s), aim = p.aim > .3 || this.hot > 0; let low, rate = 1, up, once = false; this.air = p.ground ? 0 : this.air + dt; this.held -= dt;
       // a soldier keeps his way of walking until the new one is clear, so that the legs do not flutter
       if (this.held <= 0) { const o = [this.go, this.fast, this.wide, this.back].join(); this.go = v > (this.go ? .35 : .6); this.fast = v > (this.fast ? 2.3 : 3); this.wide = abs(s) > abs(f) * (this.wide ? .8 : 1.5); this.back = f < v * (this.back ? .12 : -.42); if (o !== [this.go, this.fast, this.wide, this.back].join()) this.held = .22; }
-      if (over) { low = up = 'RifleVault'; once = true; }
+      if (over) { low = up = over.climb ? 'RifleClimb' : 'RifleVault'; once = true; }
       else if (p.slide > 0) { low = up = 'RifleSlide'; once = true; }
       else if (this.air > .09) { low = up = pre + 'Jump'; once = true; if (aim) up = pre + 'Aim'; }
       else if (p.crouch) { if (!this.go) low = pre + 'Crouch'; else if (this.wide) { low = pre + 'CrouchRight'; rate = v / 1.16 * (s < 0 ? -1 : 1); } else { low = pre + 'CrouchWalk'; rate = f / 1.49; } up = low; }
@@ -85,7 +85,7 @@ export class Soldier {
         if (!this.walks) { let n = '', w = .15; for (const [k, o] of this.low) if (gait(k) && o.weight > w) { n = k; w = o.weight; } if (n) [this.foot, this.stride] = strideAt(n, part(n), dir); else this.stride = .55; } else if (this.dir !== dir) [this.foot, this.stride] = strideAt(this.walks, part(this.walks), dir);
         a.time = strideTime(low, this.foot, this.stride, dir) * a.getClip().duration; for (const [n, o] of this.low) if (n !== low && o.weight > 0 && gait(n)) { o.time = strideTime(n, this.foot, this.stride, dir) * o.getClip().duration; o.timeScale = 0; } }
       this.walks = moving ? low : ''; this.dir = dir; this.lowNow = low;
-      if (O) this.blend(this.up, 1, O.name, dt, O.fade, false); else { const u = this.blend(this.up, 1, up, dt, fd, !once || up !== low, once && up === low && this.upNow !== up ? 0 : -1); if (up === low) { u.timeScale = a.timeScale; if (!once) u.time = a.time; } else u.timeScale = 1; if (over) { a.time = u.time = over.u * this.clips.RifleVault.duration; a.timeScale = u.timeScale = 0; } } this.upNow = O ? O.name : up;
+      if (O) this.blend(this.up, 1, O.name, dt, O.fade, false); else { const u = this.blend(this.up, 1, up, dt, fd, !once || up !== low, once && up === low && this.upNow !== up ? 0 : -1); if (up === low) { u.timeScale = a.timeScale; if (!once) u.time = a.time; } else u.timeScale = 1; if (over) { a.time = u.time = over.u * this.clips[low].duration; a.timeScale = u.timeScale = 0; } } this.upNow = O ? O.name : up;
       this.pitch += (p.pitch - this.pitch) * (1 - exp(-dt * 18));
     }
     this.legs += (max(-1.35, min(1.35, side)) - this.legs) * (1 - exp(-dt * 8)); root.rotation.y = p.yaw + PI + (over ? atan2(sin(over.yaw - p.yaw), cos(over.yaw - p.yaw)) * turned : 0); for (const [b, k] of this.clean) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.clean) k.copy(b.quaternion); this.feet(); root.updateMatrixWorld(true); const B = this.b;
