@@ -3,7 +3,7 @@ import { THREE, load, hands as scene, handCam, camera, light } from './stage.js'
 import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
 import { GUNS, NADES } from './data.js';
 import { cue } from './sound.js';
-import { reach } from './soldiers.js';
+import { reach, strideTime } from './soldiers.js';
 const { abs, cos, exp, hypot, max, min, PI, sin } = Math, v = new THREE.Vector3();
 /* sounds inside the reloads and shots: seconds from the start of the gun's own clip */
 const CUES = {
@@ -46,14 +46,14 @@ export class Hands {
   shot(last, aim) { this.play(last ? 'FireLast' : 'Fire', { fade: .012 }); this.kick = min(1.5, this.kick + (GUNS[this.gun.k].pellets || GUNS[this.gun.k].scope ? 1.4 : .75)); this.flashT = .04; }
   toss(kind = 'flash') { this.stop(); this.can.visible = false; this.can = this.cans[kind]; this.pin = this.can.getObjectByName('Pin'); const S = this.gun; if (S) for (const n in S.acts) S.acts[n].weight = 0; S.model.visible = false; this.can.visible = true; if (this.pin) this.pin.visible = true; const a = this.mixer.clipAction(this.throw); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); a.weight = 1; this.one = { name: 'Throw', acts: [a], t: 0, len: .8, fade: .001, throw: true }; this.later(.26, () => { if (this.pin) this.pin.visible = false; cue('pin', .5); }); this.later(.52, () => { this.can.visible = false; cue('whoosh', .4); }); }
 
-  update(dt, p, look) {
+  update(dt, p, look, legs) {
     const S = this.gun; if (!S) return; const v0 = hypot(p.vx, p.vz), a = p.aim, O = this.one, empty = S.k === 'shotgun' && p.guns[p.cur].mag === 0 && p.act !== 'shells';
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i][0] -= dt) <= 0) { const f = this.timers[i][1]; this.timers.splice(i, 1); f(); }
     if (O) { O.t += dt; const out = O.keep ? 1 : max(0, min(1, (O.len - O.t) / .14)); this.ow = O.throw ? 1 : min(1, O.t / O.fade) * out; if (O.t >= O.len && !O.keep) { if (O.throw) O.acts[0].weight = 0; this.stop(); } } else this.ow = 0;
     // the standing, walking, running mix
     const T = {}, w = 1 - this.ow, mv = p.ground ? min(1, v0 / 1.6) : 0, run = p.ground ? max(0, min(1, (v0 - 2.6) / 1.8)) : 0; this.sp = (this.sp || 0) + ((p.sprint && v0 > 3 ? 1 : 0) - (this.sp || 0)) * (1 - exp(-dt * 11));
     const free = (1 - a) * (1 - this.sp); T.Sprint = this.sp * (1 - a); T.Run = free * run * .55; T.Walk = free * (mv - run * .55 > 0 ? min(mv, 1) - run * .55 : 0); T[empty ? 'IdleEmpty' : 'Idle'] = max(0, free - T.Run - T.Walk); T.AimWalk = a * mv * .75; T[empty ? 'AimEmpty' : 'Aim'] = a - T.AimWalk;
-    for (const n of LOOPS) { if (!S.clips[n]) continue; const g = T[n] || 0; if (!g && !S.acts[n]) continue; const x = this.act(S, n); x.weight = g * w; if (n === 'Walk' || n === 'AimWalk') x.timeScale = min(1.6, max(.6, v0 / 2.6)); }
+    for (const n of LOOPS) { if (!S.clips[n]) continue; const g = T[n] || 0; if (!g && !S.acts[n]) continue; const x = this.act(S, n); x.weight = g * w; if (/Walk|Run|Sprint/.test(n) && legs?.walks) { x.timeScale = 0; x.time = strideTime(n.replace('Aim', ''), legs.foot, legs.stride) * x.getClip().duration; } else if (n === 'Walk' || n === 'AimWalk') x.timeScale = min(1.6, max(.6, v0 / 2.6)); else x.timeScale = 1; }
     if (this.one) { const [x, y] = this.one.acts; if (y) { x.weight = this.ow * (1 - a); y.weight = this.ow * a; } else if (x) x.weight = this.ow; }
     for (const [b, k] of this.still) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.still) k.copy(b.quaternion); S.gm.update(dt);
     const J = p.vault, u = J ? J.u : 0, away = J ? soft(0, .22, u) * (1 - soft(.62, 1, u)) : 0;

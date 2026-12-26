@@ -31,12 +31,18 @@ export async function loadSoldier(who) {
   for (const c of m.animations) if (!f.animations.some(a => a.name === c.name)) { const j = f.animations.find(a => a.name === 'RifleJump'), n = c.clone(), k = c.duration / j.duration; for (const t of j.tracks) if (/Coat|Shield/.test(t.name)) { const e = t.clone(); e.times = e.times.map(x => x * k); n.tracks.push(e); } f.animations.push(n); }
   return f;
 }
+/* When the feet touch the ground, as a part of each clip: left down, left up, right down, right up (measured on the skeleton, tools/anim/contacts.py) */
+const GAIT = { Walk: [.267, .808, .75, .367], WalkBack: [.3, .942, .692, .442], WalkLeft: [.225, .708, .717, .35], WalkRight: [.175, .825, .7, .175], Run: [.258, .533, .808, .08], Sprint: [.317, .642, .817, .14], CrouchWalk: [.158, .642, .708, .092], CrouchRight: [.117, .658, .683, .083] };
+const gait = name => GAIT[name.replace(/^(Rifle|Pistol)/, '')], one = x => x - Math.floor(x);
+/** where in the clip the stride stands: after `foot` came down, `s` of the way to the next foot. Backwards, the lifting becomes the landing. */
+export function strideTime(name, foot, s, dir = 1) { const g = gait(name), o = dir < 0 ? 1 : 0, a = g[foot * 2 + o], b = g[(1 - foot) * 2 + o]; return one(dir < 0 ? a - s * one(a - b) : a + s * one(b - a)); }
+function strideAt(name, f, dir) { const g = gait(name), o = dir < 0 ? 1 : 0, d = [0, 1].map(k => one((f - g[k * 2 + o]) * (dir < 0 ? -1 : 1))), foot = d[0] <= d[1] ? 0 : 1, a = g[foot * 2 + o], b = g[(1 - foot) * 2 + o]; return [foot, d[foot] / one((b - a) * (dir < 0 ? -1 : 1))]; }
 export class Soldier {
   constructor(file, who, { rim = null, fine = false } = {}) {
     this.who = who; this.root = new THREE.Group(); this.root.userData.person = true; const body = this.body = clone(file.scene); this.root.add(body); this.shade = { value: 1 }; this.rim = { value: new THREE.Color(rim || 0) }; this.meshes = [];
     body.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.meshes.push(o); const m = o.material = o.material.clone(); this.dress(m); });
     const b = n => body.getObjectByName('mixamorig' + n); this.b = { hips: b('Hips'), s0: b('Spine'), s1: b('Spine1'), s2: b('Spine2'), head: b('Head'), la: b('LeftArm'), lf: b('LeftForeArm'), lh: b('LeftHand') }; this.clean = Object.entries(this.b).filter(([k]) => k !== 'head').map(([, x]) => [x, x.quaternion.clone()]); this.chest = Q(); this.known = false; this.air = 0; this.held = 0; this.back = this.wide = this.fast = this.go = false; this.hand = body.getObjectByName('WeaponR'); this.eyes = body.getObjectByName('Eyes');
-    this.mixer = new THREE.AnimationMixer(body); this.clips = Object.fromEntries(file.animations.map(c => [c.name, c])); this.low = new Map(); this.up = new Map(); this.lowNow = this.upNow = ''; this.legs = 0; this.pitch = 0; this.kick = 0; this.hot = 0; this.once = null; this.guns = {}; this.gun = null; this.grip = 1; this.fine = fine; scene.add(this.root);
+    this.mixer = new THREE.AnimationMixer(body); this.clips = Object.fromEntries(file.animations.map(c => [c.name, c])); this.low = new Map(); this.up = new Map(); this.lowNow = this.upNow = ''; this.legs = 0; this.pitch = 0; this.kick = 0; this.hot = 0; this.once = null; this.guns = {}; this.gun = null; this.foot = 1; this.stride = 0; this.pace = 0; this.walks = ''; this.dir = 1; this.grip = 1; this.fine = fine; scene.add(this.root);
   }
   dress(m) { // darker indoors, and a thin coloured edge so that you can tell friend from enemy
     m.onBeforeCompile = s => { s.uniforms.uShade = this.shade; s.uniforms.uRim = this.rim; s.fragmentShader = 'uniform float uShade; uniform vec3 uRim;\n' + s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\n irradiance *= uShade; iblIrradiance *= uShade;\n#endif\n#if defined( RE_IndirectSpecular )\n radiance *= uShade;\n#endif').replace('#include <opaque_fragment>', 'outgoingLight += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.6 );\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'person';
@@ -52,7 +58,7 @@ export class Soldier {
   }
   /** a move of the upper body (reload, throw) or of everything (death, victory) */
   play(name, { whole = false, loop = false, speed = 1, fade = .15 } = {}) { this.once = { name, whole, loop, speed, fade, t: 0, len: this.clips[name].duration }; for (const [m, h] of [[this.up, 1], ...(whole ? [[this.low, 0]] : [])]) { const a = this.act(m, h, name); a.reset(); a.weight = a.weight || 0; a.timeScale = speed; a.play(); } }
-  reset() { this.known = false; this.once = null; this.air = this.held = 0; this.dead = false; for (const m of [this.low, this.up]) for (const a of m.values()) a.weight = 0; this.fresh = true; }
+  reset() { this.known = false; this.once = null; this.air = this.held = 0; this.dead = false; this.walks = ''; for (const m of [this.low, this.up]) for (const a of m.values()) a.weight = 0; this.fresh = true; }
 
   /** p: the person from the match */
   update(dt, p, now) {
@@ -73,11 +79,16 @@ export class Soldier {
         else if (!this.fast) { low = pre + (this.wide ? (s < 0 ? 'WalkLeft' : 'WalkRight') : f > 0 ? 'Walk' : 'WalkBack'); rate = v / (low.endsWith('Back') ? 1.22 : 1.86); up = aim ? low : pre + 'Run'; if (!aim) up = pre + 'Idle'; }
         else { const back = this.back; low = pre + (p.sprint ? 'Sprint' : 'Run'); rate = v / 5.85 * (back ? -1 : 1); side = back ? atan2(s, -f) : atan2(-s, f); up = aim ? pre + 'Aim' : low; }
       }
-      const fd = fade0 || (over || p.slide > 0 ? .1 : .16), a = this.blend(this.low, 0, low, dt, fd, !once, once && this.lowNow !== low ? 0 : -1); a.timeScale = once ? 1 : max(-1.7, min(1.7, rate)); this.lowNow = low;
+      const fd = fade0 || (over || p.slide > 0 ? .1 : .16), a = this.blend(this.low, 0, low, dt, fd, !once, once && this.lowNow !== low ? 0 : -1); a.timeScale = once ? 1 : max(-1.7, min(1.7, rate));
+      // all walking and running clips keep the same step, so that a change of pace never drops or doubles a foot
+      const moving = !!gait(low) && v > .3, dir = a.timeScale < 0 ? -1 : 1, part = n => { const o = this.low.get(n); return one(o.time / o.getClip().duration); }; if (moving) {
+        if (!this.walks) { let n = '', w = .15; for (const [k, o] of this.low) if (gait(k) && o.weight > w) { n = k; w = o.weight; } if (n) [this.foot, this.stride] = strideAt(n, part(n), dir); else this.stride = .55; } else if (this.dir !== dir) [this.foot, this.stride] = strideAt(this.walks, part(this.walks), dir);
+        a.time = strideTime(low, this.foot, this.stride, dir) * a.getClip().duration; for (const [n, o] of this.low) if (n !== low && o.weight > 0 && gait(n)) { o.time = strideTime(n, this.foot, this.stride, dir) * o.getClip().duration; o.timeScale = 0; } }
+      this.walks = moving ? low : ''; this.dir = dir; this.lowNow = low;
       if (O) this.blend(this.up, 1, O.name, dt, O.fade, false); else { const u = this.blend(this.up, 1, up, dt, fd, !once || up !== low, once && up === low && this.upNow !== up ? 0 : -1); if (up === low) { u.timeScale = a.timeScale; if (!once) u.time = a.time; } else u.timeScale = 1; if (over) { a.time = u.time = over.u * this.clips.RifleVault.duration; a.timeScale = u.timeScale = 0; } } this.upNow = O ? O.name : up;
       this.pitch += (p.pitch - this.pitch) * (1 - exp(-dt * 18));
     }
-    this.legs += (max(-1.35, min(1.35, side)) - this.legs) * (1 - exp(-dt * 8)); root.rotation.y = p.yaw + PI + (over ? atan2(sin(over.yaw - p.yaw), cos(over.yaw - p.yaw)) * turned : 0); for (const [b, k] of this.clean) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.clean) k.copy(b.quaternion); root.updateMatrixWorld(true); const B = this.b;
+    this.legs += (max(-1.35, min(1.35, side)) - this.legs) * (1 - exp(-dt * 8)); root.rotation.y = p.yaw + PI + (over ? atan2(sin(over.yaw - p.yaw), cos(over.yaw - p.yaw)) * turned : 0); for (const [b, k] of this.clean) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.clean) k.copy(b.quaternion); this.feet(); root.updateMatrixWorld(true); const B = this.b;
     // after the clip: legs towards the way, chest towards the target
     // The clips for walking sideways turn the hips far round and the spine back again. Legs and upper body play different clips,
     // so the chest takes its direction from the clip of the upper body alone and the spine makes up the difference.
@@ -93,6 +104,10 @@ export class Soldier {
   }
   /** puts the left hand on the front of the gun */
   left(w, at = null) { if (this.mark || at) reach(this.b, at ? at.clone() : this.mark.localToWorld(V().set(.0407, -.0463, -.0676)), w); }
+  /** which foot is down now; says so when a new one lands */
+  feet() {
+    this.pace = 0; if (!this.walks || this.once?.whole) { this.walks = ''; return; } const a = this.low.get(this.walks), D = a.getClip().duration, [foot, s] = strideAt(this.walks, one(a.time / D), this.dir); this.pace = abs(a.timeScale) * 2 / D; if (foot !== this.foot) { this.foot = foot; this.onStep?.(foot); } this.stride = s;
+  }
   shot() { this.kick = min(1.6, this.kick + 1); this.hot = 1.6; }
   muzzleAt(out) { return this.muzzle ? this.muzzle.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + 1.4); }
   /** the own body: you see only its shadow */

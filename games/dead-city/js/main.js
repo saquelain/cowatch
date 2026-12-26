@@ -50,7 +50,7 @@ async function build() {
   const S = SIZES[P.size], mine = SOLDIERS[P.who].squad, other = mine === 'night' ? 'iron' : 'night', shuffle = a => a.map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : SOLDIERS[w].gun, human: !t && !i });
   const W = worlds[S.map] ||= makeWorld(town.data, S.map); P.side ^= 1; M = newMatch(W, { size: P.size, rules: P.rules, level: P.level, side: P.side, seed: random() * 1e9 | 0, players: [A.map((w, i) => man(w, i, 0)), B.map((w, i) => man(w, i, 1))] }); me = M.people[0];
-  clearCrew(); for (const p of M.people) { const s = new Soldier(await loadSoldier(p.who), p.who, { rim: !P.edges ? null : p.team ? new THREE.Color(.7, .13, .04) : new THREE.Color(.03, .11, .24) }); await s.arm(p.primary); await s.arm('pistol'); crew.push(s); }
+  clearCrew(); for (const p of M.people) { const s = new Soldier(await loadSoldier(p.who), p.who, { rim: !P.edges ? null : p.team ? new THREE.Color(.7, .13, .04) : new THREE.Color(.03, .11, .24) }); await s.arm(p.primary); await s.arm('pistol'); s.onStep = foot => boot(p, foot); crew.push(s); }
   await hands.dress(P.who, [P.gun, 'pistol']); crew[0].ghost(true); Stage.setGates(W.mode.gatesClosed);
 }
 function start() {
@@ -78,10 +78,9 @@ function events() {
       case 'shot': shotFx(e, p, s, mine); break;
       case 'hurt': if (e.by === me.id && !mine) { Hud.hit(e.dead ? 'dead' : e.head ? 'head' : ''); Sound.cue(e.dead ? 'kill' : e.head ? 'head' : 'hit', e.dead ? .75 : .55); } if (mine) { Sound.cue('hurt', .6); shake = min(1, shake + e.dmg / 60); const q = M.people[e.by]; if (q) Hud.from(atan2(-(q.x - me.x), -(q.z - me.z))); } break;
       case 'kill': killed(e, p, s, mine); break;
-      case 'step': { const q = p, wood = q.y > 1 || /upstairs|balcony/i.test(M.world.zone(q.x, q.y + .5, q.z)?.name || ''); Sound.stepAt(q.x, q.y, q.z, wood, e.loud, mine, q.team === me.team); if (e.loud > .9 && !wood) Fx.dust(q.x, q.y, q.z, .8); break; }
-      case 'jump': mine ? Sound.cue('step0', .2) : Sound.hear('step1', p.x, p.y, p.z, { g: .5, far: 20 }); break;
-      case 'land': if (e.hard > 3) { mine ? Sound.cue('land', min(.7, e.hard * .07)) : Sound.hear('land', p.x, p.y, p.z, { g: .7, far: 24 }); if (mine) hands.land = min(1, e.hard / 8); Fx.dust(p.x, p.y, p.z, 2); } break;
-      case 'vault': Sound.effort(p.who, mine, p.x, p.y + 1.5, p.z); if (mine) { hands.stop(); P.vaults = (P.vaults || 0) + 1; } Fx.dust(e.v.hand[0], e.v.hand[1], e.v.hand[2], 1); break;
+      case 'jump': boot(p, 0, .45); break;
+      case 'land': if (e.hard > 3) { const k = min(1, .5 + e.hard * .06); boot(p, 0, k); setTimeout(() => M && boot(p, 1, k * .9), 45); mine ? Sound.cue('land', min(.7, e.hard * .07)) : Sound.hear('land', p.x, p.y, p.z, { g: .7, far: 24 }); if (mine) hands.land = min(1, e.hard / 8); Fx.dust(p.x, p.y, p.z, 2); } break;
+      case 'vault': mine ? (Sound.cue('slide', .3), Sound.cue('land', .3)) : Sound.hear('slide', p.x, p.y, p.z, { g: .55, far: 20 }); if (mine) { hands.stop(); P.vaults = (P.vaults || 0) + 1; } Fx.dust(e.v.hand[0], e.v.hand[1], e.v.hand[2], 1); break;
       case 'shut': if (mine) { Hud.tip('No way through there: that part of the town is closed in a small match.', 2.6); Sound.cue('empty-click', .35); } break;
       case 'slide': mine ? Sound.cue('slide', .6) : Sound.hear('slide', p.x, p.y, p.z, { g: .8, far: 26 }); if (mine) hands.play('Slide', { fade: .1 }); break;
       case 'reload': if (!mine) { s.play(gun(p).k === 'pistol' ? 'PistolReload' : e.empty && !e.shells ? 'RifleReloadEmpty' : 'RifleReload', { loop: false }); Sound.hear(gun(p).k === 'shotgun' ? 'shotgun-shell-in' : gun(p).k + '-magazine-out', p.x, p.y + 1.3, p.z, { g: .5, far: 16 }); } else if (e.shells) hands.play(e.empty ? 'ReloadStartOpen' : 'ReloadStart', { keep: true }); else hands.play(e.empty ? 'ReloadEmpty' : 'Reload', { fade: .12 }); break;
@@ -117,6 +116,10 @@ function killed(e, p, s, mine) {
 }
 const ceilHp = p => Math.ceil(max(0, p.hp)), watching = () => !me.alive;
 
+/** a boot lands: called by the soldier's own legs, so what you hear is what the feet do */
+function boot(p, foot, loud = p.crouch || p.input.walk ? .25 : p.sprint ? 1 : p.aim > .5 ? .5 : .75) {
+  if (!M || !p.alive || M.phase === 'over') return; const wood = p.y > 1 || /upstairs|balcony/i.test(M.world.zone(p.x, p.y + .5, p.z)?.name || ''); Sound.stepAt(p.x, p.y, p.z, wood, loud, p === me, p.team === me.team, foot); if (loud > .9 && !wood) Fx.dust(p.x, p.y, p.z, .8);
+}
 // ---------------------------------------------------------------- each frame of a match
 const RAD = PI / 180; let gateT = 0;
 /** walking up to a closed gate: say why there is no way through */
@@ -145,7 +148,7 @@ function control(dt) {
 function cameraFrame(dt, turn) {
   const g = GUNS[gun(me).k]; shake *= exp(-dt * 7); const sx = (random() - .5) * shake * .035, sy = (random() - .5) * shake * .035;
   if (me.alive) {
-    deathT = 0; const sp = hypot(me.vx, me.vz), mv = me.ground && me.slide <= 0 ? min(1, sp / 5) : 0; bobT += dt * (me.sprint ? 12.6 : 9.2) * (mv > .1 ? 1 : 0); const b = mv * (1 - me.aim * .85), by = abs(sin(bobT)) * -.032 * b + .016 * b, bx = cos(bobT) * .014 * b, side = (me.vx * cos(me.yaw) - me.vz * sin(me.yaw)) / 5; tilt += ((me.vault ? .1 * me.vault.k : me.slide > 0 ? .055 : -side * .011) - tilt) * (1 - exp(-dt * 9));
+    deathT = 0; const sp = hypot(me.vx, me.vz), mv = me.ground && me.slide <= 0 ? min(1, sp / 5) : 0; if (mv > .1) { const c = crew[0], to = (c.foot + c.stride + .35) * PI; bobT += c.pace * PI * dt; const d = (to - bobT) % (2 * PI); bobT += atan2(sin(d), cos(d)) * (1 - exp(-dt * 16)); } const b = mv * (1 - me.aim * .85), by = abs(sin(bobT)) * -.032 * b + .016 * b, bx = cos(bobT) * .014 * b, side = (me.vx * cos(me.yaw) - me.vz * sin(me.yaw)) / 5; tilt += ((me.vault ? .1 * me.vault.k : me.slide > 0 ? .055 : -side * .011) - tilt) * (1 - exp(-dt * 9));
     camera.position.set(me.x + cos(me.yaw) * bx, me.y + me.eye - me.step + by - (hands.land || 0) * .06, me.z - sin(me.yaw) * bx); camera.rotation.set(clamp(me.pitch + me.kickP + sy - (me.vault ? .16 * me.vault.k : 0), -1.55, 1.55), me.yaw + me.kickY + sx, tilt + sx * .4);
     const want = me.aim > 0 ? P.fov + (g.fov * (P.fov / 75) - P.fov) * me.aim * me.aim * (3 - 2 * me.aim) : P.fov + (me.sprint && sp > 5 ? 5 : 0); lens = me.aim > 0 && me.aim >= prevAim - .2 ? want : lens + (want - lens) * (1 - exp(-dt * 10)); prevAim = me.aim; Stage.lens(lens, 58 - 6 * me.aim); return;
   }
@@ -162,7 +165,7 @@ function matchFrame(dt) {
   const n = max(1, Math.ceil(t * 62)); for (let i = 0; i < n; i++) { step(M, t / n); if (M.events.length) events(); if (mode !== 'play') return; }
   const watch = cameraFrame(dt, turn), scoped = me.alive && GUNS[gun(me).k].scope && me.aim > .93; crew.forEach((s, i) => { const p = M.people[i]; if (i === 0) { if (me.alive !== s.hiddenNow) { s.hiddenNow = me.alive; s.ghost(me.alive); s.root.visible = true; } } s.near = camera.position.distanceTo(s.root.position) < 24; s.update(t, p); s.shade.value += (lighting(dt, p) - s.shade.value) * (1 - exp(-dt * 6)); s.rim.value.multiplyScalar(1); });
   for (const p of M.people) if (p.bot?.know && p.team === me.team && p.alive) for (const k of p.bot.know.values()) if (k.see) seen.set(k.id, M.t);
-  lighting(dt, me, hands); gateHint(dt); hopHint(dt); if (me.alive) hands.update(t, me, turn); Fx.update(t, M.nades); const z = M.world.zone(me.x, me.y + .6, me.z); Sound.place({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: me.alive ? me.yaw : camera.rotation.y, indoor: z?.indoor ? 1 : 0, sees: M.world.sees });
+  lighting(dt, me, hands); gateHint(dt); hopHint(dt); if (me.alive) hands.update(t, me, turn, crew[0]); Fx.update(t, M.nades); const z = M.world.zone(me.x, me.y + .6, me.z); Sound.place({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: me.alive ? me.yaw : camera.rotation.y, indoor: z?.indoor ? 1 : 0, sees: M.world.sees });
   if (me.alive && me.hp < me.maxHp * .3 && (beat -= dt) <= 0) { beat = .85; Sound.cue('beat', .5); }
   Hud.update(dt, M, me, { aimed, watch, seen, scoped }); if (board) Hud.board(true, M, me); hands.rig.visible = me.alive && !scoped; if (!test.skip) Stage.draw(me.alive && !scoped && M.phase !== 'over' || me.alive && M.phase === 'over' && !scoped);
 }
