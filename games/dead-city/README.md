@@ -20,6 +20,11 @@ Build it: `python3 tools/build.py dead-city`.
 | `js/fx.js`, `js/sound.js` | flashes, tracers, dust, holes, shells; sounds placed in the town |
 | `js/hud.js`, `js/main.js` | everything flat on the screen; menu, controls, settings, saves, the loop |
 
+Grenades (`NADES` in `js/data.js`): one frag and two flashes per life. A flash follows one rule for everybody, thrower, friend,
+enemy and bot (`dazzle` in `js/sim.js`): on your screen it is plain white for 2 seconds and then fades; off the screen it is weaker
+the further it is outside the edge and the further away; behind a wall it does nothing. A frag hurts enemies and the thrower.
+`node tools/test/nades.mjs` checks both, `node tools/throws.mjs` counts how the bots use them.
+
 `sim.js`, `bots.js` and `world.js` know nothing about the picture, so they can also run on a server.
 That is the starting point for real online matches; today every other player is a bot.
 

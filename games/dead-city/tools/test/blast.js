@@ -1,0 +1,4 @@
+// the explosion in the open, step by step ; env N
+module.exports=async(p,shot)=>{const n=process.env.N;await p.evaluate(()=>{HTMLCanvasElement.prototype.requestPointerLock=()=>Promise.reject();GAME.P.told=9;GAME.P.size='2v2'});await p.click('#b-go');await p.waitForFunction('GAME.mode==="play"',null,{timeout:40000});
+await p.evaluate(()=>{const G=GAME;G.test.hold=true;window.go=(n,dt)=>{for(let i=0;i<n;i++){G.test.skip=i<n-1;for(const q of G.M.people)if(q!==G.me)Object.assign(q,{x:20,z:15,safe:9});G.matchFrame(dt||1/60)}};G.M.wait=0;go(20);const m=G.me;Object.assign(m,{x:-5.6,z:1,y:0,safe:99});m.input.yaw=-Math.PI/2;m.input.pitch=-.03;go(3);G.M.nades.push({kind:'frag',id:0,team:0,x:m.x+7,y:.06,z:m.z+1.2,vx:0,vy:0,vz:0,t:.7});go(12)});if(0)await shot(n+'_a');
+for(const [k,l] of [[31,'b'],[5,'c'],[7,'d'],[12,'e'],[40,'f'],[150,'g']]){await p.evaluate(k=>go(k),k);await shot(`${n}_${l}`)}}

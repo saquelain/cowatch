@@ -1,5 +1,5 @@
 /* Makes the small game files from the full model packs.
- *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|guns|arms|small|all]
+ *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|guns|arms|small|nades|all]
  * Needs @gltf-transform/core, extensions, functions, meshoptimizer and sharp. */
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { createRequire } from 'module';
 const [, , IN, MODS, WHAT = 'all'] = process.argv, mod = p => import(pathToFileURL(path.join(MODS, 'node_modules', p)).href), OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '../assets');
@@ -32,8 +32,8 @@ if (on('soldiers')) for (const n of ['ghost', 'spectre', 'wraith', 'vex', 'brick
 if (on('arms')) {
   for (const n of ['ghost', 'spectre', 'wraith', 'vex', 'brick', 'zero']) { const d = await io.read(find(`arms-${n}.glb`)); await pictures(d, 512, 84); await out(d, `arms/${n}.glb`); }
   for (const n of ['ar', 'smg', 'sniper', 'shotgun', 'pistol', 'gadget']) await out(await io.read(find(`anim-${n}.glb`)), `arms/anim-${n}.glb`);
-  const d = await io.read(find('gadget-flash.glb')); await pictures(d, 256); await out(d, 'guns/flash.glb');
 }
+if (on('nades')) for (const n of ['flash', 'frag']) { const d = await io.read(find(`gadget-${n}.glb`)); await pictures(d, 256); await out(d, `guns/${n}.glb`); }
 const GUNS = { ar: 'ar-rifle-light', smg: 'smg-light', sniper: 'sniper-light', shotgun: 'shotgun-light', pistol: 'pistol-light' };
 if (on('guns')) for (const k in GUNS) { const d = await io.read(find(GUNS[k] + '.glb')); await pictures(d, 1024, 84); await out(d, `guns/${k}.glb`); }
 

@@ -1,6 +1,6 @@
 /* The match: people, movement, guns, damage, rules. Runs without graphics, so tools/balance.mjs can play thousands of matches.
  * Everything that is worth showing or hearing is put into match.events. */
-import { GUNS, LEVELS, RULES, SIZES } from './data.js';
+import { GUNS, LEVELS, NADES, RULES, SIZES, VIEW } from './data.js';
 import { think } from './bots.js';
 export const EYE = 1.66, LOW = 1.12, TALL = 1.8, SHORT = 1.2, R = .32, RUN = 5, SPRINT = 6.9, CROUCH = 2.5, G = 15, JUMP = 5.1;
 const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt, exp } = Math;
@@ -15,7 +15,7 @@ export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', 
     const hp = Math.round(100 * (1 + (big / team.length - 1) * RULES[rules].tough));
     M.people.push({ id: M.people.length, team: t, slot: i, who: p.who, name: p.name, human: !!p.human, primary: p.gun, level: p.level || (t === 0 && !p.human ? LEVELS.normal : M.level), maxHp: hp,
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: false, hp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, foot: 0, safe: 0,
-      guns: [], cur: 0, nades: 2, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
+      guns: [], cur: 0, nades: { flash: 0, frag: 0 }, kind: 'flash', view: VIEW, kills: 0, deaths: 0, assists: 0, heads: 0, damage: 0, hold: 0, streak: 0, multi: 0, multiT: 0, by: new Map(), back: 0, input: blank(), bot: { taste: 1 + i + t * 7 + (seed % 97), } });
   }));
   startRound(M); return M;
 }
@@ -24,7 +24,7 @@ export const gun = p => p.guns[p.cur];
 export const enemies = (M, p) => M.people.filter(q => q.team !== p.team && q.alive);
 const say = (M, type, o) => M.events.push({ type, ...o });
 
-function equip(p) { p.guns = [p.primary, 'pistol'].map(k => ({ k, mag: GUNS[k].mag, spare: GUNS[k].spare })); p.cur = 0; p.nades = 2; }
+function equip(p) { p.guns = [p.primary, 'pistol'].map(k => ({ k, mag: GUNS[k].mag, spare: GUNS[k].spare })); p.cur = 0; for (const k in NADES) p.nades[k] = NADES[k].each; }
 function place(M, p, s) {
   Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 });
   equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id });
@@ -144,12 +144,12 @@ function hands(M, p, dt, I) {
   const canAim = I.aim && !p.sprint && p.act !== 'draw' && p.act !== 'put' && p.act !== 'nade' && p.act !== 'reload' && p.slide <= .35 && !(g.scope && p.cool > 0 && p.cool < g.rate - .3);
   p.aim = max(0, min(1, p.aim + (canAim ? dt : -dt * 1.2) / g.aimTime));
   if (I.swap && p.act !== 'put' && p.act !== 'nade') { p.act = 'put'; p.busy = .2; say(M, 'put', { id: p.id }); }
-  else if (I.nade && p.nades > 0 && !['put', 'nade', 'draw'].includes(p.act)) { p.act = 'nade'; p.busy = 1.02; p.thrown = false; say(M, 'nade', { id: p.id }); }
+  else if (I.nade && p.nades[I.nade] > 0 && !['put', 'nade', 'draw'].includes(p.act)) { p.act = 'nade'; p.kind = I.nade; p.busy = 1.02; p.thrown = false; say(M, 'nade', { id: p.id, kind: p.kind }); }
   else if (I.reload && !p.act && p.cool < .05 && need(p) > 0) startReload(M, p);
   I.swap = I.nade = I.reload = false;
   if (p.act) {
     p.busy -= dt;
-    if (p.act === 'nade' && !p.thrown && p.busy < .32) { p.thrown = true; p.nades--; const c = cos(p.pitch + .12), y = p.yaw, v = 14; M.nades.push({ id: p.id, team: p.team, x: p.x - sin(y) * .3, y: p.y + p.eye + .05, z: p.z - cos(y) * .3, vx: -sin(y) * c * v + p.vx * .5, vy: sin(p.pitch + .12) * v + 1.5, vz: -cos(y) * c * v + p.vz * .5, t: 1.35 }); say(M, 'thrown', { id: p.id, n: M.nades.at(-1) }); }
+    if (p.act === 'nade' && !p.thrown && p.busy < .32) { p.thrown = true; p.nades[p.kind]--; const c = cos(p.pitch + .12), y = p.yaw, v = 14; M.nades.push({ kind: p.kind, id: p.id, team: p.team, x: p.x - sin(y) * .3, y: p.y + p.eye + .05, z: p.z - cos(y) * .3, vx: -sin(y) * c * v + p.vx * .5, vy: sin(p.pitch + .12) * v + 1.5, vz: -cos(y) * c * v + p.vz * .5, t: NADES[p.kind].fuse }); say(M, 'thrown', { id: p.id, n: M.nades.at(-1) }); }
     if (p.act === 'shells') { // one shell at a time; firing stops it
       if (I.fire && G0.mag > 0 && !p.stopping) p.stopping = true;
       if (p.busy <= 0) { if (p.stage === 0) { p.stage = 1; p.busy = g.shell; say(M, 'shell', { id: p.id, open: p.open }); } else if (p.stage === 1) { G0.mag++; G0.spare--; if (need(p) > 0 && !p.stopping) { p.busy = g.shell; say(M, 'shell', { id: p.id, open: p.open }); } else { p.stage = 2; p.busy = p.open ? .66 : .3; say(M, 'shellEnd', { id: p.id, open: p.open }); } } else p.act = ''; }
@@ -180,9 +180,37 @@ function nades(M, dt) {
     const c = W.cast(n.x, n.y, n.z, n.vx / l, n.vy / l, n.vz / l, d + .05);
     if (c < d + .05) { const k = max(0, c - .05) / l; n.x += n.vx * k; n.y += n.vy * k; n.z += n.vz * k; const a = W.ray.box === -2 ? 1 : W.ray.axis, v = 'v' + 'xyz'[a]; if (l > 1.2) say(M, 'bounce', { x: n.x, y: n.y, z: n.z, loud: min(1, abs(n[v]) / 6) }); n[v] *= -.42; for (const q of ['vx', 'vy', 'vz']) if (q !== v) n[q] *= .72; if (a === 1 && abs(n.vy) < .6) n.vy = 0; }
     else { n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; } if (n.y < .06) { n.y = .06; if (n.vy < 0) n.vy *= -.4; }
-    if (n.t > 0) continue; M.nades.splice(i, 1); say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id });
-    const by = M.people[n.id]; M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t });
-    for (const p of M.people) { if (!p.alive || (p.team === n.team && p.id !== n.id)) continue; const x = n.x - p.x, y = n.y - p.y - p.eye, z = n.z - p.z, D = hypot(x, y, z); if (D > 16 || !W.sees(n.x, n.y + .15, n.z, p.x, p.y + p.eye, p.z)) continue; const look = (-sin(p.yaw) * cos(p.pitch) * x + sin(p.pitch) * y - cos(p.yaw) * cos(p.pitch) * z) / (D || 1), k = (look > .2 ? 1 : look > -.3 ? .55 : .3) * (1 - max(0, D - 4) / 16) * (p.id === n.id ? .6 : 1); p.blind = max(p.blind, .5 + 2.9 * k); say(M, 'blind', { id: p.id, k }); if (D < 2.5) hurt(M, p, p.id === n.id ? null : by, 18, false, 'flash'); }
+    if (n.t > 0) continue; M.nades.splice(i, 1); (n.kind === 'frag' ? blast : bang)(M, n);
+  }
+}
+/** seconds of white still to come, as how white it is now: 0 to 1 */
+export const glare = p => { const k = min(1, p.blind / NADES.flash.fade); return k * k * (3 - 2 * k); };
+/** One rule for everybody: thrower, friend, enemy, bot. On your screen and not behind a wall: plain white for `full` seconds.
+ *  Off the screen: weaker, the further it is outside the edge and the further away. */
+export function dazzle(M, p, x, y, z) {
+  const g = NADES.flash, ey = p.y + p.eye, dx = x - p.x, dy = y - ey, dz = z - p.z, d = hypot(dx, dy, dz) || .01;
+  if (![.12, .5, .9].some(h => M.world.sees(x, y + h, z, p.x, ey, p.z))) return 0;
+  // where it is in this person's view: right, up and forward
+  const sy = sin(p.yaw), cy = cos(p.yaw), sp = sin(p.pitch), cp = cos(p.pitch), right = dx * cy - dz * sy, flat = -dx * sy - dz * cy, front = flat * cp + dy * sp, up = dy * cp - flat * sp;
+  const wide = atan2(.9, d), off = hypot(max(0, abs(atan2(right, front)) - p.view[0] - wide), max(0, abs(atan2(up, hypot(right, front))) - p.view[1] - wide));   // the burst itself is almost two metres wide
+  if (off < .03) return 1;
+  return max(0, 1 - off / g.turn) * max(0, 1 - max(0, d - 3) / (g.far - 3));
+}
+function bang(M, n) {
+  const g = NADES.flash, by = M.people[n.id]; say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t });
+  for (const p of M.people) {
+    if (!p.alive) continue; const k = dazzle(M, p, n.x, n.y, n.z); if (k < .04) continue; p.blind = max(p.blind, (g.full + g.fade) * k); say(M, 'blind', { id: p.id, by: n.id, k });
+    if ((p.team !== n.team || p === by) && hypot(n.x - p.x, n.y - p.y - 1, n.z - p.z) < 2) hurt(M, p, p === by ? null : by, 12, false, 'flash');
+  }
+}
+/** hurts enemies and the one who threw it; walls stop it, half cover halves it */
+function blast(M, n) {
+  const g = NADES.frag, W = M.world, by = M.people[n.id], y = n.y + .15, c = W.cast(n.x, y, n.z, 0, -1, 0, 3); say(M, 'blast', { x: n.x, y: n.y, z: n.z, id: n.id, floor: c < 3 ? y - c : null }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 40, t: M.t });
+  for (const p of M.people) {
+    if (!p.alive || (p.team === n.team && p !== by)) continue; const b = body(p), d = max(0, hypot(n.x - p.x, max(0, n.y - p.y - p.h, p.y - n.y), n.z - p.z) - R); if (d >= g.far) continue;
+    let open = 0; for (const [q, w] of [[b.head, .3], [b.a, .4], [[p.x, p.y + .35, p.z], .3]]) if (W.sees(n.x, y, n.z, q[0], q[1], q[2]) || W.sees(n.x, y + .6, n.z, q[0], q[1], q[2])) open += w; if (!open) continue;
+    const k = 1 - max(0, d - g.near) / (g.far - g.near), push = 5 * k * open / (d + .6); p.vx += (p.x - n.x) * push; p.vz += (p.z - n.z) * push;
+    hurt(M, p, p === by ? null : by, g.damage * k ** 1.5 * (.35 + .65 * open), false, 'frag');
   }
 }
 

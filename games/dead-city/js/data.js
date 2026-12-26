@@ -12,6 +12,17 @@ export const GUNS = {
 };
 export const PRIMARY = ['ar', 'smg', 'shotgun', 'sniper'];
 
+/* each: how many you get per life; fuse: seconds after it leaves the hand.
+ * flash: full = seconds of plain white, fade = seconds until you see normally again. Seen on the screen: the whole time.
+ * Off the screen: less, the further it is from the edge of the screen (nothing at `turn` radians) and from you (nothing at `far` metres).
+ * frag: full damage up to near, none from far on. */
+export const NADES = {
+  flash: { name: 'Flash grenade', each: 2, fuse: 1.35, full: 2, fade: 1.1, turn: 2.6, far: 26 },
+  frag: { name: 'Frag grenade', each: 1, fuse: 2.2, damage: 165, near: 1.6, far: 7.5 },
+};
+/* half of what a bot sees at once, sideways and up: the same as your screen */
+export const VIEW = [.94, .65];
+
 export const SQUADS = {
   night: { name: 'Nightfall', soldiers: ['ghost', 'spectre', 'wraith'] },
   iron: { name: 'Ironside', soldiers: ['vex', 'brick', 'zero'] },

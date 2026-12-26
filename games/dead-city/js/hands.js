@@ -1,7 +1,7 @@
 /* What you see of yourself: arms and gun. Drawn in a second pass, so they never go through a wall. */
 import { THREE, load, hands as scene, handCam, camera, light } from './stage.js';
 import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
-import { GUNS } from './data.js';
+import { GUNS, NADES } from './data.js';
 import { cue } from './sound.js';
 const { abs, cos, exp, hypot, max, min, PI, sin } = Math, v = new THREE.Vector3();
 /* sounds inside the reloads and shots: seconds from the start of the gun's own clip */
@@ -18,13 +18,13 @@ export class Hands {
   constructor() { this.rig = new THREE.Group(); scene.add(this.rig); this.sets = {}; this.one = null; this.ow = 0; this.sway = [0, 0]; this.bob = 0; this.kick = 0; this.timers = []; this.shade = { value: 1 }; this.lit = 1; this.drop = 0; this.roll = 0; }
   /** arms of one soldier with the given guns */
   async dress(who, guns) {
-    const [file, gad, ...anims] = await Promise.all([load(`assets/arms/${who}.glb`), load('assets/arms/anim-gadget.glb'), ...guns.map(k => load(`assets/arms/anim-${k}.glb`))]), files = await Promise.all(guns.map(k => load(`assets/guns/${k}.glb`))), flash = await load('assets/guns/flash.glb');
+    const [file, gad, ...anims] = await Promise.all([load(`assets/arms/${who}.glb`), load('assets/arms/anim-gadget.glb'), ...guns.map(k => load(`assets/arms/anim-${k}.glb`))]), files = await Promise.all(guns.map(k => load(`assets/guns/${k}.glb`))), cans = await Promise.all(Object.keys(NADES).map(k => load(`assets/guns/${k}.glb`)));
     if (this.arms) { this.rig.remove(this.arms); this.mixer.stopAllAction(); for (const k in this.sets) this.sets[k].gm.stopAllAction(); }
     this.arms = clone(file.scene); this.arms.rotation.y = PI; this.rig.add(this.arms); this.mixer = new THREE.AnimationMixer(this.arms); this.slot = this.arms.getObjectByName('WeaponR'); this.sets = {}; this.one = null; this.gun = null;
     guns.forEach((k, i) => {
       const model = clone(files[i].scene), gm = new THREE.AnimationMixer(model), S = this.sets[k] = { k, model, gm, clips: {}, acts: {}, gun: Object.fromEntries(files[i].animations.map(c => [c.name, c])), muzzle: model.getObjectByName('Muzzle') }; for (const c of anims[i].animations) S.clips[c.name] = c; model.visible = false; this.slot.add(model);
     });
-    this.throw = gad.animations.find(c => c.name === 'Throw'); this.can = clone(flash.scene); this.can.visible = false; this.slot.add(this.can); this.pin = this.can.getObjectByName('Pin');
+    this.throw = gad.animations.find(c => c.name === 'Throw'); this.cans = {}; Object.keys(NADES).forEach((k, i) => { const c = this.cans[k] = clone(cans[i].scene); c.visible = false; this.slot.add(c); }); this.can = this.cans.flash;
     this.rig.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = 1; o.material.onBeforeCompile = s => { s.uniforms.uShade = this.shade; s.fragmentShader = 'uniform float uShade;\n' + s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\n irradiance *= uShade; iblIrradiance *= uShade;\n#endif\n#if defined( RE_IndirectSpecular )\n radiance *= uShade;\n#endif'); }; o.material.customProgramCacheKey = () => 'hands'; } } });
   }
   act(S, name) { const c = S.clips[name]; if (!c) return null; let a = S.acts[name]; if (!a) { a = S.acts[name] = this.mixer.clipAction(c); a.play(); a.weight = 0; } return a; }
@@ -40,7 +40,7 @@ export class Hands {
   later(t, f) { if (t <= 0) f(); else this.timers.push([t, f]); }
   /** shells left open: the pump stays back until it is loaded */
   shot(last, aim) { this.play(last ? 'FireLast' : 'Fire', { fade: .012 }); this.kick = min(1.5, this.kick + (GUNS[this.gun.k].pellets || GUNS[this.gun.k].scope ? 1.4 : .75)); this.flashT = .04; }
-  toss() { this.stop(); const S = this.gun; if (S) for (const n in S.acts) S.acts[n].weight = 0; S.model.visible = false; this.can.visible = true; if (this.pin) this.pin.visible = true; const a = this.mixer.clipAction(this.throw); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); a.weight = 1; this.one = { name: 'Throw', acts: [a], t: 0, len: .8, fade: .001, throw: true }; this.later(.26, () => { if (this.pin) this.pin.visible = false; cue('pin', .5); }); this.later(.52, () => { this.can.visible = false; cue('whoosh', .4); }); }
+  toss(kind = 'flash') { this.stop(); this.can.visible = false; this.can = this.cans[kind]; this.pin = this.can.getObjectByName('Pin'); const S = this.gun; if (S) for (const n in S.acts) S.acts[n].weight = 0; S.model.visible = false; this.can.visible = true; if (this.pin) this.pin.visible = true; const a = this.mixer.clipAction(this.throw); a.reset(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); a.weight = 1; this.one = { name: 'Throw', acts: [a], t: 0, len: .8, fade: .001, throw: true }; this.later(.26, () => { if (this.pin) this.pin.visible = false; cue('pin', .5); }); this.later(.52, () => { this.can.visible = false; cue('whoosh', .4); }); }
 
   update(dt, p, look) {
     const S = this.gun; if (!S) return; const v0 = hypot(p.vx, p.vz), a = p.aim, O = this.one, empty = S.k === 'shotgun' && p.guns[p.cur].mag === 0 && p.act !== 'shells';
