@@ -12,6 +12,7 @@ no frameworks, no build step during development, no image or sound files needed.
 | Machine showroom | Not a game: 3D machines to reuse ([how](shared/3d/README.md)) | [`showroom/`](showroom/) |
 | Steepfall | 3D downhill ski escape | [`steepfall/`](steepfall/) |
 | Till Sunrise | 3D motorbike night ride through traffic | [`till-sunrise/`](till-sunrise/) |
+| Dead City | 3D first-person shooter with bots | [`dead-city/`](dead-city/) |
 
 ## Folder layout
 

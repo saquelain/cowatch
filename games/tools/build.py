@@ -76,12 +76,14 @@ def build(game):
         d = os.path.join(out, 'shared', rel)
         os.makedirs(os.path.dirname(d), exist_ok=True)
         shutil.copy2(s, d)
-        if rel.endswith('.js') and '/vendor/' not in rel:  # shared modules may import other shared modules
+        if rel.endswith('.js') and not rel.endswith('.min.js'):  # shared modules may import other shared modules
             with open(s, encoding='utf-8') as f:
-                for imp in re.findall(r"from '(\.{1,2}/[\w./-]+)'", f.read()):
+                for imp in re.findall(r"^(?:import|export|\}).* from '(\.{1,2}/[\w./-]+)'", f.read(), re.M):
                     used_shared.add(os.path.normpath(os.path.join(os.path.dirname(rel), imp)).replace(os.sep, '/'))
             if rel.startswith('3d/'):
                 used_shared.add('3d/vendor/LICENSE-three.txt')
+            if rel.endswith('meshopt_decoder.js'):
+                used_shared.add('3d/vendor/LICENSE-meshoptimizer.md')
 
     # check local references in index.html
     with open(os.path.join(out, 'index.html'), encoding='utf-8') as f:

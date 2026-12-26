@@ -1,0 +1,38 @@
+# Dead City
+
+A first-person shooter in the browser. Two squads of three fight over one desert town, against bots:
+1v1, 2v2, 3v3 and 2v3, with three sets of rules (Deathmatch, Rounds, Hold the fountain) and three levels.
+
+Run it: `cd games && python3 -m http.server 8000`, then open http://localhost:8000/dead-city/.
+Build it: `python3 tools/build.py dead-city`.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `js/data.js` | every number: guns, soldiers, match sizes, rules, levels, ranks |
+| `js/world.js` | the town as boxes: walls, floors, rays, paths, places (no graphics) |
+| `js/sim.js` | the match: moving, shooting, health, scoring. Tells what happened through `match.events` |
+| `js/bots.js` | how the other players see, hear, aim and decide |
+| `js/stage.js` | three.js scene: town with baked light, sun, shadows, camera |
+| `js/soldiers.js` | the six soldiers and their movements |
+| `js/hands.js` | your own arms and gun |
+| `js/fx.js`, `js/sound.js` | flashes, tracers, dust, holes, shells; sounds placed in the town |
+| `js/hud.js`, `js/main.js` | everything flat on the screen; menu, controls, settings, saves, the loop |
+
+`sim.js`, `bots.js` and `world.js` know nothing about the picture, so they can also run on a server.
+That is the starting point for real online matches; today every other player is a bot.
+
+## Tools
+
+- `tools/balance.mjs [size] [rules] [level] [matches]`: bots play whole matches without a picture and count who wins.
+- `tools/pack.mjs`: packs the soldiers, guns and arms small (meshopt, WebP).
+- `tools/make-icons.mjs`: writes `js/icons.js` from Lucide.
+- `tools/test/`: browser checks with Playwright: `node open.js guns.js` (also match, phone, keys, many). They expect the
+  games folder at http://localhost:8790/games/ and use `window.GAME`, which exists only on localhost.
+- `tools/map/`: the Blender and Python scripts that made the town. They expect to run in `/tmp/deadcity/map`; read them before reuse.
+
+## Credits
+
+Models, map, textures and sounds were made for this game; the soldiers' movements are Mixamo clips, used inside the game only.
+three.js and meshoptimizer (MIT), Archivo (OFL), Lucide icons (ISC).

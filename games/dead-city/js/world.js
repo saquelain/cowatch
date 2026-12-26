@@ -1,0 +1,88 @@
+/* The town as numbers: boxes that stop people and bullets, lines of sight, and the walking grid. No graphics in here. */
+const CELL = 2, X0 = -32, Z0 = -22, NX = 32, NZ = 22, HX = X0 + NX * CELL, HZ = Z0 + NZ * CELL;
+const clampi = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
+
+export function makeWorld(town, mode) {
+  const M = town.modes[mode], closed = new Set(M.gatesClosed), list = town.colliders.concat(town.gates.filter(g => closed.has(g.name)));
+  const n = list.length, B = new Float32Array(n * 6), shot = new Uint8Array(n), grid = Array.from({ length: NX * NZ }, () => []), stamp = new Uint32Array(n); let tick = 0;
+  list.forEach((c, i) => {
+    B.set(c.min, i * 6); B.set(c.max, i * 6 + 3); shot[i] = c.kind === 'solid' || c.kind === 'gate' ? 1 : 0;
+    for (let x = clampi(Math.floor((c.min[0] - X0 - .4) / CELL), NX); x <= clampi(Math.floor((c.max[0] - X0 + .4) / CELL), NX); x++) for (let z = clampi(Math.floor((c.min[2] - Z0 - .4) / CELL), NZ); z <= clampi(Math.floor((c.max[2] - Z0 + .4) / CELL), NZ); z++) grid[z * NX + x].push(i);
+  });
+
+  /** Number of the first box that a standing cylinder-like block touches, or -1. */
+  function block(x, y, z, r, h) {
+    const c = grid[clampi(Math.floor((z - Z0) / CELL), NZ) * NX + clampi(Math.floor((x - X0) / CELL), NX)], y1 = y + h - 1e-4, y0 = y + 1e-4;
+    for (let k = 0; k < c.length; k++) { const o = c[k] * 6; if (x + r > B[o] && x - r < B[o + 3] && z + r > B[o + 2] && z - r < B[o + 5] && y1 > B[o + 1] && y0 < B[o + 4]) return c[k]; }
+    return -1;
+  }
+  const top = i => B[i * 6 + 4], bottom = i => B[i * 6 + 1];
+
+  /** Straight line through the town. Fills `ray` and returns the distance to the first thing that stops a bullet. */
+  const ray = { d: 0, box: -1, axis: 0, sign: 0 };
+  function cast(ox, oy, oz, dx, dy, dz, max) {
+    let best = max, box = -1, axis = 1, sign = 1;
+    if (dy < 0) { const t = -oy / dy; if (t < best) { best = t; box = -2; } }
+    const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9); tick++;
+    let gx = clampi(Math.floor((ox - X0) / CELL), NX), gz = clampi(Math.floor((oz - Z0) / CELL), NZ);
+    const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tx = Math.abs(CELL * ix), tz = Math.abs(CELL * iz);
+    let nx = ((X0 + (gx + (dx > 0 ? 1 : 0)) * CELL) - ox) * ix, nz = ((Z0 + (gz + (dz > 0 ? 1 : 0)) * CELL) - oz) * iz, t0 = 0;
+    for (;;) {
+      const c = grid[gz * NX + gx];
+      for (let k = 0; k < c.length; k++) {
+        const i = c[k]; if (stamp[i] === tick || !shot[i]) continue; stamp[i] = tick; const o = i * 6;
+        let a = (B[o] - ox) * ix, b = (B[o + 3] - ox) * ix, lo = Math.min(a, b), hi = Math.max(a, b), ax = 0;
+        a = (B[o + 1] - oy) * iy; b = (B[o + 4] - oy) * iy; let l = Math.min(a, b), h = Math.max(a, b); if (l > lo) { lo = l; ax = 1; } if (h < hi) hi = h;
+        a = (B[o + 2] - oz) * iz; b = (B[o + 5] - oz) * iz; l = Math.min(a, b); h = Math.max(a, b); if (l > lo) { lo = l; ax = 2; } if (h < hi) hi = h;
+        if (hi >= lo && lo > 0 && lo < best) { best = lo; box = i; axis = ax; sign = ax === 0 ? -sx : ax === 1 ? (dy > 0 ? -1 : 1) : -sz; }
+      }
+      t0 = Math.min(nx, nz); if (t0 > best) break;
+      if (nx < nz) { gx += sx; nx += tx; if (gx < 0 || gx >= NX) break; } else { gz += sz; nz += tz; if (gz < 0 || gz >= NZ) break; }
+    }
+    ray.d = best; ray.box = box; ray.axis = axis; ray.sign = sign; return best;
+  }
+  const sees = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, l = Math.hypot(x, y, z); return l < .01 || cast(ax, ay, az, x / l, y / l, z / l, l) >= l - .001; };
+
+  // ---- walking grid -----------------------------------------------------------------------------
+  const P = town.nav.nodes, count = P.length / 3, S = town.nav.cell, key = (x, z) => (Math.round(x / S) + 200) * 1000 + Math.round(z / S) + 200, at = new Map(), adj = Array.from({ length: count }, () => []), r = town.player.radius;
+  const open = i => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (const g of town.gates) if (closed.has(g.name) && x > g.min[0] - r && x < g.max[0] + r && z > g.min[2] - r && z < g.max[2] + r && y < g.max[1]) return false; return true; };
+  const ok = Uint8Array.from({ length: count }, (_, i) => open(i) ? 1 : 0);
+  const link = (a, b) => { if (ok[a] && ok[b]) adj[a].push(b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])); };
+  for (let i = 0; i < town.nav.links.length; i += 2) { link(town.nav.links[i], town.nav.links[i + 1]); link(town.nav.links[i + 1], town.nav.links[i]); }
+  for (let i = 0; i < town.nav.drops.length; i += 2) link(town.nav.drops[i], town.nav.drops[i + 1]);
+  // only the part you can walk to from the starting points (in 1v1 the yards are shut)
+  const reach = new Uint8Array(count);
+  for (let i = 0; i < count; i++) if (ok[i]) { const k = key(P[i * 3], P[i * 3 + 2]); (at.get(k) || at.set(k, []).get(k)).push(i); }
+  function near(x, y, z) {
+    let b = -1, d = 1e9;
+    for (let q = 0; q <= 4 && b < 0; q++) for (let i = -q; i <= q; i++) for (let j = -q; j <= q; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== q) continue; const c = at.get(key(x + i * S, z + j * S)); if (c) for (const k of c) { const e = (P[k * 3] - x) ** 2 + 6 * (P[k * 3 + 1] - y) ** 2 + (P[k * 3 + 2] - z) ** 2; if (e < d && Math.abs(P[k * 3 + 1] - y) < 1.4 && (!any || reach[k])) { d = e; b = k; } } }
+    return b;
+  }
+  let any = false;
+  { const s = M.spawns.A[0], q = [near(s.x, s.y, s.z)]; reach[q[0]] = 1; while (q.length) { const i = q.pop(); for (let k = 0; k < adj[i].length; k += 2) if (!reach[adj[i][k]]) { reach[adj[i][k]] = 1; q.push(adj[i][k]); } } any = true; }
+
+  const G = new Float32Array(count), from = new Int32Array(count), seen = new Uint32Array(count), hf = [], hi = []; let turn = 0;
+  const push = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k) { const p = k - 1 >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hi[k] = hi[p]; k = p; } hf[k] = f; hi[k] = i; };
+  const pop = () => { const r = hi[0], f = hf.pop(), i = hi.pop(), n = hf.length; if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && hf[c + 1] < hf[c]) c++; if (f <= hf[c]) break; hf[k] = hf[c]; hi[k] = hi[c]; k = c; } hf[k] = f; hi[k] = i; } return r; };
+  /** Way from a to b as a list of points. `taste` makes different walkers like different streets. */
+  function path(ax, ay, az, bx, by, bz, taste = 0) {
+    const s = near(ax, ay, az), t = near(bx, by, bz); if (s < 0 || t < 0) return null; turn++; hf.length = hi.length = 0;
+    const tx = P[t * 3], ty = P[t * 3 + 1], tz = P[t * 3 + 2], H = i => Math.hypot(P[i * 3] - tx, P[i * 3 + 1] - ty, P[i * 3 + 2] - tz);
+    const w = i => { if (!taste) return 1; const a = Math.floor((P[i * 3] + 40) / 7), b = Math.floor((P[i * 3 + 2] + 40) / 6), v = Math.sin(a * 12.9898 + b * 78.233 + taste * 37.719 + (P[i * 3 + 1] > 2 ? 9 : 0)) * 43758.5453; return 1 + (v - Math.floor(v)) * 1.1; };
+    G[s] = 0; from[s] = -1; seen[s] = turn; push(H(s), s); let found = s === t;
+    while (hf.length) {
+      const i = pop(); if (i === t) { found = true; break; } const a = adj[i], g = G[i], c = w(i);
+      for (let k = 0; k < a.length; k += 2) { const j = a[k], e = g + a[k + 1] * c; if (seen[j] !== turn || e < G[j] - 1e-5) { seen[j] = turn; G[j] = e; from[j] = i; push(e + H(j), j); } }
+    }
+    if (!found) return null; const out = []; for (let i = t; i >= 0; i = from[i]) out.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); return out.reverse();
+  }
+  /** Can you walk straight from a to b without leaving the grid? */
+  function straight(ax, ay, az, bx, by, bz) {
+    const l = Math.hypot(bx - ax, bz - az), k = Math.ceil(l / .25); let y = ay;
+    for (let i = 1; i <= k; i++) { const x = ax + (bx - ax) * i / k, z = az + (bz - az) * i / k, c = at.get(key(x, z)); let hit = 0; if (c) for (const q of c) if (Math.abs(P[q * 3 + 1] - y) < .4) { y = P[q * 3 + 1]; hit = 1; break; } if (!hit) return false; }
+    return Math.abs(y - by) < .45;
+  }
+  const zone = (x, y, z) => town.zones.find(q => x >= q.min[0] && x <= q.max[0] && y >= q.min[1] - .3 && y <= q.max[1] && z >= q.min[2] && z <= q.max[2]) || null;
+  const cover = town.cover.filter(c => { const k = near(c.x, c.y, c.z); return k >= 0 && Math.hypot(P[k * 3] - c.x, P[k * 3 + 2] - c.z) < 1; }), spots = []; for (let i = 0; i < count; i++) if (reach[i]) spots.push(i);
+  return { town, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
+}

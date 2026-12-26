@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-ads="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Dead City</title>
+<meta name="description" content="Two squads, one desert town. A first-person shooter against bots: 1v1, 2v2, 3v3 and 2v3.">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared/kit.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="view" aria-label="A desert town"></canvas>
+<div id="scope" class="hidden"><i></i><img src="assets/fx/scope.webp" alt=""><i></i></div>
+<div id="vig" aria-hidden="true"></div><div id="white" aria-hidden="true"></div>
+<div id="look" class="hidden"></div>
+
+<section id="hud" class="hidden">
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="mark"><i></i><i></i><i></i><i></i></div><div id="dirs"></div><div id="names"></div>
+  <div class="tl"><div class="map"><canvas id="mm" width="360" height="228"></canvas></div><span id="place"></span></div>
+  <div class="top"><div class="sc us"><b id="s0">0</b><i><em id="p0"></em></i></div><div class="mid"><b id="clock">5:00</b><span id="rule"></span></div><div class="sc them"><b id="s1">0</b><i><em id="p1"></em></i></div></div>
+  <div class="tr"><button id="b-pause" aria-label="Pause"></button><div id="feed"></div></div>
+  <div id="medals"></div><div id="say"></div>
+  <div class="bl"><div class="hp"><b id="hp">100</b><i><em id="hpb"></em></i></div></div>
+  <div class="br"><div class="fl" id="fl"></div><div class="am"><b id="am">30</b><span id="sp">120</span></div><div class="gn" id="gn"></div></div>
+  <div id="board" class="hidden"></div>
+  <div id="dead" class="hidden"></div><div id="tip"></div>
+  <div id="pads" class="hidden"><div id="stick"><i></i></div><button id="t-fire" class="pad big"></button><button id="t-fire2" class="pad"></button><button id="t-aim" class="pad"></button><button id="t-jump" class="pad"></button><button id="t-duck" class="pad"></button><button id="t-load" class="pad"></button><button id="t-swap" class="pad"></button><button id="t-flash" class="pad"></button></div>
+</section>
+
+<section id="menu" class="hidden">
+  <header><h1>Dead City</h1><div class="rk" id="rk"></div><div class="tools"><button id="b-sound" aria-label="Sound"></button><button id="b-set" aria-label="Settings"></button></div></header>
+  <div class="who"><h2 id="w-name"></h2><p id="w-role"></p></div>
+  <div class="pick">
+    <div class="row"><h3>Soldier</h3><div id="m-who" class="faces"></div></div>
+    <div class="row"><h3>Gun</h3><div id="m-gun" class="guns"></div></div>
+    <div class="row"><h3>Match</h3><div id="m-size" class="seg"></div><div id="m-rules" class="seg"></div><div id="m-level" class="seg"></div></div>
+    <p id="m-text"></p><button id="b-go" class="go"></button>
+  </div>
+</section>
+
+<section id="end" class="hidden"><div class="box" id="e-body"></div></section>
+
+<div id="loading"><h1>Dead City</h1><div class="line"><i id="l-bar"></i></div><div class="load-sub" id="l-sub">Loading the town</div></div>
+<script src="../shared/format.js"></script>
+<script src="../shared/synth.js"></script>
+<script src="../shared/platform.js"></script>
+<script src="../shared/kit.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

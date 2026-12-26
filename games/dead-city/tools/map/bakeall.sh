@@ -1,0 +1,1 @@
+cd /tmp/deadcity/map; rm -f BAKED; (v/bin/python bake.py sky 3072 24 2 > b_sky.log 2>&1) & (v/bin/python bake.py sun 3072 32 2 > b_sun.log 2>&1; v/bin/python bake.py ao 3072 24 2 > b_ao.log 2>&1) & wait; touch BAKED

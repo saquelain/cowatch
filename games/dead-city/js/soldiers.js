@@ -1,0 +1,80 @@
+/* The soldiers you see: body, gun in the hands, moves. Legs and upper body play their own clips, so people can run, reload and shoot at once. */
+import { THREE, load, scene, light } from './stage.js';
+import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
+import { GUNS } from './data.js';
+const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math, V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), v1 = V(), v2 = V(), q1 = Q(), q2 = Q(), q3 = Q(), Y = new THREE.Vector3(0, 1, 0);
+const LOWER = /Hips|Leg|Foot|Toe|Coat/, split = new Map();
+/** a clip cut into legs and upper body */
+function halves(clip) {
+  if (split.has(clip)) return split.get(clip); const part = low => { const c = clip.clone(); c.tracks = clip.tracks.filter(t => LOWER.test(t.name) === low); if (/Jump/.test(clip.name)) for (const t of c.tracks) if (t.name.endsWith('.position')) for (let i = 1; i < t.values.length; i += 3) t.values[i] = Math.min(t.values[i], 1.02); return c; };
+  const r = [part(true), part(false)]; split.set(clip, r); return r;
+}
+/** turns a bone around an axis of the world */
+function turn(bone, axis, angle) { bone.parent.getWorldQuaternion(q1); q2.setFromAxisAngle(axis, angle); bone.quaternion.premultiply(q3.copy(q1).invert().multiply(q2).multiply(q1)); }
+
+export async function loadSoldier(who) { return load(`assets/soldiers/${who}.glb`); }
+export class Soldier {
+  constructor(file, who, { rim = null, fine = false } = {}) {
+    this.who = who; this.root = new THREE.Group(); this.root.userData.person = true; const body = this.body = clone(file.scene); this.root.add(body); this.shade = { value: 1 }; this.rim = { value: new THREE.Color(rim || 0) }; this.meshes = [];
+    body.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.meshes.push(o); const m = o.material = o.material.clone(); this.dress(m); });
+    const b = n => body.getObjectByName('mixamorig' + n); this.b = { hips: b('Hips'), s0: b('Spine'), s1: b('Spine1'), s2: b('Spine2'), head: b('Head'), la: b('LeftArm'), lf: b('LeftForeArm'), lh: b('LeftHand') }; this.hand = body.getObjectByName('WeaponR'); this.eyes = body.getObjectByName('Eyes');
+    this.mixer = new THREE.AnimationMixer(body); this.clips = Object.fromEntries(file.animations.map(c => [c.name, c])); this.low = new Map(); this.up = new Map(); this.lowNow = this.upNow = ''; this.legs = 0; this.pitch = 0; this.kick = 0; this.hot = 0; this.once = null; this.guns = {}; this.gun = null; this.grip = 1; this.fine = fine; scene.add(this.root);
+  }
+  dress(m) { // darker indoors, and a thin coloured edge so that you can tell friend from enemy
+    m.onBeforeCompile = s => { s.uniforms.uShade = this.shade; s.uniforms.uRim = this.rim; s.fragmentShader = 'uniform float uShade; uniform vec3 uRim;\n' + s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\n irradiance *= uShade; iblIrradiance *= uShade;\n#endif\n#if defined( RE_IndirectSpecular )\n radiance *= uShade;\n#endif').replace('#include <opaque_fragment>', 'outgoingLight += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.6 );\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'person';
+  }
+  async arm(kind, fine = this.fine) {
+    if (!this.guns[kind]) { const f = await load(`assets/guns/${kind}${fine ? '' : '-far'}.glb`), g = clone(f.scene); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const m = o.material = o.material.clone(); this.dress(m); if (/^(Round|EmptyCase|HandShell|EmptyShell|TubeShell)$/.test(o.name)) o.visible = false; } }); g.visible = false; this.guns[kind] = g; this.hand.add(g); } return this.guns[kind];
+  }
+  hold(kind) { this.kind = kind; for (const k in this.guns) this.guns[k].visible = k === kind; this.gun = this.guns[kind]; this.mark = this.gun?.getObjectByName('LeftHand'); this.muzzle = this.gun?.getObjectByName('Muzzle'); }
+  act(map, half, name) { let a = map.get(name); if (!a) { a = this.mixer.clipAction(halves(this.clips[name])[half]); a.play(); a.weight = 0; a.enabled = true; map.set(name, a); } return a; }
+  blend(map, half, name, dt, fade, loop = true, at = -1) {
+    const a = this.act(map, half, name); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = true; a.paused = false; a.enabled = true; if (at >= 0) a.time = at;
+    const w = a.weight = min(1, (a.weight || 0) + dt / max(.001, fade)); let rest = 0; for (const [n, o] of map) if (n !== name) rest += o.weight; if (rest > 0) for (const [n, o] of map) if (n !== name) { o.weight *= (1 - w) / rest; if (o.weight < .004) o.weight = 0; } return a;
+  }
+  /** a move of the upper body (reload, throw) or of everything (death, victory) */
+  play(name, { whole = false, loop = false, speed = 1, fade = .15 } = {}) { this.once = { name, whole, loop, speed, fade, t: 0, len: this.clips[name].duration }; for (const [m, h] of [[this.up, 1], ...(whole ? [[this.low, 0]] : [])]) { const a = this.act(m, h, name); a.reset(); a.weight = a.weight || 0; a.timeScale = speed; a.play(); } }
+  reset() { this.once = null; this.dead = false; for (const m of [this.low, this.up]) for (const a of m.values()) a.weight = 0; this.fresh = true; }
+
+  /** p: the person from the match */
+  update(dt, p, now) {
+    const pre = this.kind === 'pistol' ? 'Pistol' : 'Rifle', root = this.root; root.position.set(p.x, p.y - (p.step || 0), p.z); let O = this.once; const fade0 = this.fresh ? .001 : 0; this.fresh = false;
+    if (O) { O.t += dt; if (!O.loop && !O.whole && O.t > O.len / O.speed - .12) O = this.once = null; }
+    this.kick *= exp(-dt * 16); this.hot = max(0, this.hot - dt); let side = 0, spineTurn = 0;
+    if (O?.whole) { this.blend(this.low, 0, O.name, dt, O.fade, O.loop); this.blend(this.up, 1, O.name, dt, O.fade, O.loop); this.pitch *= exp(-dt * 10); if (p.face != null) { const d = atan2(sin(p.face - p.yaw), cos(p.face - p.yaw)); p.yaw += d * (1 - exp(-dt * 9)); } }
+    else {
+      const sn = sin(p.yaw), cs = cos(p.yaw), f = -(p.vx * sn + p.vz * cs), s = p.vx * cs - p.vz * sn, v = hypot(f, s), aim = p.aim > .3 || this.hot > 0; let low, rate = 1, up, once = false;
+      if (p.slide > 0) { low = up = 'RifleSlide'; once = true; }
+      else if (!p.ground && (p.air = (p.air || 0) + dt) > .06) { low = up = pre + 'Jump'; once = true; if (aim) up = pre + 'Aim'; }
+      else if (p.crouch) { p.air = 0; if (v < .4) low = pre + 'Crouch'; else if (abs(s) > abs(f) * 1.2) { low = pre + (s < 0 ? 'CrouchLeft' : 'CrouchRight'); rate = v / 1.16; } else { low = pre + 'CrouchWalk'; rate = f / 1.49; } up = low; }
+      else {
+        p.air = 0;
+        if (v < .35) { low = pre + 'Idle'; up = pre + (aim ? 'Aim' : 'Idle'); }
+        else if (v < 2.7) { low = pre + (abs(s) > abs(f) * 1.2 ? (s < 0 ? 'WalkLeft' : 'WalkRight') : f > 0 ? 'Walk' : 'WalkBack'); rate = v / (low.endsWith('Back') ? 1.22 : 1.86); up = aim ? low : pre + 'Run'; if (!aim) up = pre + 'Idle'; }
+        else { const back = f < -.3 * v; low = pre + (p.sprint ? 'Sprint' : 'Run'); rate = v / 5.85 * (back ? -1 : 1); side = back ? atan2(s, -f) * -1 : atan2(-s, f); side = back ? atan2(s, -f) : side; up = aim ? pre + 'Aim' : low; }
+      }
+      const fd = fade0 || (p.slide > 0 ? .1 : .16), a = this.blend(this.low, 0, low, dt, fd, !once, once && this.lowNow !== low ? 0 : -1); a.timeScale = once ? 1 : max(-1.7, min(1.7, rate)); this.lowNow = low;
+      if (O) this.blend(this.up, 1, O.name, dt, O.fade, false); else { const u = this.blend(this.up, 1, up, dt, fd, !once || up !== low, once && up === low && this.upNow !== up ? 0 : -1); if (up === low) { u.timeScale = a.timeScale; if (!once) u.time = a.time; } else u.timeScale = 1; } this.upNow = O ? O.name : up;
+      this.pitch += (p.pitch - this.pitch) * (1 - exp(-dt * 18));
+    }
+    this.legs += (max(-1.35, min(1.35, side)) - this.legs) * (1 - exp(-dt * 10)); root.rotation.y = p.yaw + PI; root.updateMatrixWorld(true); this.mixer.update(dt); const B = this.b;
+    // after the clip: legs towards the way, chest towards the target
+    if (!O?.whole) {
+      if (abs(this.legs) > .02) { turn(B.hips, Y, this.legs); B.hips.updateMatrixWorld(true); turn(B.s0, Y, -this.legs * .7); B.s0.updateMatrixWorld(true); turn(B.s1, Y, -this.legs * .3); }
+      const k = (this.pitch + this.kick * .05) / 3; if (abs(k) > .003) { v1.set(cos(p.yaw), 0, -sin(p.yaw)); B.s0.updateMatrixWorld(true); for (const s of [B.s0, B.s1, B.s2]) { turn(s, v1, k); s.updateMatrixWorld(true); } }
+    }
+    if (this.gun) { this.gun.position.z = -this.kick * .03; const free = O && !/Fire/.test(O.name) ? 0 : 1; this.grip += (free - this.grip) * (1 - exp(-dt * 12)); if (this.kind !== 'ar' && this.kind !== 'pistol' && this.grip > .02 && this.near !== false) { this.root.updateMatrixWorld(true); this.left(this.grip); } }
+  }
+  /** puts the left hand on the front of the gun */
+  left(w) {
+    if (!this.mark) return; const { la, lf, lh } = this.b, S = la.getWorldPosition(V()), E = lf.getWorldPosition(V()), Hn = lh.getWorldPosition(V()), keep = lh.getWorldQuaternion(Q()), goal = this.mark.localToWorld(V().set(.0407, -.0463, -.0676)).lerp(Hn, 1 - w), a = S.distanceTo(E), b = E.distanceTo(Hn), way = goal.clone().sub(S), d = min(way.length(), (a + b) * .998); way.normalize();
+    const sd = E.clone().sub(S); sd.addScaledVector(way, -sd.dot(way)).normalize(); const c = (a * a + d * d - b * b) / (2 * a * d), el = S.clone().addScaledVector(way, a * c).addScaledVector(sd, a * Math.sqrt(max(0, 1 - c * c)));
+    const aim = (bone, from, to) => { q2.setFromUnitVectors(from.normalize(), to.normalize()); bone.parent.getWorldQuaternion(q1); bone.quaternion.premultiply(q3.copy(q1).invert().multiply(q2).multiply(q1)); bone.updateMatrixWorld(true); };
+    aim(la, E.sub(S), el.clone().sub(S)); aim(lf, lh.getWorldPosition(V()).sub(lf.getWorldPosition(V())), goal.clone().sub(lf.getWorldPosition(v2))); lh.quaternion.copy(lh.parent.getWorldQuaternion(q1).invert().multiply(keep)); lh.updateMatrixWorld(true);
+  }
+  shot() { this.kick = min(1.6, this.kick + 1); this.hot = 1.6; }
+  muzzleAt(out) { return this.muzzle ? this.muzzle.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + 1.4); }
+  /** the own body: you see only its shadow */
+  ghost(on) { for (const m of this.meshes) { m.material.colorWrite = !on; m.material.depthWrite = !on; } for (const k in this.guns) this.guns[k].traverse(o => { if (o.isMesh) { o.material.colorWrite = !on; o.material.depthWrite = !on; } }); }
+  dispose() { scene.remove(this.root); this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.body); this.root.traverse(o => { if (o.isMesh) o.material.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); }); }
+}
