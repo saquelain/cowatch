@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Dead City</title>
-<meta name="description" content="Two squads, a desert town and a harbour. A first-person shooter with friends or against bots: 1v1, 2v2, 3v3 and 2v3.">
+<meta name="description" content="Two squads, a desert town and a harbour. A first-person shooter with friends or against bots: 1v1, 2v2, 3v3 and 2v3, or all together against waves of zombies.">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared/kit.css">
 <link rel="stylesheet" href="css/game.css">
@@ -21,11 +21,12 @@
   <div class="top"><div class="sc us"><b id="s0">0</b><i><em id="p0"></em></i></div><div class="mid"><b id="clock">5:00</b><span id="rule"></span></div><div class="sc them"><b id="s1">0</b><i><em id="p1"></em></i></div></div>
   <div class="tr"><button id="b-pause" aria-label="Pause"></button><div id="feed"></div></div>
   <div id="note"></div><div id="medals"></div><div id="say"></div>
-  <div class="bl"><div class="hp"><b id="hp">100</b><i><em id="hpb"></em></i></div><div class="vest" id="vest"><u></u><i><em id="vsb"></em></i><b id="vs">50</b></div></div>
+  <div id="aid" class="hidden"><b></b><i><em></em></i></div><div id="shop" class="hidden"></div>
+  <div class="bl"><div id="cash" class="hidden"><b>0</b><span>points</span></div><div class="hp"><b id="hp">100</b><i><em id="hpb"></em></i></div><div class="vest" id="vest"><u></u><i><em id="vsb"></em></i><b id="vs">50</b></div></div>
   <div class="br"><div class="fl" id="fl"></div><div class="am"><b id="am">30</b><span id="sp">120</span></div><div class="gn" id="gn"></div></div>
   <div id="board" class="hidden"></div>
   <div id="dead" class="hidden"></div><div id="tip"></div><div id="hop"><kbd>Space</kbd><span>Vault</span></div>
-  <div id="pads" class="hidden"><div id="stick"><i></i></div><button id="t-fire" class="pad big"></button><button id="t-fire2" class="pad"></button><button id="t-aim" class="pad"></button><button id="t-jump" class="pad"></button><button id="t-duck" class="pad"></button><button id="t-load" class="pad"></button><button id="t-swap" class="pad"></button><button id="t-flash" class="pad"></button><button id="t-frag" class="pad"></button><button id="t-smoke" class="pad"></button></div>
+  <div id="pads" class="hidden"><div id="stick"><i></i></div><button id="t-fire" class="pad big"></button><button id="t-fire2" class="pad"></button><button id="t-aim" class="pad"></button><button id="t-jump" class="pad"></button><button id="t-duck" class="pad"></button><button id="t-load" class="pad"></button><button id="t-swap" class="pad"></button><button id="t-flash" class="pad"></button><button id="t-frag" class="pad"></button><button id="t-smoke" class="pad"></button><button id="t-help" class="pad hidden"></button><button id="t-shop" class="pad hidden"></button></div>
 </section>
 
 <section id="menu" class="hidden">

@@ -1,5 +1,5 @@
 /* Makes the small game files from the full model packs.
- *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|moves|guns|arms|small|nades|all] [only this gun]
+ *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|moves|guns|arms|small|nades|zombies|all] [only this gun]
  * Needs @gltf-transform/core, extensions, functions, meshoptimizer and sharp. */
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { createRequire } from 'module';
 const [, , IN, MODS, WHAT = 'all', ONLY] = process.argv, mod = p => import(pathToFileURL(path.join(MODS, 'node_modules', p)).href), OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '../assets');
@@ -35,6 +35,13 @@ if (on('arms')) {
   for (const n of ['ar', 'smg', 'sniper', 'shotgun', 'pistol', 'gadget']) await out(await io.read(find(`anim-${n}.glb`)), `arms/anim-${n}.glb`);
 }
 if (on('nades')) for (const n of ['flash', 'frag', 'smoke']) { const d = await io.read(find(`gadget-${n}.glb`)); await pictures(d, 256); await out(d, `guns/${n}.glb`); }
+// The dead: one mesh with one picture each. A second list of triangles on the same corners is for those far away.
+if (on('zombies')) for (const n of ['walker', 'runner', 'brute']) {
+  const d = await io.read(find(n + '.glb')); await pictures(d, t => /normal/.test(t) ? 1024 : /orm/.test(t) ? 512 : 1024, 80);
+  const m = d.getRoot().listMeshes()[0], p = m.listPrimitives()[0], ix = new Uint32Array(p.getIndices().getArray()), uv = p.getAttribute('TEXCOORD_0').getArray(), nm = p.getAttribute('NORMAL').getArray(), at = new Float32Array(uv.length / 2 * 5); for (let i = 0; i < uv.length / 2; i++) at.set([uv[i * 2], uv[i * 2 + 1], nm[i * 3], nm[i * 3 + 1], nm[i * 3 + 2]], i * 5);
+  const [far, err] = M.MeshoptSimplifier.simplifyWithAttributes(ix, p.getAttribute('POSITION').getArray(), 3, at, 5, [.6, .6, .12, .12, .12], null, 1500 * 3, .06, ['Prune']); console.log(n, 'far', far.length / 3, 'error', err.toFixed(4));
+  m.addPrimitive(p.clone().setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(far)).setBuffer(d.getRoot().listBuffers()[0]))); await out(d, `zombies/${n}.glb`);
+}
 const GUNS = { ar: 'ar-rifle-light', smg: 'smg-light', sniper: 'sniper-light', scout: 'scout-light', shotgun: 'shotgun-light', pistol: 'pistol-light' };
 if (on('guns')) for (const k in GUNS) { if (ONLY && k !== ONLY) continue; const d = await io.read(find(GUNS[k] + '.glb')); await pictures(d, 1024, 84); await out(d, `guns/${k}.glb`); }
 

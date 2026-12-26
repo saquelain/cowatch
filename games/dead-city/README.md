@@ -1,7 +1,7 @@
 # Dead City
 
 A first-person shooter in the browser. Two squads of three fight over one desert town, with friends or against bots:
-1v1, 2v2, 3v3 and 2v3, with three sets of rules (Deathmatch, Rounds, Hold the fountain) and three levels.
+1v1, 2v2, 3v3 and 2v3, with three sets of rules (Deathmatch, Rounds, Hold the fountain) and three levels. Or all on one side against waves of zombies, alone up to six.
 
 Run it: `cd games && python3 -m http.server 8000`, then open http://localhost:8000/dead-city/.
 Build it: `python3 tools/build.py dead-city`.
@@ -14,6 +14,9 @@ Build it: `python3 tools/build.py dead-city`.
 | `js/world.js` | the town as boxes: walls, floors, rays, paths, places (no graphics) |
 | `js/sim.js` | the match: moving, shooting, health, scoring. Tells what happened through `match.events` |
 | `js/bots.js` | how the other players see, hear, aim and decide |
+| `js/horde.js` | the zombies: waves, how they walk, hit and fall, going down and helping up, buying, and how the bots help (no graphics) |
+| `js/moves.js` | where head, neck, hips, feet and hands of a zombie are in every move, made together with the models |
+| `js/crowd.js` | draws them: one instanced mesh per kind, bones in a texture |
 | `js/stage.js` | three.js scene: town with baked light, sun, shadows, camera |
 | `js/soldiers.js` | the six soldiers and their movements |
 | `js/hands.js` | your own arms and gun |
@@ -54,12 +57,18 @@ player has a kit, bots use plain guns. Each day brings an easy, a middle and a h
 for a gun you do not have. Points for guns and challenges are paid at once, rank points for the match at its end. `node tools/test/career.mjs`
 checks all of it, `quiet.mjs` the silencer, `node open.js reward.js` and `gunsmith.js` the screens, `parts.js` draws guns with any parts.
 
+Zombies (`RULES.waves`, sizes `z1` to `z6`; numbers in `ZOMBIES`, `WAVES`, `SHOP`, `POWER` of `js/data.js`): everybody is in team 0. The simulation
+owns the move and its frame of each zombie (`clip`, `ph`), so a shot is tested against the very pose on the screen (`corpus`). All of them share one map of ways to
+the nearest person (`field()` in `js/world.js`), worked out in small pieces. They come up out of the ground where nobody looks, climb windows and tops like people do, and
+one that is stuck out of sight starts again somewhere else. Health at zero puts a person on the ground for 40 seconds (`down`): pistol only, a friend holds E to help; who bleeds out
+is back after the wave. Friends cannot hurt each other. Points from kills buy things at any time (B). Models: `assets/zombies/`, packed by `node tools/pack.mjs <folder> <packages> zombies`.
+`node tools/test/waves.mjs [people] [level] [evenings]` plays whole evenings with bots, `net.mjs z4 waves 3` does it over a bad line, `RULES=waves node open.js friends.js` in real browser pages.
+
 Windows that lead out of a small match (`window-A`, `window-B` in `town.json`) are boarded up by `boarded()` in `js/stage.js`.
 
 `node tools/test/nades.mjs` checks both, `node tools/throws.mjs` counts how the bots use them.
 
 `sim.js`, `bots.js` and `world.js` know nothing about the picture, so they can also run on a server.
-That is the starting point for real online matches; today every other player is a bot.
 
 ## With friends
 

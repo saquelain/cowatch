@@ -58,19 +58,40 @@ export const SIZES = {
   '2v2': { teams: [2, 2], map: '2v2', text: 'You and one partner.' },
   '3v3': { teams: [3, 3], map: '3v3', text: 'Full squads. The whole map.' },
   '2v3': { teams: [2, 3], map: '2v3', text: 'You are one fewer. Your side is tougher.' },
+  // against the dead: how many of you there are
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => ['z' + n, { teams: [n, 0], map: '3v3', crew: n, text: n === 1 ? 'Alone. You get up by yourself once.' : `You and ${n - 1} other${n > 2 ? 's' : ''}. Help each other up.` }])),
 };
 export const RULES = {
   dm: { name: 'Deathmatch', text: 'Respawn and keep fighting. First side to the target wins.', limit: { '1v1': 10, '2v2': 20, '3v3': 30, '2v3': 25 }, time: 300, respawn: 3, tough: 1.1 },
   rounds: { name: 'Rounds', text: 'One life each. First side to win 5 rounds.', limit: { '1v1': 5, '2v2': 5, '3v3': 5, '2v3': 5 }, time: 90, respawn: 0, tough: 2.7 },
   hold: { name: 'Hold the $', text: 'Stand at the $ to score. First side to 100.', limit: { '1v1': 60, '2v2': 100, '3v3': 100, '2v3': 100 }, time: 360, respawn: 3, tough: 3 },
+  waves: { name: 'Zombies', text: 'All of you against the dead. Every wave is bigger. How long can you hold out?', limit: {}, time: 0, respawn: 0, tough: 0, crew: true },
+};
+/** the sizes that go with a rule */
+export const sizes = rule => Object.keys(SIZES).filter(k => !!SIZES[k].crew === !!RULES[rule].crew);
+export const sizeName = k => SIZES[k].crew === 1 ? 'Alone' : SIZES[k].crew ? String(SIZES[k].crew) : k;
+
+/* The dead. grow: more health per wave; speed: first waves, later waves, how much it varies; reach: how close they have to be to hit; hurt: per hit; quick/swing: speed of getting up and of hitting */
+export const ZOMBIES = {
+  walker: { name: 'Walker', size: 1, hp: 85, grow: .1, speed: [1.25, 2.2, .5], hurt: 20, reach: 1.25, turn: 3.4, quick: 1, swing: 1.05, lunge: .8, slam: .4, pts: 60 },
+  runner: { name: 'Runner', size: 1, hp: 60, grow: .085, speed: [4.7, 5.6, .8], hurt: 13, reach: 1.25, turn: 6, quick: 1.5, swing: 1.4, lunge: 1, slam: .25, pts: 80 },
+  brute: { name: 'Brute', size: 1.16, hp: 750, grow: .11, speed: [1.9, 2.7, .3], hurt: 50, reach: 1.75, turn: 2.4, quick: .8, swing: .95, lunge: .7, slam: .75, push: 9, pts: 400 },
+};
+/* first, rest: seconds before the first wave and between waves; start, bonus, head, assist, revive: points; bleed: seconds on the ground; help: seconds to help somebody up; wind: seconds until you get up by yourself */
+export const WAVES = { first: 14, rest: 24, start: 300, bonus: 120, head: 40, assist: 25, revive: 100, bleed: 40, help: 2.6, wind: 4.5, runners: 3, brutes: 5, joggers: 6, atOnce: 26, most: 150 };
+/* damage of your shots after each 'Stronger rounds' */
+export const POWER = [1, 1.5, 2.2, 3.2, 4.5];
+export const SHOP = {
+  ammo: { name: 'Ammunition', text: 'Both guns full', cost: 250 }, vest: { name: 'New vest', text: 'Takes half of every hit', cost: 250 }, nades: { name: 'Grenades', text: 'Frag, flash and smoke', cost: 300 },
+  power: { name: 'Stronger rounds', text: 'All your shots hurt more', costs: [1000, 2500, 5000, 9000] }, wind: { name: 'Second wind', text: 'Gets you up by yourself once', cost: 1200 }, gun: { name: 'Another gun', text: '', cost: 600 },
 };
 
 /* react: seconds until a bot shoots at someone it sees; err: how far off it aims at first; settle: how fast that shrinks;
- * turn: how fast it turns; hurt: how much its bullets hurt you; brave: how often it pushes instead of holding an angle */
+ * turn: how fast it turns; hurt: how much its bullets hurt you; dead: health and strength of zombies; brave: how often it pushes instead of holding an angle */
 export const LEVELS = {
-  easy: { name: 'Easy', react: .62, err: .085, floor: .017, settle: 1.1, turn: 4.2, hurt: .55, brave: .45, fov: 1.0, burst: .75 },
-  normal: { name: 'Normal', react: .4, err: .058, floor: .0095, settle: .72, turn: 6.5, hurt: .8, brave: .6, fov: 1.15, burst: 1 },
-  hard: { name: 'Hard', react: .26, err: .038, floor: .0055, settle: .5, turn: 9.5, hurt: 1, brave: .7, fov: 1.3, burst: 1.25 },
+  easy: { name: 'Easy', react: .62, err: .085, floor: .017, settle: 1.1, turn: 4.2, hurt: .55, brave: .45, fov: 1.0, burst: .75, dead: [.8, .65] },
+  normal: { name: 'Normal', react: .4, err: .058, floor: .0095, settle: .72, turn: 6.5, hurt: .8, brave: .6, fov: 1.15, burst: 1, dead: [1, 1] },
+  hard: { name: 'Hard', react: .26, err: .038, floor: .0055, settle: .5, turn: 9.5, hurt: 1, brave: .7, fov: 1.3, burst: 1.25, dead: [1.25, 1.35] },
 };
 
 export const RANKS = [[0, 'Recruit'], [400, 'Private'], [1200, 'Corporal'], [2600, 'Sergeant'], [4800, 'Lieutenant'], [8000, 'Captain'], [12500, 'Major'], [19000, 'Colonel'], [28000, 'Commander'], [40000, 'Legend']];

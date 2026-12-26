@@ -149,7 +149,18 @@ export function makeWorld(town, mode) {
     for (let i = 1; i <= k; i++) { const x = ax + (bx - ax) * i / k, z = az + (bz - az) * i / k, c = at.get(key(x, z)); let hit = 0; if (c) for (const q of c) if (Math.abs(P[q * 3 + 1] - y) < .4) { y = P[q * 3 + 1]; hit = 1; break; } if (!hit) return false; }
     return Math.abs(y - by) < .45;
   }
+  /** The way to the nearest of several places from everywhere at once: worked out in small pieces, the last finished one stays in use. */
+  let into = null;
+  function field() {
+    if (!into) { into = Array.from({ length: all }, () => []); for (let i = 0; i < all; i++) for (let k = 0; k < adj[i].length; k += 2) into[adj[i][k]].push(i, adj[i][k + 1]); }
+    const D = [0, 1].map(() => new Float32Array(all).fill(1e9)), N = [0, 1].map(() => new Int32Array(all).fill(-1)), hf = [], hi = []; let cur = 0, d = D[1], n = N[1];
+    const push = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k) { const p = k - 1 >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hi[k] = hi[p]; k = p; } hf[k] = f; hi[k] = i; }, pop = () => { const r = hi[0], f = hf.pop(), i = hi.pop(), n = hf.length; if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && hf[c + 1] < hf[c]) c++; if (f <= hf[c]) break; hf[k] = hf[c]; hi[k] = hi[c]; k = c; } hf[k] = f; hi[k] = i; } return r; };
+    const F = { busy: false, done: false, next: i => N[cur][i], dist: i => i < 0 ? 1e9 : D[cur][i],
+      start(list) { d = D[1 - cur]; n = N[1 - cur]; d.fill(1e9); n.fill(-1); hf.length = hi.length = 0; for (const i of list) { d[i] = 0; push(0, i); } F.busy = true; },
+      work(steps) { while (steps-- > 0) { if (!hf.length) { cur = 1 - cur; F.busy = false; F.done = true; return; } const f = hf[0], j = pop(), g = d[j]; if (f > g + 1e-4) continue; const a = into[j]; for (let k = 0; k < a.length; k += 2) { const i = a[k], e = g + a[k + 1]; if (e < d[i] - 1e-5) { d[i] = e; n[i] = j; push(e, i); } } } } };
+    return F;
+  }
   const zone = (x, y, z) => town.zones.find(q => x >= q.min[0] && x <= q.max[0] && y >= q.min[1] - .3 && y <= q.max[1] && z >= q.min[2] && z <= q.max[2]) || null;
   const cover = town.cover.filter(c => { const k = near(c.x, c.y, c.z); return k >= 0 && Math.hypot(P[k * 3] - c.x, P[k * 3 + 2] - c.z) < 1; }), spots = []; for (let i = 0; i < count; i++) if (reach[i]) spots.push(i);
-  return { town, reach: town.bounds.max[0] * 1.38, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, tops: tops.map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
+  return { town, reach: town.bounds.max[0] * 1.38, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, tops: tops.map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), path, field, leap: (i, j) => leaps.has(i * 1e6 + j), straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
 }

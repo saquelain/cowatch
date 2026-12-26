@@ -1,7 +1,8 @@
 /* The match: people, movement, guns, damage, rules. Runs without graphics, so tools/balance.mjs can play thousands of matches.
  * Everything that is worth showing or hearing is put into match.events. */
-import { GUNS, LEVELS, NADES, RULES, SIZES, VEST, VIEW } from './data.js';
+import { GUNS, LEVELS, NADES, POWER, RULES, SIZES, VEST, VIEW, ZOMBIES } from './data.js';
 import { think } from './bots.js';
+import { bump, corpus, dusk, guard, helping, night, shake, startSpot, stun, wound } from './horde.js';
 export const EYE = 1.66, LOW = 1.12, TALL = 1.8, SHORT = 1.2, R = .32, RUN = 5, SPRINT = 6.9, CROUCH = 2.5, G = 15, JUMP = 5.1;
 const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt, exp } = Math;
 export const wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
@@ -9,7 +10,7 @@ export const rng = seed => { let s = seed >>> 0 || 1; return () => { s = s + 0x6
 
 /** players: [[{ who, gun, name, human }...], [...]]; side: which half of the town team 0 starts in */
 export function newMatch(world, { size = '3v3', rules = 'dm', level = 'normal', players, seed = 1, side = 0 }) {
-  const rand = rng(seed), M = { world, size, rule: RULES[rules], rules, level: LEVELS[level], limit: RULES[rules].limit[size], rand, t: 0, clock: RULES[rules].time, phase: 'ready', wait: 3.2, round: 1, score: [0, 0], side, people: [], events: [], noises: [], flashes: [], nades: [], clouds: [], over: null, last: null, net: '' };
+  const rand = rng(seed), M = { world, size, zeds: [], horde: null, rule: RULES[rules], rules, level: LEVELS[level], limit: RULES[rules].limit[size], rand, t: 0, clock: RULES[rules].time, phase: 'ready', wait: 3.2, round: 1, score: [0, 0], side, people: [], events: [], noises: [], flashes: [], nades: [], clouds: [], over: null, last: null, net: '' };
   const big = max(players[0].length, players[1].length);
   players.forEach((team, t) => team.forEach((p, i) => {
     const hp = Math.round(100 * (1 + (big / team.length - 1) * RULES[rules].tough));
@@ -27,13 +28,14 @@ export const enemies = (M, p) => M.people.filter(q => q.team !== p.team && q.ali
 const say = (M, type, o) => M.events.push({ type, ...o });
 
 function equip(p) { p.guns = [p.primary, 'pistol'].map(k => { const g = p.kit?.[k] || GUNS[k]; return { k, g, mag: g.mag, spare: g.spare }; }); p.cur = 0; for (const k in NADES) p.nades[k] = NADES[k].each; }
-function place(M, p, s) {
-  Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0 }); p.life++;
+export function place(M, p, s) {
+  Object.assign(p, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, pitch: 0, h: TALL, eye: EYE, step: 0, ground: true, alive: true, hp: p.maxHp, vest: VEST.full, hurtT: 99, kickP: 0, kickY: 0, bloom: 0, aim: 0, cool: 0, busy: 0, act: '', vault: null, slide: 0, slideCd: 0, blind: 0, sprint: false, crouch: false, safe: M.rules === 'rounds' ? 0 : 1.2, back: 0, down: 0, rise: 0, help: 0 }); p.life++;
   equip(p); p.by.clear(); Object.assign(p.input, blank(), { yaw: s.yaw }); p.bot = { taste: p.bot.taste + 1 }; say(M, 'spawn', { id: p.id, life: p.life, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
 }
 function startRound(M) {
   M.phase = 'ready'; M.wait = M.round === 1 ? 3.2 : 2.6; M.clock = M.rule.time; M.nades.length = M.clouds.length = 0; M.noises.length = 0; M.quiet = 0;
-  for (const p of M.people) { const s = M.world.mode.spawns[(p.team ^ M.side) ? 'B' : 'A']; place(M, p, s[p.slot % s.length]); p.safe = 0; }
+  if (M.rule.crew) dusk(M);
+  for (const p of M.people) { const s = M.world.mode.spawns[(p.team ^ M.side) ? 'B' : 'A']; place(M, p, M.horde ? startSpot(M, p.slot) : s[p.slot % s.length]); p.safe = 0; }
   say(M, 'round', { n: M.round });
 }
 function respawn(M, p) {
@@ -48,7 +50,7 @@ function respawn(M, p) {
 }
 
 // ---- moving -------------------------------------------------------------------------------------
-function slideAxis(M, p, ax, d) {
+export function slideAxis(M, p, ax, d) {
   if (!d) return; const W = M.world, o = p[ax]; p[ax] += d; const c = W.block(p.x, p.y, p.z, R, p.h); if (c < 0) return;
   const up = W.top(c) - p.y;
   if (up <= .37 && (p.ground || p.vy < 1) && W.block(p.x, W.top(c), p.z, R, p.h) < 0) { p.step += up; p.y = W.top(c); if (!p.ground) { p.vy = 0; p.ground = true; } return; }
@@ -134,6 +136,13 @@ export function target(M, p, ox, oy, oz, dx, dy, dz, far, grow = 0) {
     h = toSegment(ox, oy, oz, dx, dy, dz, b.b, b.k, .2 + grow, d); if (h >= 0 && (h < d - .05 || best?.who !== q)) { d = h; best = { who: q, part: 'legs', d }; }
     if (best?.who !== q && !q.vault) for (const i of [0, 1, 3, 4]) { h = toSegment(ox, oy, oz, dx, dy, dz, b.arms[i], b.arms[i + 1], .06 + grow, d); if (h >= 0) { d = h; best = { who: q, part: 'arms', d }; } } // only where the shot misses everything behind the arm
   }
+  for (const z of M.zeds) { // the dead: where their animation has them now
+    const x = z.x - ox, y = z.y + .9 - oy, w = z.z - oz, t = x * dx + y * dy + w * dz; if (t < -1 || x * x + y * y + w * w - t * t > (1.7 + grow) ** 2) continue; const [hd, nk, hp, ft, l, r] = corpus(z), k = ZOMBIES[z.kind].size, wide = z.kind === 'brute' ? 1.3 : 1;
+    let h = toSegment(ox, oy, oz, dx, dy, dz, hd, [hd[0], hd[1] + .04, hd[2]], .15 * k + grow, d); if (h >= 0) { d = h; best = { who: z, part: 'head', d }; }
+    h = toSegment(ox, oy, oz, dx, dy, dz, nk, hp, .2 * wide + grow, d); if (h >= 0 && (h < d - .12 || best?.who !== z)) { d = h; best = { who: z, part: 'body', d }; }
+    h = toSegment(ox, oy, oz, dx, dy, dz, hp, ft, .19 * wide + grow, d); if (h >= 0 && (h < d - .05 || best?.who !== z)) { d = h; best = { who: z, part: 'legs', d }; }
+    if (best?.who !== z) for (const a of [l, r]) { h = toSegment(ox, oy, oz, dx, dy, dz, nk, a, .07 * wide + grow, d); if (h >= 0) { d = h; best = { who: z, part: 'arms', d }; } }
+  }
   return best;
 }
 export const spread = p => { const g = nums(p), v = hypot(p.vx, p.vz); return (g.hip + (g.aim - g.hip) * p.aim * p.aim) * (1 + (p.crouch && p.slide <= 0 ? -.25 : 0) + min(1, v / 5) * (g.scope ? 1.2 : .55) * (1 - p.aim * .45)) + (p.ground ? 0 : .03 + (g.scope ? .04 : 0)) + p.bloom * (1 - .55 * p.aim); };
@@ -150,10 +159,11 @@ function shoot(M, p) {
   say(M, 'shot', { id: p.id, gun: G0.k, last, ends, aim: p.aim });
   M.noises.push({ x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, r: g.quiet || 45, t: M.t });
   const m = 1 - .3 * p.aim - (p.crouch ? .12 : 0); p.kickP += g.kick[0] * m * (.8 + M.rand() * .4); p.kickY += g.kick[1] * m * (M.rand() * 2 - 1) * 1.1; p.bloom = min(.03, p.bloom + g.bloom);
-  for (const [q, e] of sum) hurt(M, q, p, e.dmg, e.head, G0.k, e.vest, e.sure);
+  for (const [q, e] of sum) hurt(M, q, p, q.zed ? e.dmg * POWER[p.power || 0] : e.dmg, e.head, G0.k, e.vest, e.sure);
 }
 /** vest: how much of the damage arrives at chest and stomach; sure: it kills whatever is left */
 export function hurt(M, q, by, dmg, head, how, vest = 0, sure = false) {
+  if (q.zed) return wound(M, q, by, dmg, head, how, sure); if (M.horde) return;   // friends cannot hurt each other
   if (M.net === 'guest') { if (by && q.alive) say(M, 'hit', { id: by.id, who: q.id, life: q.life, dmg, head, how, vest, sure }); return; }   // the host decides what a hit does
   if (!q.alive || q.safe > 0 || M.phase !== 'live') return;
   if (q.human && by && !by.human && !(sure && by.level.hurt > .7)) { dmg *= by.level.hurt; vest *= by.level.hurt; } else if (sure) dmg = max(dmg, q.hp);
@@ -258,7 +268,7 @@ export function dazzle(M, p, x, y, z) {
   return clear * max(0, 1 - off / g.turn) * max(0, 1 - max(0, d - 3) / (g.far - 3));
 }
 function bang(M, n) {
-  const g = NADES.flash, by = M.people[n.id]; say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id, uid: n.uid }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t });
+  const g = NADES.flash, by = M.people[n.id]; say(M, 'bang', { x: n.x, y: n.y, z: n.z, id: n.id, uid: n.uid }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 25, t: M.t }); if (M.zeds.length && M.net !== 'guest') stun(M, n);
   for (const p of M.people) {
     if (!p.alive) continue; const k = dazzle(M, p, n.x, n.y, n.z); if (k < .04) continue; p.blind = max(p.blind, (g.full + g.fade) * k); say(M, 'blind', { id: p.id, by: n.id, k });
     if ((p.team !== n.team || p === by) && hypot(n.x - p.x, n.y - p.y - 1, n.z - p.z) < 2) hurt(M, p, p === by ? null : by, 12, false, 'flash');
@@ -266,7 +276,7 @@ function bang(M, n) {
 }
 /** hurts enemies and the one who threw it; walls stop it, half cover halves it */
 export function blast(M, n) {
-  const g = NADES.frag, W = M.world, by = M.people[n.id], y = n.y + .15, c = W.cast(n.x, y, n.z, 0, -1, 0, 3); say(M, 'blast', { x: n.x, y: n.y, z: n.z, id: n.id, uid: n.uid, floor: c < 3 ? y - c : null }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 40, t: M.t });
+  const g = NADES.frag, W = M.world, by = M.people[n.id], y = n.y + .15, c = W.cast(n.x, y, n.z, 0, -1, 0, 3); say(M, 'blast', { x: n.x, y: n.y, z: n.z, id: n.id, uid: n.uid, floor: c < 3 ? y - c : null }); M.noises.push({ x: n.x, y: n.y, z: n.z, team: n.team, id: n.id, r: 40, t: M.t }); if (M.zeds.length && M.net !== 'guest') shake(M, n);
   for (const p of M.people) {
     if (!p.alive || (p.team === n.team && p !== by)) continue; const b = body(p), d = max(0, hypot(n.x - p.x, max(0, n.y - p.y - p.h, p.y - n.y), n.z - p.z) - R); if (d >= g.far) continue;
     let open = 0; for (const [q, w] of [[b.head, .3], [b.a, .4], [[p.x, p.y + .35, p.z], .3]]) if (W.sees(n.x, y, n.z, q[0], q[1], q[2]) || W.sees(n.x, y + .6, n.z, q[0], q[1], q[2])) open += w; if (!open) continue;
@@ -278,8 +288,9 @@ export function blast(M, n) {
 // ---- one small step of time ----------------------------------------------------------------------
 /** somebody who is played here */
 function own(M, p, dt, live) {
-  const I = p.input; p.yaw = I.yaw; p.pitch = max(-1.5, min(1.5, I.pitch)); p.blind = max(0, p.blind - dt); p.safe = max(0, p.safe - dt); p.hurtT += dt;
+  let I = p.input; p.yaw = I.yaw; p.pitch = max(-1.5, min(1.5, I.pitch)); p.blind = max(0, p.blind - dt); p.safe = max(0, p.safe - dt); p.hurtT += dt;
   if (!live) { p.vx = p.vz = 0; I.jump = I.swap = I.nade = I.reload = false; if (M.phase === 'ready') { if (p.act) hands(M, p, dt, { ...I, fire: false, aim: false }); return; } }
+  if (M.horde && live) { if (p.down > 0) { I = { ...I, f: I.f * .35, s: I.s * .35, crouch: true, sprint: false, jump: false, swap: false, nade: false }; Object.assign(p.input, { jump: false, swap: false, nade: false, reload: false }); } else if (helping(M, p, dt, I.use)) { I = { ...I, f: 0, s: 0, crouch: true, fire: false, aim: false }; Object.assign(p.input, { jump: false, swap: false, nade: false, reload: false }); } }
   move(M, p, dt, live ? I : { ...I, f: 0, s: 0, crouch: false }); hands(M, p, dt, live ? I : { ...I, fire: false });
 }
 /** somebody who is played on another computer: js/net.js moves them, only what follows from it is done here */
@@ -294,8 +305,8 @@ function apart(M, dt) {
 /** A guest's step: only the own soldier, grenades and smoke. Everything else comes from the host. */
 export function stepGuest(M, me, dt) {
   M.t += dt; if (M.phase === 'over') { M.wait -= dt; return; } const live = M.phase === 'live'; M.noises.length = 0; if (live) M.clock -= dt; else M.wait -= dt;
-  for (const p of M.people) { if (!p.alive) { p.back -= dt; continue; } if (p !== me) carry(M, p, dt); else { if (p.auto_) think(M, p, dt); own(M, p, dt, live); } }
-  apart(M, dt); nades(M, dt);
+  for (const p of M.people) { if (!p.alive) { p.back -= dt; continue; } if (p !== me) carry(M, p, dt); else { if (p.auto_) (M.horde ? guard : think)(M, p, dt); own(M, p, dt, live); } }
+  apart(M, dt); if (M.horde) bump(M, me, dt); nades(M, dt);
 }
 /** a new life at a place the host has chosen */
 export function born(M, p, s, life) { place(M, p, s); p.life = life; }
@@ -310,11 +321,11 @@ export function step(M, dt) {
   const live = M.phase === 'live'; while (M.noises.length && M.t - M.noises[0].t > .6) M.noises.shift();
   for (const p of M.people) {
     if (!p.alive) { if (live && M.rule.respawn && (p.back -= dt) <= 0) respawn(M, p); continue; }
-    if (p.far) { carry(M, p, dt); p.safe = max(0, p.safe - dt); } else { if (!p.human || p.auto_) think(M, p, dt); own(M, p, dt, live); }
-    if (p.hurtT > 4.5 && p.hp < p.maxHp && M.phase !== 'ready') p.hp = min(p.maxHp, p.hp + dt * 22);
+    if (p.far) { carry(M, p, dt); p.safe = max(0, p.safe - dt); } else { if (!p.human || p.auto_) (M.horde ? guard : think)(M, p, dt); own(M, p, dt, live); }
+    if (p.hurtT > 4.5 && p.hp < p.maxHp && !(p.down > 0) && M.phase !== 'ready') p.hp = min(p.maxHp, p.hp + dt * 22);
   }
   apart(M, dt);
-  nades(M, dt); if (!live) return;
+  nades(M, dt); if (!live) return; if (M.horde) { night(M, dt); return; }
   M.clock -= dt; M.quiet += dt;
   if (M.rules === 'hold') {
     const h = M.world.town.objectives.hill, n = [0, 0]; for (const p of M.people) if (p.alive && hypot(p.x - h.x, p.z - h.z) < h.radius && p.y < 2) { n[p.team]++; p.hold += dt; }
@@ -326,6 +337,6 @@ export function step(M, dt) {
     if (w >= 0) { if (w < 2) M.score[w]++; M.last = w; M.phase = 'break'; M.wait = 3.4; say(M, 'roundEnd', { win: w, over: max(...M.score) >= M.limit }); }
   } else if (max(...M.score) >= M.limit || M.clock <= 0) end(M, M.score[0] === M.score[1] ? 2 : M.score[0] > M.score[1] ? 0 : 1);
 }
-function end(M, w) { M.over = w; M.phase = 'over'; M.wait = 0; for (const p of M.people) { p.vx = p.vz = 0; p.aim = 0; p.sprint = false; } say(M, 'over', { win: w }); }
+export function end(M, w) { M.over = w; M.phase = 'over'; M.wait = 0; for (const p of M.people) { p.vx = p.vz = 0; p.aim = 0; p.sprint = false; } say(M, 'over', { win: w }); }
 /** points for the career */
-export const points = (M, p) => Math.round(p.kills * 50 + p.assists * 20 + p.heads * 15 + p.hold * 2 + (M.over === p.team ? 150 : M.over === 2 ? 80 : 50));
+export const points = (M, p) => M.horde ? Math.round(p.kills * 5 + p.heads * 2 + p.revives * 30 + max(0, M.horde.wave - 1) * 55) : Math.round(p.kills * 50 + p.assists * 20 + p.heads * 15 + p.hold * 2 + (M.over === p.team ? 150 : M.over === 2 ? 80 : 50));
