@@ -1,6 +1,6 @@
 /* node tools/test/nades.mjs : the flash rule and the frag damage, without graphics */
 import fs from 'node:fs'; import { makeWorld } from '../../js/world.js'; import { NADES, SIZES } from '../../js/data.js'; import { glare, newMatch, step } from '../../js/sim.js';
-const town = JSON.parse(fs.readFileSync(new URL('../../assets/map/town.json', import.meta.url))), W = makeWorld(town, SIZES['3v3'].map), F = NADES.flash.fade, D = Math.PI / 180;
+const town = JSON.parse(fs.readFileSync(new URL(`../../assets/map${process.env.MAP === 'harbor' ? '-harbor' : ''}/town.json`, import.meta.url))), W = makeWorld(town, SIZES['3v3'].map), F = NADES.flash.fade, D = Math.PI / 180;
 const P = (who, human) => ({ who, name: who, gun: 'ar', human }), M = newMatch(W, { size: '3v3', rules: 'dm', players: [[P('ghost', 1), P('spectre', 1), P('wraith', 1)], [P('vex', 1), P('brick', 1), P('zero', 1)]] }); while (M.phase !== 'live') step(M, 1 / 60);
 // first on an endless empty field, then in the town
 M.world = { ...W, sees: () => true, block: () => -1, cast: () => 1e3 }; const S = [0, 0];

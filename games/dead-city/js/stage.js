@@ -20,7 +20,7 @@ export const scene = new THREE.Scene(), hands = new THREE.Scene(), camera = new 
 camera.rotation.order = 'YXZ'; scene.add(camera);
 export let renderer, sun, moving, town, light;
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new Map();
-let got = 0; const EXPECT = 14.1e6; export const progress = { on: null };
+let got = 0, EXPECT = 14.1e6; export const progress = { on: null };
 async function grab(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} for ${url}`);
   if (!r.body?.getReader) { const b = await r.arrayBuffer(); got += b.byteLength; progress.on?.(Math.min(1, got / EXPECT)); return b; }
@@ -30,12 +30,20 @@ async function grab(url) {
 export const load = url => { if (!cache.has(url)) cache.set(url, grab(url).then(b => gltf.parseAsync(b, ''))); return cache.get(url); };
 export const picture = async (url, srgb = true) => { const t = await new THREE.TextureLoader().loadAsync(url); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export async function init(canvas) {
+export async function init(canvas, map) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: !touch, powerPreference: 'high-performance', preserveDrawingBuffer: /[?&]shot/.test(location.search) });
   renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.autoClear = false; renderer.info.autoReset = false;
-  const [data, file, sky] = await Promise.all([fetch('assets/map/town.json').then(r => r.json()), load('assets/map/town.glb'), picture('assets/map/sky.jpg')]);
+  const mk = size => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; l.shadow.mapSize.setScalar(size); l.shadow.bias = -.0004; l.shadow.normalBias = .03; l.shadow.autoUpdate = false; scene.add(l, l.target); return l; };
+  sun = mk(touch ? 2048 : 4096); moving = mk(touch ? 1024 : 2048); moving.shadow.bias = -.0012; moving.shadow.normalBias = .02;
+  const hs = new THREE.DirectionalLight(0xffffff, 1), ha = new THREE.HemisphereLight(0xffffff, 0xffffff, .95); ha.color.setRGB(.74, .7, .68); hands.add(hs, hs.target, ha); light = { handSun: hs, handSky: ha };
+  await loadMap(map); addEventListener('resize', resize); return town;
+}
+/** brings a map in and takes the old one out; nothing changes when a file cannot be loaded */
+export async function loadMap(map) {
+  got = 0; EXPECT = map.size; const [data, file, sky] = await Promise.all([fetch(map.dir + 'town.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), grab(map.dir + 'town.glb').then(b => gltf.parseAsync(b, '')), picture(map.dir + 'sky.jpg')]);
+  if (town) { const mats = new Set(); town.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); mats.add(o.material); } }); for (const m of mats) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); } scene.remove(town.root); for (const k in town.signs) { scene.remove(town.signs[k]); town.signs[k].traverse(o => o.geometry?.dispose()); } scene.background.dispose(); town.env.dispose(); }
   const L = data.light; sky.mapping = THREE.EquirectangularReflectionMapping; scene.background = sky; scene.fog = new THREE.Fog(0xffffff, data.fog.near, data.fog.far); scene.fog.color.setRGB(...data.fog.color);
-  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(sky).texture; pm.dispose(); scene.environment = hands.environment = env; scene.environmentIntensity = .3; hands.environmentIntensity = .34;
+  const pm = new THREE.PMREMGenerator(renderer), envTarget = pm.fromEquirectangular(sky), env = envTarget.texture; pm.dispose(); scene.environment = hands.environment = env; scene.environmentIntensity = .3; hands.environmentIntensity = .34;
   const root = file.scene, gates = {}, done = new Set(), aniso = Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); let lm = null;
   root.traverse(o => {
     if (data.gates.some(g => g.name === o.name)) gates[o.name] = o; if (!o.isMesh) return; o.matrixAutoUpdate = false; o.updateMatrix();
@@ -57,13 +65,11 @@ export async function init(canvas) {
       #endif`); }; m.customProgramCacheKey = () => 'town';
   });
   root.updateMatrixWorld(true); scene.add(root);
-  const mk = (size, cam) => { const l = new THREE.DirectionalLight(0xffffff, L.sun.intensity); l.color.setRGB(...L.sun.color); l.position.set(...L.sun.position); l.castShadow = true; l.shadow.mapSize.setScalar(size); Object.assign(l.shadow.camera, cam); l.shadow.bias = -.0004; l.shadow.normalBias = .03; l.shadow.autoUpdate = false; scene.add(l, l.target); return l; };
-  sun = mk(touch ? 2048 : 4096, L.sun.shadowCamera); moving = mk(touch ? 1024 : 2048, { left: -31, right: 31, top: 20, bottom: -20, near: 60, far: 190 }); moving.shadow.bias = -.0012; moving.shadow.normalBias = .02;
-  const sky2 = new THREE.HemisphereLight(0xffffff, 0xffffff, .95); sky2.color.setRGB(.6, .66, .8); sky2.groundColor.setRGB(.78, .57, .36);   // warm light comes back from the sand scene.add(sky2);
-  light = { sunDir: new THREE.Vector3(...L.sun.position).normalize(), data: L };
-  const hs = new THREE.DirectionalLight(0xffffff, L.sun.intensity * .9); hs.color.copy(sun.color); hs.position.copy(light.sunDir); const ha = sky2.clone(); ha.intensity = .95; ha.color.setRGB(.74, .7, .68); hands.add(hs, hs.target, ha); light.handSun = hs; light.handSky = ha;
+  sun.color.setRGB(...L.sun.color); sun.intensity = L.sun.intensity; sun.position.set(...L.sun.position); Object.assign(sun.shadow.camera, L.sun.shadowCamera); sun.shadow.camera.updateProjectionMatrix(); moving.color.copy(sun.color); moving.intensity = sun.intensity;
+  light.sunDir = sun.position.clone().normalize(); light.data = L; light.handSun.color.copy(sun.color); light.handSun.intensity = L.sun.intensity * .9; light.handSun.position.copy(light.sunDir); light.handSky.groundColor.setRGB(...map.ground);
   const signs = {}; for (const g of data.gates) if (gates[g.name] || /^window/.test(g.name)) scene.add(signs[g.name] = /^window/.test(g.name) ? boarded(g) : barrier(g));
-  town = { data, root, gates, signs }; resize(); addEventListener('resize', resize); return town;
+  const big = data.bounds.max[0] > 32; Object.assign(moving.shadow.camera, { left: -31, right: 31, top: 20, bottom: -20, near: big ? 40 : 60, far: big ? 170 : 190 }); moving.shadow.camera.updateProjectionMatrix(); moving.position.copy(sun.position); moving.target.position.set(0, 0, 0);
+  town = { data, root, gates, signs, env: envTarget, map, follow: big }; resize(); return town;
 }
 /** red and white boards and a sign, so that nobody takes a closed gate for a way through */
 let paint = null;
@@ -85,9 +91,9 @@ function boarded(g) {
 }
 function barrier(g) {
   paints();
-  const G = new THREE.Group(), w = g.max[2] - g.min[2], h = 2.5, side = g.min[0] < 0 ? 1 : -1, box = (l, t, d, mat) => { const e = paint.wood, o = new THREE.Mesh(new THREE.BoxGeometry(l, t, d), [e, e, e, e, mat, e]); o.receiveShadow = true; G.add(o); return o; };
-  const len = Math.hypot(w, h) * .97, a = Math.atan2(h, w); const p = box(len, .2, .035, paint.stripes), q = box(len, .2, .035, paint.stripes); p.position.set(0, 1.35, .03); p.rotation.z = a; q.position.set(0, 1.35, .068); q.rotation.z = -a;
-  const s = box(1.5, .586, .04, paint.words); s.position.set(0, 1.62, .115); s.rotation.z = .022;
+  const G = new THREE.Group(), w = g.max[2] - g.min[2], h = Math.min(2.5, g.max[1] - g.min[1] - .1), k = Math.min(1, w / 1.75), side = g.min[0] < 0 ? 1 : -1, box = (l, t, d, mat) => { const e = paint.wood, o = new THREE.Mesh(new THREE.BoxGeometry(l, t, d), [e, e, e, e, mat, e]); o.receiveShadow = true; G.add(o); return o; };
+  const len = Math.hypot(w, h) * .97, a = Math.atan2(h, w); const p = box(len, .2, .035, paint.stripes), q = box(len, .2, .035, paint.stripes); p.position.set(0, h * .54, .03); p.rotation.z = a; q.position.set(0, h * .54, .068); q.rotation.z = -a;
+  const s = box(1.5 * k, .586 * k, .04, paint.words); s.position.set(0, h * .65, .115); s.rotation.z = .022;
   G.position.set((side > 0 ? g.max[0] : g.min[0]) + side * .05, g.min[1], (g.min[2] + g.max[2]) / 2); G.rotation.y = side * Math.PI / 2; G.visible = false; return G;
 }
 /** shows the closed gates and draws the town's shadows again */
@@ -105,7 +111,14 @@ export function lens(fov, handFov = 58) {
   camera.userData.fov = fov; const a = W / HH, fit = f => { const v = f * Math.PI / 180; if (a >= 1.5) return f; const h = 2 * Math.atan(Math.tan(v / 2) * 1.5); return Math.min(f * 1.32, 2 * Math.atan(Math.tan(h / 2) / a) * 180 / Math.PI); };
   camera.fov = fit(fov); camera.updateProjectionMatrix(); handCam.fov = Math.min(68, fit(handFov)); handCam.updateProjectionMatrix();
 }
+const sideways = new THREE.Vector3(), upward = new THREE.Vector3(), spot = new THREE.Vector3();
+/** on a big map the picture with the people's shadows goes along with you, in whole pixels so that nothing shimmers */
+function follow() {
+  const d = light.sunDir, px = 62 / moving.shadow.mapSize.x, py = 40 / moving.shadow.mapSize.y; sideways.set(0, 1, 0).cross(d).normalize(); upward.copy(d).cross(sideways); camera.getWorldDirection(spot).setY(0).normalize().multiplyScalar(8).add(camera.position).setY(0);
+  const a = Math.round(spot.dot(sideways) / px) * px, b = Math.round(spot.dot(upward) / py) * py; moving.target.position.copy(sideways).multiplyScalar(a).addScaledVector(upward, b); moving.position.copy(sun.position).add(moving.target.position);
+}
 export function draw(withHands) {
+  if (town.follow) follow();
   renderer.info.reset(); moving.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; renderer.clear(); renderer.render(scene, camera);
   if (withHands) { handCam.quaternion.copy(camera.quaternion); renderer.clearDepth(); renderer.render(hands, handCam); }
 }

@@ -1,5 +1,5 @@
 /* Sound: recorded gun sounds from the packs, everything else made on the spot. Every sound in the world has a direction and gets duller with distance. */
-const S = Synth, BUF = {}, NAMES = 'ar-bolt-locks-open ar-bolt-release ar-handle-pull ar-magazine-in ar-magazine-out ar-shot case-hits-ground empty-click boot0 boot1 boot2 boot3 boot4 boot5 plank0 plank1 plank2 plank3 plank4 plank5 pistol-magazine-in pistol-magazine-out pistol-shot pistol-slide-locks-open pistol-slide-pull pistol-slide-release shell-hits-ground shotgun-pump-back shotgun-pump-forward shotgun-shell-in shotgun-shot smg-bolt-locks-open smg-bolt-release smg-handle-pull smg-magazine-in smg-magazine-out smg-shot sniper-bolt-back sniper-bolt-down sniper-bolt-forward sniper-bolt-up sniper-magazine-in sniper-magazine-out sniper-shot'.split(' ');
+const S = Synth, BUF = {}, NAMES = 'ar-bolt-locks-open ar-bolt-release ar-handle-pull ar-magazine-in ar-magazine-out ar-shot case-hits-ground empty-click boot0 boot1 boot2 boot3 boot4 boot5 plank0 plank1 plank2 plank3 plank4 plank5 deck0 deck1 deck2 deck3 deck4 deck5 pistol-magazine-in pistol-magazine-out pistol-shot pistol-slide-locks-open pistol-slide-pull pistol-slide-release shell-hits-ground shotgun-pump-back shotgun-pump-forward shotgun-shell-in shotgun-shot smg-bolt-locks-open smg-bolt-release smg-handle-pull smg-magazine-in smg-magazine-out smg-shot sniper-bolt-back sniper-bolt-down sniper-bolt-forward sniper-bolt-up sniper-magazine-in sniper-magazine-out sniper-shot'.split(' ');
 let ac = null, out, world, hall, deaf, duck, music, bed, raw = {}, muted = false, held = false, vol = .8, song = true; const ear = { x: 0, y: 0, z: 0, yaw: 0, indoor: 0, sees: null };
 const { abs, cos, exp, hypot, max, min, PI, pow, random, sin } = Math, rnd = (a, b) => a + random() * (b - a);
 export const fetchAll = () => Promise.all(NAMES.map(async n => { raw[n] = await (await fetch(`assets/sounds/${n}.wav`)).arrayBuffer(); }));
@@ -33,8 +33,8 @@ export function hear(name, x, y, z, { g = 1, near = 3, far = 45, rate = 1, wet =
 const LOUD = { ar: .62, smg: .5, pistol: .5, shotgun: .85, sniper: .95 };
 export const shot = (gun, mine, x, y, z) => mine ? play(gun + '-shot', LOUD[gun] * .8, { rate: rnd(.97, 1.03), wet: .3 + ear.indoor * .2 }) : hear(gun + '-shot', x, y, z, { g: LOUD[gun] * 1.25, near: 5, far: 95, wet: .5 });
 /** one boot on the ground, at the moment the foot lands. foot: 0 left, 1 right; the same recording never twice in a row */
-const last = [0, 0]; export function stepAt(x, y, z, wood, loud, mine, friend, foot = 0) {
-  last[foot] = (last[foot] + 1 + (random() * 2 | 0)) % 3; const n = (wood ? 'plank' : 'boot') + (last[foot] * 2 + foot), soft = loud < .5 ? 1500 : 20000;
+const last = [0, 0]; export function stepAt(x, y, z, floor, loud, mine, friend, foot = 0) {
+  last[foot] = (last[foot] + 1 + (random() * 2 | 0)) % 3; const n = (floor === 'wood' ? 'plank' : floor === 'metal' ? 'deck' : 'boot') + (last[foot] * 2 + foot), soft = loud < .5 ? 1500 : 20000;
   mine ? play(n, .36 * loud, { rate: rnd(.95, 1.05), pan: foot ? .13 : -.13, cut: soft, wet: .03 + ear.indoor * .1 }) : hear(n, x, y, z, { g: (friend ? .5 : 1) * loud, near: 3, far: 24, wet: .1, spread: .05 });
 }
 /** an explosion close by: everything sounds dull for a moment */

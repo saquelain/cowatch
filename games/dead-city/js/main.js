@@ -8,15 +8,15 @@ import * as Smoke from './smoke.js';
 import * as Sound from './sound.js';
 import * as Hud from './hud.js';
 import { icon } from './icons.js';
-import { GUNS, LEVELS, PRIMARY, RULES, SIZES, SOLDIERS, SQUADS, rank } from './data.js';
+import { GUNS, LEVELS, PRIMARY, MAPS, RULES, SIZES, SOLDIERS, SQUADS, rank, ruleText } from './data.js';
 import { makeWorld } from './world.js';
 import { EYE, glare, gun, hidden, newMatch, points, step, target, wrap } from './sim.js';
 const { abs, atan2, cos, exp, floor, hypot, max, min, PI, random, round, sin, tan } = Math, { $, $$ } = Kit, KEY = 'dead-city-1', v = new THREE.Vector3(), w = new THREE.Vector3(), clamp = (x, a, b) => max(a, min(b, x));
-const FRESH = { who: 'ghost', gun: 'ar', size: '3v3', rules: 'dm', level: 'easy', xp: 0, played: 0, won: 0, kills: 0, deaths: 0, heads: 0, best: 0, side: 0, sens: 1, aimSens: .8, vol: .8, sound: true, music: true, fov: 75, quality: 'auto', invert: false, holdAim: true, holdDuck: true, autoFire: true, edges: true, told: 0 };
+const FRESH = { who: 'ghost', gun: 'ar', size: '3v3', map: 'city', rules: 'dm', level: 'easy', xp: 0, played: 0, won: 0, kills: 0, deaths: 0, heads: 0, best: 0, side: 0, sens: 1, aimSens: .8, vol: .8, sound: true, music: true, fov: 75, quality: 'auto', invert: false, holdAim: true, holdDuck: true, autoFire: true, edges: true, told: 0 };
 let P, mode = 'load', M = null, me = null, worlds = {}, crew = [], hands, model = null, modelKey = '', ready = null, K = {}, look = [0, 0], free = false, edge = 0, stick = [0, 0], pads = {}, lens = 75, bobT = 0, tilt = 0, shake = 0, deathT = 0, killer = null, watchI = 0, aimed = null, seen = new Map(), slow = 0, board = false, prevAim = 0, busyMenu = 0, assist = 0;
 
 // ---------------------------------------------------------------- the soldier in the menu
-const SPOT = { x: -.2, z: 7, yaw: 3.3 };
+const SPOT = { ...MAPS.city.spot };
 async function dressModel() {
   const key = P.who + P.gun; if (key === modelKey) return; modelKey = key; const id = ++busyMenu, who = P.who, k = P.gun; const file = await loadSoldier(who); if (id !== busyMenu) return;
   let s = model; if (!s || s.who !== who) { s = new Soldier(file, who, { fine: true }); s.root.visible = false; } await s.arm(k); if (id !== busyMenu) { if (s !== model) s.dispose(); return; } if (model && model !== s) model.dispose(); model = s; s.hold(k); s.root.visible = mode === 'menu'; s.reset();
@@ -34,9 +34,17 @@ const chips = (el, list, now, set) => { el.innerHTML = list.map(([k, html]) => `
 function drawMenu() {
   chips($('#m-who'), Object.keys(SOLDIERS).map(k => [k, Hud.face(k) + `<span>${SOLDIERS[k].name}</span>`]), P.who, k => { P.who = k; turnBy = 0; dressModel(); });
   chips($('#m-gun'), PRIMARY.map(k => [k, Hud.gunPic(k) + `<span>${GUNS[k].name}</span>`]), P.gun, k => { P.gun = k; dressModel(); });
-  chips($('#m-size'), Object.keys(SIZES).map(k => [k, k]), P.size, k => P.size = k); chips($('#m-rules'), Object.keys(RULES).map(k => [k, RULES[k].name]), P.rules, k => P.rules = k); chips($('#m-level'), Object.keys(LEVELS).map(k => [k, LEVELS[k].name]), P.level, k => P.level = k);
-  $('#w-name').textContent = SOLDIERS[P.who].name; $('#w-role').textContent = `${SQUADS[SOLDIERS[P.who].squad].name} squad. ${SOLDIERS[P.who].role}.`; $('#m-text').textContent = `${SIZES[P.size].text} ${RULES[P.rules].text}${P.size === '2v3' && P.rules === 'hold' ? ' For you it counts double.' : ''}`;
+  chips($('#m-map'), Object.keys(MAPS).map(k => [k, `<img src="${MAPS[k].dir}thumb.webp" alt=""><span>${MAPS[k].name}</span>`]), P.map, k => { P.map = k; pickMap(); });
+  chips($('#m-size'), Object.keys(SIZES).map(k => [k, k]), P.size, k => P.size = k); chips($('#m-rules'), Object.keys(RULES).map(k => [k, ruleText(k, P.map).name]), P.rules, k => P.rules = k); chips($('#m-level'), Object.keys(LEVELS).map(k => [k, LEVELS[k].name]), P.level, k => P.level = k);
+  $('#w-name').textContent = SOLDIERS[P.who].name; $('#w-role').textContent = `${SQUADS[SOLDIERS[P.who].squad].name} squad. ${SOLDIERS[P.who].role}.`; $('#m-text').textContent = `${SIZES[P.size].text} ${ruleText(P.rules, P.map).text}${P.size === '2v3' && P.rules === 'hold' ? ' For you it counts double.' : ''}`;
   const r = rank(P.xp); $('#rk').innerHTML = `${r.name}<i><em style="width:${r.part * 100}%"></em></i><span>${r.next ? `${r.left} points to ${r.next}` : 'Highest rank'}</span>`; $('#b-sound').innerHTML = icon(P.sound ? 'volume-2' : 'volume-x'); $('#b-set').innerHTML = icon('settings-2');
+}
+const stand = () => { Object.assign(SPOT, MAPS[P.map].spot); still.x = SPOT.x; still.z = SPOT.z; still.yaw = SPOT.yaw; };
+/** takes the other map in; the menu waits with the old picture until it is there */
+let moveOn = null;
+async function changeMap(k) { await Stage.loadMap(MAPS[k]); worlds = {}; stand(); if (model) model.reset(); Stage.setGates([]); }
+async function pickMap() {
+  if (moveOn) return; const b = $('#b-go'); try { while (Stage.town.map !== MAPS[P.map]) { const k = P.map; b.disabled = true; b.textContent = `Loading ${MAPS[k].name}`; Stage.progress.on = q => { b.textContent = `Loading ${MAPS[k].name} ${floor(q * 100)}%`; }; await (moveOn = changeMap(k)); drawMenu(); } } catch (e) { console.error(e); P.map = Object.keys(MAPS).find(k => MAPS[k] === Stage.town.map); drawMenu(); Kit.toast(icon('x'), 'The map could not be loaded', 'Check your connection and try again.'); } moveOn = null; Stage.progress.on = null; b.disabled = false; goLabel();
 }
 function menu() { mode = 'menu'; clearCrew(); Stage.setGates([]); show('menu'); drawMenu(); dressModel(); Sound.tune('menu'); Sound.scenery(false); Platform.gameplayStop(); if (document.pointerLockElement) document.exitPointerLock(); }
 const show = id => { for (const s of ['hud', 'menu', 'end']) $('#' + s).classList.toggle('hidden', s !== id); $('#look').classList.toggle('hidden', id !== 'hud'); $('#pads').classList.toggle('hidden', !touch); if (id !== 'hud') { $('#vig').style.opacity = $('#white').style.opacity = 0; $('#scope').classList.add('hidden'); } if (model) model.root.visible = id === 'menu'; };
@@ -44,13 +52,13 @@ const show = id => { for (const s of ['hud', 'menu', 'end']) $('#' + s).classLis
 // ---------------------------------------------------------------- match
 const clearCrew = () => { crew.forEach(s => s.dispose()); crew = []; Fx.clear(); Smoke.update(null); };
 async function play() {
-  if (mode === 'wait') return; Sound.wake(); lock(); mode = 'wait'; const b = $('#b-go'); b.disabled = true; b.innerHTML = 'Getting ready'; try { await ready; await build(); } catch (e) { console.error(e); mode = 'menu'; b.disabled = false; goLabel(); Kit.toast(icon('x'), 'The match could not be loaded', 'Check your connection and try again.'); return; } b.disabled = false; goLabel(); start();
+  if (mode === 'wait' || moveOn) return; Sound.wake(); lock(); mode = 'wait'; const b = $('#b-go'); b.disabled = true; b.innerHTML = 'Getting ready'; try { await ready; await build(); } catch (e) { console.error(e); mode = 'menu'; b.disabled = false; goLabel(); Kit.toast(icon('x'), 'The match could not be loaded', 'Check your connection and try again.'); return; } b.disabled = false; goLabel(); start();
 }
 const goLabel = () => $('#b-go').innerHTML = `${icon('play')}Play`;
 async function build() {
   const S = SIZES[P.size], mine = SOLDIERS[P.who].squad, other = mine === 'night' ? 'iron' : 'night', shuffle = a => a.map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : SOLDIERS[w].gun, human: !t && !i });
-  const W = worlds[S.map] ||= makeWorld(town.data, S.map); P.side ^= 1; M = newMatch(W, { size: P.size, rules: P.rules, level: P.level, side: P.side, seed: random() * 1e9 | 0, players: [A.map((w, i) => man(w, i, 0)), B.map((w, i) => man(w, i, 1))] }); me = M.people[0];
+  const A = [P.who, ...shuffle(SQUADS[mine].soldiers.filter(x => x !== P.who))].slice(0, S.teams[0]), B = shuffle(SQUADS[other].soldiers).slice(0, S.teams[1]), man = (w, i, t) => ({ who: w, name: SOLDIERS[w].name, gun: !t && !i ? P.gun : SOLDIERS[w].gun, human: !t && !i }); if (Stage.town.map !== MAPS[P.map]) await changeMap(P.map);
+  const W = worlds[P.map + S.map] ||= makeWorld(town.data, S.map); P.side ^= 1; M = newMatch(W, { size: P.size, rules: P.rules, level: P.level, side: P.side, seed: random() * 1e9 | 0, players: [A.map((w, i) => man(w, i, 0)), B.map((w, i) => man(w, i, 1))] }); me = M.people[0]; M.rule = { ...M.rule, ...ruleText(P.rules, P.map) };
   clearCrew(); for (const p of M.people) { const s = new Soldier(await loadSoldier(p.who), p.who, { rim: !P.edges ? null : p.team ? new THREE.Color(.7, .13, .04) : new THREE.Color(.03, .11, .24) }); await s.arm(p.primary); await s.arm('pistol'); s.onStep = foot => boot(p, foot); crew.push(s); }
   await hands.dress(P.who, [P.gun, 'pistol']); crew[0].ghost(true); Stage.setGates(W.mode.gatesClosed);
 }
@@ -63,19 +71,18 @@ function finish() {
   mode = 'end'; if (document.pointerLockElement) document.exitPointerLock(); Platform.gameplayStop(); const won = M.over === me.team, draw = M.over === 2, pts = points(M, me), before = rank(P.xp); P.xp += pts; P.played++; if (won) P.won++; P.kills += me.kills; P.deaths += me.deaths; P.heads += me.heads; P.best = max(P.best, me.kills); const after = rank(P.xp); if (won) Platform.happytime(); Kit.save(); show('end'); Sound.sting(won);
   $('#e-body').innerHTML = `<div class="res"><h2 class="${won ? 'us' : draw ? '' : 'them'}">${won ? 'You won' : draw ? 'Draw' : 'You lost'}</h2><span><b class="us">${floor(M.score[me.team])}</b> : <b class="them">${floor(M.score[1 - me.team])}</b></span></div>${Hud.table(M, me)}<div class="xp"><b>+${pts}</b><i><em style="width:${(after.i > before.i ? 0 : before.part) * 100}%"></em></i>${after.i > before.i ? `New rank: ${after.name}` : after.name}</div><div class="btns"><button class="go" id="e-again">${icon('rotate-cw')}Play again</button><button class="plain" id="e-menu">${icon('house')}Menu</button></div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => { const x = $('.xp em'); if (x) x.style.width = after.part * 100 + '%'; })); $('#e-again').onclick = () => { Synth.play('ui'); Platform.midgame().then(play); }; $('#e-menu').onclick = () => { Synth.play('ui'); Platform.midgame().then(menu); };
-  // the winners stand at the fountain
+  // the winners stand at the fountain or under the crane
   const W = draw ? 0 : M.over, team = M.people.filter(p => p.team === W); crew.forEach(s => { s.root.visible = false; s.ghost(false); }); team.forEach((p, i) => { const s = crew[p.id], x = (i - (team.length - 1) / 2) * 1.15; s.reset(); s.gun && s.hold(p.primary); s.root.visible = true; s.rim.value.setRGB(0, 0, 0); s.play(draw ? 'RifleIdle' : 'Victory', { whole: true, loop: true }); s.pose = { ...still, x: SPOT.x + x * cos(SPOT.yaw), z: SPOT.z - x * sin(SPOT.yaw), yaw: SPOT.yaw }; }); Stage.setGates([]); menuT = 0;
 }
 function endFrame(dt) { for (const s of crew) if (s.root.visible) { s.shade.value = 1; s.update(dt, s.pose); } menuT += dt; const tall = innerWidth < innerHeight, a = SPOT.yaw + PI + .42 - min(1, menuT / 14) * .4, d = tall ? 7.4 : 5.2, off = tall ? 0 : d * tan(.4) * innerWidth / innerHeight * .5, fx = -sin(a), fz = -cos(a), ox = fz * off, oz = -fx * off; camera.position.set(SPOT.x - fx * d + ox, 1.4, SPOT.z - fz * d + oz); camera.lookAt(v.set(SPOT.x + ox, tall ? -.35 : 1.02, SPOT.z + oz)); Stage.lens(46); }
 
 // ---------------------------------------------------------------- what happened in the match
-const woodAt = p => p.y > .5 || /workshop|House|stall/i.test('') || p.y > .05 && p.y < .4;
 function events() {
   for (const e of M.events) {
     const p = e.id != null ? M.people[e.id] : null, s = p && crew[p.id], mine = p === me;
     switch (e.type) {
       case 'spawn': s.reset(); s.hold(gun(p).k); s.root.visible = true; if (mine) { hands.take(gun(p).k); killer = null; Hud.dead(''); lens = P.fov; look = [0, 0]; K.fire = false; pads.aim = pads.duck = false; paintPads(); } break;
-      case 'round': if (M.rules === 'rounds') Hud.say(`Round ${e.n}`, M.world.small ? 'One against one. The barred gates stay closed.' : 'Stay alive. One life each.', 2.2); else Hud.say(RULES[M.rules].name, M.rules === 'dm' ? `First side to ${M.limit} wins${M.world.small ? '. The barred gates stay closed.' : ''}` : 'Stand at the fountain to score', 2.4); break;
+      case 'round': if (M.rules === 'rounds') Hud.say(`Round ${e.n}`, M.world.small ? 'One against one. The barred gates stay closed.' : 'Stay alive. One life each.', 2.2); else Hud.say(M.rule.name, M.rules === 'dm' ? `First side to ${M.limit} wins${M.world.small ? '. The barred gates stay closed.' : ''}` : `Stand at the ${MAPS[P.map].hold} to score`, 2.4); break;
       case 'go': if (M.rules !== 'rounds' || M.round === 1) Hud.say('Go', '', .8); Sound.cue('tick', .7); break;
       case 'shot': shotFx(e, p, s, mine); break;
       case 'hurt': if (e.by === me.id && !mine) { Hud.hit(e.dead ? 'dead' : e.head ? 'head' : ''); Sound.cue(e.dead ? 'kill' : e.head ? 'head' : 'hit', e.dead ? .75 : .55); } if (mine) { Sound.cue('hurt', .6); shake = min(1, shake + e.dmg / 60); const q = M.people[e.by]; if (q) Hud.from(atan2(-(q.x - me.x), -(q.z - me.z))); } break;
@@ -122,14 +129,14 @@ const ceilHp = p => Math.ceil(max(0, p.hp)), watching = () => !me.alive;
 
 /** a boot lands: called by the soldier's own legs, so what you hear is what the feet do */
 function boot(p, foot, loud = p.crouch || p.input.walk ? .25 : p.sprint ? 1 : p.aim > .5 ? .5 : .75) {
-  if (!M || !p.alive || M.phase === 'over') return; const wood = p.y > 1 || /upstairs|balcony/i.test(M.world.zone(p.x, p.y + .5, p.z)?.name || ''); Sound.stepAt(p.x, p.y, p.z, wood, loud, p === me, p.team === me.team, foot); if (loud > .9 && !wood) Fx.dust(p.x, p.y, p.z, .8);
+  if (!M || !p.alive || M.phase === 'over') return; const W = M.world, under = W.cast(p.x, p.y + .3, p.z, 0, -1, 0, .7), floor = W.ray.box >= -1 && under < .7 ? W.surface(W.ray.box) : 'ground', soft = !/wood|metal/.test(floor); Sound.stepAt(p.x, p.y, p.z, floor, loud, p === me, p.team === me.team, foot); if (loud > .9 && soft) Fx.dust(p.x, p.y, p.z, .8);
 }
 // ---------------------------------------------------------------- each frame of a match
 const RAD = PI / 180; let gateT = 0;
 /** walking up to a closed gate: say why there is no way through */
 function gateHint(dt) {
   if ((gateT -= dt) > 0 || !me.alive || !M.world.mode.gatesClosed.length || M.phase !== 'live') return;
-  for (const g of town.data.gates) if (M.world.mode.gatesClosed.includes(g.name) && abs(me.x - (g.min[0] + g.max[0]) / 2) < 1.7 && me.z > g.min[2] - .3 && me.z < g.max[2] + .3 && me.y < g.max[1] && me.y + 1.8 > g.min[1] && -sin(me.yaw) * Math.sign(g.min[0]) > .5) { Hud.tip(/^window/.test(g.name) ? 'This window is boarded up. A 1v1 is fought between the barred gates.' : 'This gate is closed. A 1v1 is fought between the barred gates.', 2.6); gateT = 6; Sound.cue('empty-click', .35); return; }
+  for (const g of town.data.gates) if (M.world.mode.gatesClosed.includes(g.name) && abs(me.x - (g.min[0] + g.max[0]) / 2) < 1.7 && me.z > g.min[2] - .3 && me.z < g.max[2] + .3 && me.y < g.max[1] && me.y + 1.8 > g.min[1] && -sin(me.yaw) * Math.sign(g.min[0]) > .5) { Hud.tip(/^window/.test(g.name) ? 'This window is boarded up. A small match is fought between the barred gates.' : 'This gate is closed. A small match is fought between the barred gates.', 2.6); gateT = 6; Sound.cue('empty-click', .35); return; }
 }
 /** a small sign while something can be vaulted, until you know it */
 let hopT = 0, hopOn = false;
@@ -221,8 +228,8 @@ let leaving = false; const last = () => { real = performance.now(); };
 Kit.boot({
   saveKey: KEY, save: () => P && JSON.stringify(P), frame,
   async init() {
-    P = Kit.loadSave(KEY, FRESH); if (!SOLDIERS[P.who]) P.who = 'ghost'; if (!PRIMARY.includes(P.gun)) P.gun = 'ar'; if (!SIZES[P.size]) P.size = '3v3'; if (!RULES[P.rules]) P.rules = 'dm'; if (!LEVELS[P.level]) P.level = 'easy'; if (touch) document.body.classList.add('touch');
-    Stage.progress.on = k => { if (!$('#l-bar')) return; $('#l-bar').style.width = k * 100 + '%'; if (k >= 1) $('#l-sub').textContent = 'Building the town'; }; await Promise.all([Stage.init($('#view')), document.fonts.load('800 100px Archivo').catch(() => {})]); await Fx.init().then(Smoke.init); hands = new Hands();
+    P = Kit.loadSave(KEY, FRESH); if (!SOLDIERS[P.who]) P.who = 'ghost'; if (!PRIMARY.includes(P.gun)) P.gun = 'ar'; if (!SIZES[P.size]) P.size = '3v3'; if (!MAPS[P.map]) P.map = 'city'; stand(); if (!RULES[P.rules]) P.rules = 'dm'; if (!LEVELS[P.level]) P.level = 'easy'; if (touch) document.body.classList.add('touch');
+    Stage.progress.on = k => { if (!$('#l-bar')) return; $('#l-bar').style.width = k * 100 + '%'; if (k >= 1) $('#l-sub').textContent = 'Building the map'; }; await Promise.all([Stage.init($('#view'), MAPS[P.map]), document.fonts.load('800 100px Archivo').catch(() => {})]); await Fx.init().then(Smoke.init); hands = new Hands();
     Sound.volume(P.vol); Sound.mute(!P.sound); Sound.songOn(P.music); applyQuality(); input(); goLabel(); Stage.setGates([]); show('menu'); await dressModel(); menu(); menuFrame(.016); Stage.draw(false);
     // the rest arrives while you choose
     ready = Promise.all([Sound.fetchAll(), ...Object.keys(SOLDIERS).map(k => loadSoldier(k)), ...Object.keys(GUNS).map(k => load(`assets/guns/${k}-far.glb`)), load(`assets/arms/${P.who}.glb`), load('assets/arms/anim-gadget.glb'), load('assets/arms/anim-pistol.glb'), load('assets/guns/pistol.glb'), load(`assets/arms/anim-${P.gun}.glb`)]); ready.catch(e => console.error(e));

@@ -1,6 +1,6 @@
 /* Do the bots move like people? node tools/calm.mjs [size] [rules] [level] [matches]. Counts, per living bot and minute: quick reversals of the turn, changes of the way they walk, crouching on and off. */
 import fs from 'node:fs'; import { makeWorld } from '../js/world.js'; import { newMatch, step, wrap } from '../js/sim.js'; import { SIZES, SQUADS, SOLDIERS } from '../js/data.js';
-const town = JSON.parse(fs.readFileSync(new URL('../assets/map/town.json', import.meta.url))), [size = '1v1', rules = 'dm', level = 'easy', n = 8] = process.argv.slice(2), W = makeWorld(town, SIZES[size].map), c = { turn: 0, bigturn: 0, way: 0, fastway: 0, crouch: 0, fastcrouch: 0, aim: 0, jump: 0 }; let time = 0, worst = [];
+const town = JSON.parse(fs.readFileSync(new URL(`../assets/map${process.env.MAP === 'harbor' ? '-harbor' : ''}/town.json`, import.meta.url))), [size = '1v1', rules = 'dm', level = 'easy', n = 8] = process.argv.slice(2), W = makeWorld(town, SIZES[size].map), c = { turn: 0, bigturn: 0, way: 0, fastway: 0, crouch: 0, fastcrouch: 0, aim: 0, jump: 0 }; let time = 0, worst = [];
 for (let m = 0; m < +n; m++) {
   const sq = m & 1 ? ['iron', 'night'] : ['night', 'iron'], M = newMatch(W, { size, rules, level, seed: m * 31 + 7, side: m & 1, players: SIZES[size].teams.map((k, t) => Array.from({ length: k }, (_, i) => { const w = SQUADS[sq[t]].soldiers[(i + m) % 3]; return { who: w, name: w, gun: SOLDIERS[w].gun }; })) }), H = new Map();
   while (M.phase !== 'over' && M.t < 240) {

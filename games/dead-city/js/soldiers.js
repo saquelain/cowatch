@@ -32,7 +32,7 @@ export async function loadSoldier(who) {
   return f;
 }
 /* When the feet touch the ground, as a part of each clip: left down, left up, right down, right up (measured on the skeleton, tools/anim/contacts.py) */
-const GAIT = { Walk: [.267, .808, .75, .367], WalkBack: [.3, .942, .692, .442], WalkLeft: [.225, .708, .717, .35], WalkRight: [.175, .825, .7, .175], Run: [.258, .533, .808, .08], Sprint: [.317, .642, .817, .14], CrouchWalk: [.158, .642, .708, .092], CrouchRight: [.117, .658, .683, .083] };
+const GAIT = { Walk: [.267, .808, .75, .367], WalkBack: [.3, .942, .692, .442], WalkLeft: [.225, .708, .717, .35], WalkRight: [.175, .825, .7, .175], Run: [.258, .533, .808, .08], Sprint: [.317, .642, .817, .14], CrouchWalk: [.158, .715, .708, .25], CrouchRight: [.117, .74, .683, .24] };
 const gait = name => GAIT[name.replace(/^(Rifle|Pistol)/, '')], one = x => x - Math.floor(x);
 /** where in the clip the stride stands: after `foot` came down, `s` of the way to the next foot. Backwards, the lifting becomes the landing. */
 export function strideTime(name, foot, s, dir = 1) { const g = gait(name), o = dir < 0 ? 1 : 0, a = g[foot * 2 + o], b = g[(1 - foot) * 2 + o]; return one(dir < 0 ? a - s * one(a - b) : a + s * one(b - a)); }

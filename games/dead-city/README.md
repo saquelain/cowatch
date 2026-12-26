@@ -24,8 +24,11 @@ Vaulting (`ledge` in `js/world.js`, `vault` in `js/sim.js`): Space in front of a
 free above and behind) carries you over it; everywhere else Space jumps. The bots' paths use the same places. The soldiers' move is
 `assets/soldiers/moves.glb`, made by `tools/anim/vault.py`. `node tools/test/vault.mjs` tries every such place; `vault.js` and `hop.js` show it.
 
+Maps (`MAPS` in `js/data.js`): the old town (`assets/map/`) and the harbour (`assets/map-harbor/`, made by `tools/map-harbor/`). Only the chosen map is
+loaded; `Stage.loadMap()` swaps them. The node tests take `MAP=harbor`, for example `MAP=harbor node tools/balance.mjs 3v3 dm normal 14`.
+
 Steps: a soldier's legs decide when a boot is heard. `GAIT` in `js/soldiers.js` holds the moment each foot lands in every clip, `feet()` calls
-`onStep`, and the camera and your arms swing with the same step. The boots (`assets/sounds/boot*.wav`, `plank*.wav`) are made by `tools/sound/boots.py`.
+`onStep`, and the camera and your arms swing with the same step. The boots (`assets/sounds/boot*.wav`, `plank*.wav`, `deck*.wav`) are made by `tools/sound/boots.py`.
 
 Grenades (`NADES` in `js/data.js`): one frag, one smoke and two flashes per life. A flash follows one rule for everybody, thrower, friend,
 enemy and bot (`dazzle` in `js/sim.js`): on your screen it is plain white for 2 seconds and then fades; off the screen it is weaker

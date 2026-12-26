@@ -37,7 +37,7 @@ function startRound(M) {
 function respawn(M, p) {
   let best = null, d = -1e9; const E = enemies(M, p), A = M.people.filter(q => q.team === p.team && q.alive && q !== p);
   for (const s of M.world.town.respawns) {
-    if (M.world.small && !s.small) continue; let v = min(...E.map(e => hypot(e.x - s.x, (e.y - s.y) * 2, e.z - s.z)), 40) + M.rand() * 5;
+    if (M.world.small && !s.small) continue; let v = min(...E.map(e => hypot(e.x - s.x, (e.y - s.y) * 2, e.z - s.z)), M.world.reach) + M.rand() * 5;
     for (const e of E) if (M.world.sees(e.x, e.y + e.eye, e.z, s.x, s.y + 1.4, s.z)) v -= 22;
     for (const a of A) { const q = hypot(a.x - s.x, a.z - s.z); if (q < 1.2) v -= 60; else if (q < 14) v += 3; }
     if (v > d) { d = v; best = s; }

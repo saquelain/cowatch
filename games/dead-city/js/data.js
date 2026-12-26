@@ -39,18 +39,24 @@ export const SOLDIERS = {
   zero: { name: 'Zero', squad: 'iron', gun: 'ar', role: 'One arm is a machine' },
 };
 
+/* dir: folder in assets; hold: what the third rule is about; spot: where the soldier stands in the menu; ground: light that comes back from the floor */
+export const MAPS = {
+  city: { name: 'Old town', dir: 'assets/map/', hold: 'fountain', spot: { x: -.2, z: 7, yaw: 3.3 }, ground: [.78, .57, .36], size: 14.1e6, text: 'Desert town, short streets.' },
+  harbor: { name: 'Harbour', dir: 'assets/map-harbor/', hold: 'crane', spot: { x: 0, z: -11, yaw: 1 }, ground: [.5, .5, .49], size: 14.1e6, text: 'Ship, containers and warehouse. A bigger map.' },
+};
+
 /* tough (in RULES): how much extra health the smaller side gets */
 /* team sizes [you and yours, the others]; map: which gates and starting points of the town are used */
 export const SIZES = {
-  '1v1': { teams: [1, 1], map: '1v1', text: 'Duel. The gates are barred, so the town is smaller.' },
+  '1v1': { teams: [1, 1], map: '1v1', text: 'Duel. The gates are barred, so the map is smaller.' },
   '2v2': { teams: [2, 2], map: '2v2', text: 'You and one partner.' },
-  '3v3': { teams: [3, 3], map: '3v3', text: 'Full squads. The whole town.' },
+  '3v3': { teams: [3, 3], map: '3v3', text: 'Full squads. The whole map.' },
   '2v3': { teams: [2, 3], map: '2v3', text: 'You are one fewer. Your side is tougher.' },
 };
 export const RULES = {
   dm: { name: 'Deathmatch', text: 'Respawn and keep fighting. First side to the target wins.', limit: { '1v1': 10, '2v2': 20, '3v3': 30, '2v3': 25 }, time: 300, respawn: 3, tough: .8 },
   rounds: { name: 'Rounds', text: 'One life each. First side to win 5 rounds.', limit: { '1v1': 5, '2v2': 5, '3v3': 5, '2v3': 5 }, time: 90, respawn: 0, tough: 1.9 },
-  hold: { name: 'Hold the fountain', text: 'Stand at the fountain to score. First side to 100.', limit: { '1v1': 60, '2v2': 100, '3v3': 100, '2v3': 100 }, time: 360, respawn: 3, tough: 2.2 },
+  hold: { name: 'Hold the $', text: 'Stand at the $ to score. First side to 100.', limit: { '1v1': 60, '2v2': 100, '3v3': 100, '2v3': 100 }, time: 360, respawn: 3, tough: 2.2 },
 };
 
 /* react: seconds until a bot shoots at someone it sees; err: how far off it aims at first; settle: how fast that shrinks;
@@ -63,3 +69,5 @@ export const LEVELS = {
 
 export const RANKS = [[0, 'Recruit'], [400, 'Private'], [1200, 'Corporal'], [2600, 'Sergeant'], [4800, 'Lieutenant'], [8000, 'Captain'], [12500, 'Major'], [19000, 'Colonel'], [28000, 'Commander'], [40000, 'Legend']];
 export const rank = xp => { let i = 0; while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++; const a = RANKS[i][0], b = RANKS[i + 1]?.[0]; return { i, name: RANKS[i][1], next: RANKS[i + 1]?.[1], part: b ? (xp - a) / (b - a) : 1, left: b ? b - xp : 0 }; };
+/** name and text of a rule on this map */
+export const ruleText = (rule, map) => ({ name: RULES[rule].name.replace('$', MAPS[map].hold), text: RULES[rule].text.replace('$', MAPS[map].hold) });

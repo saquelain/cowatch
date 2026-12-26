@@ -45,5 +45,5 @@ export function update(M, bright) {
     }
   }
   const L = list.slice(0, n).sort((a, b) => b.d - a.d); L.forEach((o, i) => { aPos.setXYZW(i, o.x, o.y, o.z, o.s); aTone.setXYZW(i, o.r, o.q, o.c, o.a); }); mesh.geometry.instanceCount = n; mesh.visible = n > 0; if (n) aPos.needsUpdate = aTone.needsUpdate = true;
-  const F = scene.fog; fog ||= { near: F.near, far: F.far, color: F.color.clone() }; const e = inside * inside * (3 - 2 * inside); F.near = fog.near + (.1 - fog.near) * e; F.far = fog.far * (1 - e) ** 3 + 3.4 * (1 - (1 - e) ** 3); F.color.copy(fog.color).lerp(grey.setRGB(tint * shadeHere, tint * .97 * shadeHere, tint * .93 * shadeHere), min(1, e * 2)); haze.visible = e > .01; haze.material.uniforms.a.value = min(1, e * 1.4); haze.material.uniforms.col.value.copy(F.color); return inside;
+  const F = scene.fog; if (fog?.of !== F) fog = { of: F, near: F.near, far: F.far, color: F.color.clone() }; const e = inside * inside * (3 - 2 * inside); F.near = fog.near + (.1 - fog.near) * e; F.far = fog.far * (1 - e) ** 3 + 3.4 * (1 - (1 - e) ** 3); F.color.copy(fog.color).lerp(grey.setRGB(tint * shadeHere, tint * .97 * shadeHere, tint * .93 * shadeHere), min(1, e * 2)); haze.visible = e > .01; haze.material.uniforms.a.value = min(1, e * 1.4); haze.material.uniforms.col.value.copy(F.color); return inside;
 }

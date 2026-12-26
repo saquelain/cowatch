@@ -1,0 +1,6 @@
+<!DOCTYPE html><body style="margin:0;background:#000"><canvas id="c" style="display:block;width:100vw;height:100vh"></canvas><script type="module">
+import * as S from './js/stage.js';
+await S.init(document.getElementById('c')); S.lens(75); S.moving.castShadow=true; S.moving.shadow.autoUpdate=false; S.setGates([]);
+window.S=S; window.shot=(x,y,z,yaw,pitch=0,f=75)=>{S.camera.position.set(x,y,z);S.camera.rotation.set(pitch*Math.PI/180,yaw*Math.PI/180,0,'YXZ');S.lens(f);S.draw(false);return [S.renderer.info.render.calls,S.renderer.info.render.triangles]};
+window.ready=1;
+</script></body>

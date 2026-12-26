@@ -1,8 +1,9 @@
 /* The town as numbers: boxes that stop people and bullets, lines of sight, and the walking grid. No graphics in here. */
-const CELL = 2, X0 = -32, Z0 = -22, NX = 32, NZ = 22, HX = X0 + NX * CELL, HZ = Z0 + NZ * CELL;
+const CELL = 2;
 const clampi = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
 
 export function makeWorld(town, mode) {
+  const X0 = Math.floor((town.bounds.min[0] - 3) / CELL) * CELL, Z0 = Math.floor((town.bounds.min[2] - 3) / CELL) * CELL, NX = Math.ceil((town.bounds.max[0] + 3 - X0) / CELL), NZ = Math.ceil((town.bounds.max[2] + 3 - Z0) / CELL), HX = X0 + NX * CELL, HZ = Z0 + NZ * CELL;
   const M = town.modes[mode], closed = new Set(M.gatesClosed), list = town.colliders.concat(town.gates.filter(g => closed.has(g.name)), M.clips || []);
   const n = list.length, B = new Float32Array(n * 6), shot = new Uint8Array(n), grid = Array.from({ length: NX * NZ }, () => []), stamp = new Uint32Array(n); let tick = 0;
   list.forEach((c, i) => {
@@ -109,5 +110,5 @@ export function makeWorld(town, mode) {
   }
   const zone = (x, y, z) => town.zones.find(q => x >= q.min[0] && x <= q.max[0] && y >= q.min[1] - .3 && y <= q.max[1] && z >= q.min[2] && z <= q.max[2]) || null;
   const cover = town.cover.filter(c => { const k = near(c.x, c.y, c.z); return k >= 0 && Math.hypot(P[k * 3] - c.x, P[k * 3 + 2] - c.z) < 1; }), spots = []; for (let i = 0; i < count; i++) if (reach[i]) spots.push(i);
-  return { town, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
+  return { town, reach: town.bounds.max[0] * 1.38, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
 }
