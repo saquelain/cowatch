@@ -81,11 +81,12 @@ export function think(M, p, dt) {
     if (!B.way && B.mode !== 'cover' && B.mode !== 'run') plan(M, p, B, fresh);
     if (B.way) {
       while (B.wi < B.way.length - 1 && hypot(B.way[B.wi][0] - p.x, B.way[B.wi][2] - p.z) < .45) B.wi++;
-      let k = B.wi; if ((B.cutT = (B.cutT || 0) - dt) <= 0) { B.cutT = .12; for (let j = min(B.way.length - 1, B.wi + 8); j > B.wi; j--) if (W.straight(p.x, p.y, p.z, ...B.way[j])) { k = j; break; } B.wi = k; }
-      const n = B.way[B.wi], dx = n[0] - p.x, dz = n[2] - p.z, d = hypot(dx, dz);
+      let k = B.wi; if (B.way[k][3] == null && (B.cutT = (B.cutT || 0) - dt) <= 0) { B.cutT = .12; let e = k + 1; while (e < B.way.length && e < B.wi + 9 && B.way[e][3] == null) e++; for (let j = e - 1; j > B.wi; j--) if (W.straight(p.x, p.y, p.z, ...B.way[j])) { k = j; break; } B.wi = k; }
+      const n = B.way[B.wi], dx = n[0] - p.x, dz = n[2] - p.z, d = hypot(dx, dz), over = n[3] != null && d < 2.6;
       if (B.wi >= B.way.length - 1 && d < .5) { B.way = null; if (B.mode === 'go') { B.pause = M.t + M.rand() * (M.rules === 'hold' ? 4 : 1); } }
       else if (!(B.pause > M.t && !fresh)) {
         const dir = atan2(-dx, -dz), a = wrap(dir - p.yaw), slow = min(1, d * 3 + .3); I.f = cos(a) * slow; I.s = -sin(a) * slow;
+        if (over) { look = [n[3], 0]; B.gaze = 0; if (abs(wrap(n[3] - p.yaw)) < .3 && !p.act) I.jump = true; }
         const m = B.way[min(B.way.length - 1, B.wi + 5)]; if (!look) look = [atan2(-(m[0] - p.x), -(m[2] - p.z)) + sin(M.t * .9 + B.scan) * .28, atan2((m[1] - p.y) * .8, max(2, hypot(m[0] - p.x, m[2] - p.z)))];
         I.sprint = !T && abs(a) < .6 && d > .8 && !I.aim && (!fresh || hypot(fresh.x - p.x, fresh.z - p.z) > 14 || B.mode === 'cover' || B.mode === 'run');
         // near a corner where someone was heard: slower and ready
@@ -95,7 +96,7 @@ export function think(M, p, dt) {
     B.goalT += dt; if (B.goalT > 14) { B.way = null; B.goalT = 0; }
   }
   // stuck? jump, then look for another way
-  if (abs(I.f) + abs(I.s) > .4) { B.stuck += dt; if (B.stuck > .45) { const m = hypot(p.x - B.lx, p.z - B.lz); if (m < .3 && live) { B.jam = (B.jam || 0) + 1; if (B.jam % 2 === 1) I.jump = true; else { B.way = null; p.bot.taste++; B.side = -B.side; } } else B.jam = 0; B.stuck = 0; B.lx = p.x; B.lz = p.z; } } else { B.stuck = 0; B.lx = p.x; B.lz = p.z; }
+  if (abs(I.f) + abs(I.s) > .4) { B.stuck += dt; if (p.vault) B.stuck = 0; if (B.stuck > .45) { const m = hypot(p.x - B.lx, p.z - B.lz); if (m < .3 && live) { B.jam = (B.jam || 0) + 1; if (B.jam % 2 === 1) I.jump = true; else { B.way = null; p.bot.taste++; B.side = -B.side; } } else B.jam = 0; B.stuck = 0; B.lx = p.x; B.lz = p.z; } } else { B.stuck = 0; B.lx = p.x; B.lz = p.z; }
 
   // ---- turning: quick at first, then careful ----------------------------------------------------
   if (look && !T && abs(wrap(look[0] - B.ty)) > .6) { if (M.t < (B.gaze || 0)) look = null; else B.gaze = M.t + .7; }   // no quick looking to and fro

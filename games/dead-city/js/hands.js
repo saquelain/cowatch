@@ -3,6 +3,7 @@ import { THREE, load, hands as scene, handCam, camera, light } from './stage.js'
 import { clone } from '../../shared/3d/vendor/utils/SkeletonUtils.js';
 import { GUNS, NADES } from './data.js';
 import { cue } from './sound.js';
+import { reach } from './soldiers.js';
 const { abs, cos, exp, hypot, max, min, PI, sin } = Math, v = new THREE.Vector3();
 /* sounds inside the reloads and shots: seconds from the start of the gun's own clip */
 const CUES = {
@@ -12,19 +13,22 @@ const CUES = {
   sniper: { Reload: [[.08, 'magazine-out'], [.96, 'magazine-in']], ReloadEmpty: [[.08, 'magazine-out'], [.96, 'magazine-in'], [1.21, 'bolt-forward'], [1.44, 'bolt-down']], Fire: [[.33, 'bolt-up'], [.46, 'bolt-back'], [.74, 'bolt-forward'], [.98, 'bolt-down']], FireLast: [[.33, 'bolt-up'], [.46, 'bolt-back']] },
   shotgun: { Fire: [[.18, 'pump-back'], [.42, 'pump-forward']], FireLast: [[.18, 'pump-back']], LoadShell: [[.44, 'shell-in']], LoadShellOpen: [[.44, 'shell-in']], PumpClose: [[.04, 'pump-forward']] },
 };
+const soft = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, FLAT = new THREE.Quaternion(.7179, .0855, -.0918, .6848), UP = new THREE.Vector3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
 const LOOPS = ['Idle', 'Aim', 'Walk', 'AimWalk', 'Run', 'Sprint', 'IdleEmpty', 'AimEmpty'];
 
 export class Hands {
   constructor() { this.rig = new THREE.Group(); scene.add(this.rig); this.sets = {}; this.one = null; this.ow = 0; this.sway = [0, 0]; this.bob = 0; this.kick = 0; this.timers = []; this.shade = { value: 1 }; this.lit = 1; this.drop = 0; this.roll = 0; }
   /** arms of one soldier with the given guns */
   async dress(who, guns) {
-    const [file, gad, ...anims] = await Promise.all([load(`assets/arms/${who}.glb`), load('assets/arms/anim-gadget.glb'), ...guns.map(k => load(`assets/arms/anim-${k}.glb`))]), files = await Promise.all(guns.map(k => load(`assets/guns/${k}.glb`))), cans = await Promise.all(Object.keys(NADES).map(k => load(`assets/guns/${k}.glb`)));
+    const [file, gad, moves, ...anims] = await Promise.all([load(`assets/arms/${who}.glb`), load('assets/arms/anim-gadget.glb'), load('assets/soldiers/moves.glb'), ...guns.map(k => load(`assets/arms/anim-${k}.glb`))]), files = await Promise.all(guns.map(k => load(`assets/guns/${k}.glb`))), cans = await Promise.all(Object.keys(NADES).map(k => load(`assets/guns/${k}.glb`)));
     if (this.arms) { this.rig.remove(this.arms); this.mixer.stopAllAction(); for (const k in this.sets) this.sets[k].gm.stopAllAction(); }
     this.arms = clone(file.scene); this.arms.rotation.y = PI; this.rig.add(this.arms); this.mixer = new THREE.AnimationMixer(this.arms); this.slot = this.arms.getObjectByName('WeaponR'); this.sets = {}; this.one = null; this.gun = null;
     guns.forEach((k, i) => {
       const model = clone(files[i].scene), gm = new THREE.AnimationMixer(model), S = this.sets[k] = { k, model, gm, clips: {}, acts: {}, gun: Object.fromEntries(files[i].animations.map(c => [c.name, c])), muzzle: model.getObjectByName('Muzzle') }; for (const c of anims[i].animations) S.clips[c.name] = c; model.visible = false; this.slot.add(model);
     });
-    this.throw = gad.animations.find(c => c.name === 'Throw'); this.cans = {}; Object.keys(NADES).forEach((k, i) => { const c = this.cans[k] = clone(cans[i].scene); c.visible = false; this.slot.add(c); }); this.can = this.cans.flash;
+    this.throw = gad.animations.find(c => c.name === 'Throw'); const bone = n => this.arms.getObjectByName('mixamorig' + n); this.arm = { la: bone('LeftArm'), lf: bone('LeftForeArm'), lh: bone('LeftHand') }; this.planted = [];
+    for (const t of moves.animations[0].tracks) if (/LeftHand\w+\.quaternion/.test(t.name)) { const v = t.createInterpolant().evaluate(moves.animations[0].duration * .4), b = this.arms.getObjectByName(t.name.split('.')[0]); if (b) this.planted.push([b, new THREE.Quaternion(v[0], v[1], v[2], v[3]).normalize(), b.quaternion.clone()]); }
+    this.still = [...Object.values(this.arm), ...this.planted.map(p => p[0])].map(b => [b, b.quaternion.clone()]); this.cans = {}; Object.keys(NADES).forEach((k, i) => { const c = this.cans[k] = clone(cans[i].scene); c.visible = false; this.slot.add(c); }); this.can = this.cans.flash;
     this.rig.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = 1; o.material.onBeforeCompile = s => { s.uniforms.uShade = this.shade; s.fragmentShader = 'uniform float uShade;\n' + s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\n irradiance *= uShade; iblIrradiance *= uShade;\n#endif\n#if defined( RE_IndirectSpecular )\n radiance *= uShade;\n#endif'); }; o.material.customProgramCacheKey = () => 'hands'; } } });
   }
   act(S, name) { const c = S.clips[name]; if (!c) return null; let a = S.acts[name]; if (!a) { a = S.acts[name] = this.mixer.clipAction(c); a.play(); a.weight = 0; } return a; }
@@ -51,13 +55,20 @@ export class Hands {
     const free = (1 - a) * (1 - this.sp); T.Sprint = this.sp * (1 - a); T.Run = free * run * .55; T.Walk = free * (mv - run * .55 > 0 ? min(mv, 1) - run * .55 : 0); T[empty ? 'IdleEmpty' : 'Idle'] = max(0, free - T.Run - T.Walk); T.AimWalk = a * mv * .75; T[empty ? 'AimEmpty' : 'Aim'] = a - T.AimWalk;
     for (const n of LOOPS) { if (!S.clips[n]) continue; const g = T[n] || 0; if (!g && !S.acts[n]) continue; const x = this.act(S, n); x.weight = g * w; if (n === 'Walk' || n === 'AimWalk') x.timeScale = min(1.6, max(.6, v0 / 2.6)); }
     if (this.one) { const [x, y] = this.one.acts; if (y) { x.weight = this.ow * (1 - a); y.weight = this.ow * a; } else if (x) x.weight = this.ow; }
-    this.mixer.update(dt); S.gm.update(dt);
+    for (const [b, k] of this.still) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.still) k.copy(b.quaternion); S.gm.update(dt);
+    const J = p.vault, u = J ? J.u : 0, away = J ? soft(0, .22, u) * (1 - soft(.62, 1, u)) : 0;
     // weight of the gun: it lags behind the view, tips when you step sideways, jumps with a shot
     const k = 1 - exp(-dt * 11), hip = 1 - a * .82; this.sway[0] += (max(-.06, min(.06, -look[0] * .5)) - this.sway[0]) * k; this.sway[1] += (max(-.05, min(.05, look[1] * .5)) - this.sway[1]) * k;
     const side = (p.vx * cos(p.yaw) - p.vz * sin(p.yaw)) / 5; this.roll += (side * .035 - this.roll) * (1 - exp(-dt * 8)); this.kick *= exp(-dt * 13); this.fall = (this.fall || 0) + ((p.ground ? 0 : max(-.05, min(.05, p.vy * .008))) - (this.fall || 0)) * (1 - exp(-dt * 9)); this.duck = (this.duck || 0) + ((p.crouch && a < .5 ? 1 : 0) - (this.duck || 0)) * (1 - exp(-dt * 9)); this.land = (this.land || 0) * exp(-dt * 9);
-    const R = this.rig; R.quaternion.copy(camera.quaternion); v.set(this.sway[0] * hip * .55 + this.duck * -.012, -this.fall * hip - this.land * .05 + this.sway[1] * hip * .4 - this.duck * .008, this.kick * (.021 - a * .009) + .0).applyQuaternion(camera.quaternion); R.position.copy(v);
-    R.rotateY(this.sway[0] * hip * 1.1); R.rotateX(this.sway[1] * hip + this.kick * (.02 - a * .015)); R.rotateZ(-this.roll * hip - this.duck * .07 * (1 - a));
-    this.flashT = max(0, (this.flashT || 0) - dt); light.handSun.intensity = light.data.sun.intensity * .95 * this.lit + (this.flashT > 0 ? 2.5 : 0);
+    const R = this.rig; R.quaternion.copy(camera.quaternion); v.set(this.sway[0] * hip * .55 + this.duck * -.012, -this.fall * hip - this.land * .05 + this.sway[1] * hip * .4 - this.duck * .008, this.kick * (.021 - a * .009) + .0); v.x += away * .05; v.y -= away * .085; v.applyQuaternion(camera.quaternion); R.position.copy(v);
+    R.rotateY(this.sway[0] * hip * 1.1); R.rotateX(this.sway[1] * hip + this.kick * (.02 - a * .015)); R.rotateZ(-this.roll * hip - this.duck * .07 * (1 - a) - away * .42); if (away) R.rotateX(away * .12);
+    this.flashT = max(0, (this.flashT || 0) - dt); light.handSun.intensity = light.data.sun.intensity * .95 * this.lit + (this.flashT > 0 ? 2.5 : 0); this.plant(p);
+  }
+  /** over a ledge: the left hand lies on it while the body goes past */
+  plant(p) {
+    const J = p.vault; if (!J || !this.arm.lh) return; const u = J.u, w = soft(.02, .2, u) * (1 - soft(.54, .78, u)); if (w < .02) return; const f = Math.tan(handCam.fov * PI / 360) / Math.tan(camera.fov * PI / 360);
+    v.set(J.hand[0] - J.nx * .05, J.hand[1] + .07, J.hand[2] - J.nz * .05).sub(camera.position).applyQuaternion(qa.copy(camera.quaternion).invert()); v.x *= f; v.y *= f; v.z = min(v.z, .06); v.applyQuaternion(camera.quaternion); this.rig.updateMatrixWorld(true);
+    reach(this.arm, v.clone(), w); const lh = this.arm.lh; qb.setFromAxisAngle(UP, J.yaw + PI).multiply(FLAT); lh.getWorldQuaternion(qa).slerp(qb, w); lh.parent.getWorldQuaternion(qb); lh.quaternion.copy(qb.invert().multiply(qa)); for (const [b, q] of this.planted) b.quaternion.slerp(q, w);
   }
   /** where the muzzle is in the world, seen through the main camera */
   muzzle(out) { const m = this.gun?.muzzle; if (!m) return out.copy(camera.position); this.rig.updateMatrixWorld(true); m.getWorldPosition(out).applyQuaternion(v0q.copy(camera.quaternion).invert()); const k = Math.tan(camera.fov * PI / 360) / Math.tan(handCam.fov * PI / 360); out.x *= k; out.y *= k; return out.applyQuaternion(camera.quaternion).add(camera.position); }

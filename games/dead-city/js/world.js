@@ -3,7 +3,7 @@ const CELL = 2, X0 = -32, Z0 = -22, NX = 32, NZ = 22, HX = X0 + NX * CELL, HZ = 
 const clampi = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
 
 export function makeWorld(town, mode) {
-  const M = town.modes[mode], closed = new Set(M.gatesClosed), list = town.colliders.concat(town.gates.filter(g => closed.has(g.name)));
+  const M = town.modes[mode], closed = new Set(M.gatesClosed), list = town.colliders.concat(town.gates.filter(g => closed.has(g.name)), M.clips || []);
   const n = list.length, B = new Float32Array(n * 6), shot = new Uint8Array(n), grid = Array.from({ length: NX * NZ }, () => []), stamp = new Uint32Array(n); let tick = 0;
   list.forEach((c, i) => {
     B.set(c.min, i * 6); B.set(c.max, i * 6 + 3); shot[i] = c.kind === 'solid' || c.kind === 'gate' ? 1 : 0;
@@ -61,6 +61,31 @@ export function makeWorld(town, mode) {
   let any = false;
   { const s = M.spawns.A[0], q = [near(s.x, s.y, s.z)]; reach[q[0]] = 1; while (q.length) { const i = q.pop(); for (let k = 0; k < adj[i].length; k += 2) if (!reach[adj[i][k]]) { reach[adj[i][k]] = 1; q.push(adj[i][k]); } } any = true; }
 
+  // ---- vaulting: window sills, railings, low walls ------------------------------------------------
+  /** What is in front of someone at x, y, z looking along yaw, if it can be vaulted: how high, where the hand goes, where the feet land. */
+  function ledge(x, y, z, yaw) {
+    const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let c = -1, s = .3; for (; s < 1.06; s += .05) if ((c = block(x + dx * s, y + .42, z + dz * s, .03, .9)) >= 0) break; if (c < 0) return null;
+    const b = list[c], t = b.max[1], h = t - y; if (h < .42 || h > 1.4 || b.kind === 'gate' || b.kind === 'clip') return null;
+    // straight across, not at a slant: over the side that was met first
+    const px = x + dx * (s - .05), pz = z + dz * (s - .05), ox = px + .03 <= b.min[0] || px - .03 >= b.max[0], oz = pz + .03 <= b.min[2] || pz - .03 >= b.max[2], alongX = ox && oz ? Math.abs(dx) > Math.abs(dz) : ox, d = alongX ? dx : dz; if (Math.abs(d) < .6) return null;
+    const nx = alongX ? Math.sign(d) : 0, nz = alongX ? 0 : Math.sign(d), face = Math.max(0, alongX ? (nx > 0 ? b.min[0] - x : x - b.max[0]) : (nz > 0 ? b.min[2] - z : z - b.max[2]));
+    for (const side of [0, .1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5]) { // a narrow window: shift to its middle
+      const sx = x + Math.abs(nz) * side, sz = z + Math.abs(nx) * side; let thick = 0, ok = true;
+      for (let k = face - .28; ok && k < face + 1.3; k += .05) {
+        const qx = sx + nx * k, qz = sz + nz * k; if (block(qx, t + .01, qz, .23, 1.12) >= 0) { ok = false; break; }
+        if (k > face + .05 && !thick && block(qx, t - .3, qz, .03, .28) < 0) thick = k - face; if (k < face + .4 || !thick || block(qx, t - .42, qz, r, 1.2) >= 0) continue;
+        let q = t - .42, under; while (q > 0 && (under = block(qx, q - .05, qz, r, 1.2)) < 0) q -= .05; q = q <= .001 ? 0 : Math.max(0, under >= 0 ? top(under) : 0); if (block(qx, q, qz, r, 1.2) >= 0) { ok = false; break; }
+        const end = Math.max(q, t - 1); if (block(qx, end, qz, r, 1.2) >= 0) { ok = false; break; }
+        let n = -1, e = .8 ** 2; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const m of at.get(key(qx + i * S, qz + j * S)) || []) { const g = (P[m * 3] - qx) ** 2 + (P[m * 3 + 2] - qz) ** 2; if (Math.abs(P[m * 3 + 1] - q) < .45 && g < e) { e = g; n = m; } }
+        if (n < 0 || !reach[n]) return n < 0 && !closed.size ? null : { shut: true };
+        return { x: qx, y: end, z: qz, floor: q, node: n, top: t, h, nx, nz, face, thick, len: k, hand: [sx + nx * (face + Math.min(.26, thick * .7)) + nz * .3, t, sz + nz * (face + Math.min(.26, thick * .7)) - nx * .3], surface: b.surface };
+      }
+    }
+    return null;
+  }
+  const leaps = new Map();
+  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2); if (l && !l.shut && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
+
   const G = new Float32Array(count), from = new Int32Array(count), seen = new Uint32Array(count), hf = [], hi = []; let turn = 0;
   const push = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k) { const p = k - 1 >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hi[k] = hi[p]; k = p; } hf[k] = f; hi[k] = i; };
   const pop = () => { const r = hi[0], f = hf.pop(), i = hi.pop(), n = hf.length; if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && hf[c + 1] < hf[c]) c++; if (f <= hf[c]) break; hf[k] = hf[c]; hi[k] = hi[c]; k = c; } hf[k] = f; hi[k] = i; } return r; };
@@ -74,7 +99,7 @@ export function makeWorld(town, mode) {
       const i = pop(); if (i === t) { found = true; break; } const a = adj[i], g = G[i], c = w(i);
       for (let k = 0; k < a.length; k += 2) { const j = a[k], e = g + a[k + 1] * c; if (seen[j] !== turn || e < G[j] - 1e-5) { seen[j] = turn; G[j] = e; from[j] = i; push(e + H(j), j); } }
     }
-    if (!found) return null; const out = []; for (let i = t; i >= 0; i = from[i]) out.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); return out.reverse();
+    if (!found) return null; const out = []; for (let i = t; i >= 0; i = from[i]) out.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], leaps.get(from[i] * count + i)]); return out.reverse();
   }
   /** Can you walk straight from a to b without leaving the grid? */
   function straight(ax, ay, az, bx, by, bz) {
@@ -84,5 +109,5 @@ export function makeWorld(town, mode) {
   }
   const zone = (x, y, z) => town.zones.find(q => x >= q.min[0] && x <= q.max[0] && y >= q.min[1] - .3 && y <= q.max[1] && z >= q.min[2] && z <= q.max[2]) || null;
   const cover = town.cover.filter(c => { const k = near(c.x, c.y, c.z); return k >= 0 && Math.hypot(P[k * 3] - c.x, P[k * 3 + 2] - c.z) < 1; }), spots = []; for (let i = 0; i < count; i++) if (reach[i]) spots.push(i);
-  return { town, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
+  return { town, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
 }

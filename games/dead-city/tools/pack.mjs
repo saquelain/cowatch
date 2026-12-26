@@ -1,5 +1,5 @@
 /* Makes the small game files from the full model packs.
- *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|guns|arms|small|nades|all]
+ *   node tools/pack.mjs <folder with the unpacked packs> <folder with node_modules> [soldiers|moves|guns|arms|small|nades|all]
  * Needs @gltf-transform/core, extensions, functions, meshoptimizer and sharp. */
 import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; import { createRequire } from 'module';
 const [, , IN, MODS, WHAT = 'all'] = process.argv, mod = p => import(pathToFileURL(path.join(MODS, 'node_modules', p)).href), OUT = path.join(path.dirname(new URL(import.meta.url).pathname), '../assets');
@@ -29,6 +29,7 @@ if (on('soldiers')) for (const n of ['ghost', 'spectre', 'wraith', 'vex', 'brick
   const d = await io.read(find(['ghost', 'spectre', 'wraith'].includes(n) ? n + '-light.glb' : n + '.glb'));
   await pictures(d, t => /orm/.test(t) ? 512 : 1024, 78); await out(d, `soldiers/${n}.glb`);
 }
+if (on('soldiers') || on('moves')) await out(await io.read(find('moves.glb')), 'soldiers/moves.glb'); // window vault, made by tools/anim/vault.py
 if (on('arms')) {
   for (const n of ['ghost', 'spectre', 'wraith', 'vex', 'brick', 'zero']) { const d = await io.read(find(`arms-${n}.glb`)); await pictures(d, 512, 84); await out(d, `arms/${n}.glb`); }
   for (const n of ['ar', 'smg', 'sniper', 'shotgun', 'pistol', 'gadget']) await out(await io.read(find(`anim-${n}.glb`)), `arms/anim-${n}.glb`);
