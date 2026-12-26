@@ -81,7 +81,7 @@ function events() {
   for (const e of M.events) {
     const p = e.id != null ? M.people[e.id] : null, s = p && crew[p.id], mine = p === me;
     switch (e.type) {
-      case 'spawn': s.reset(); s.hold(gun(p).k); s.root.visible = true; if (mine) { hands.take(gun(p).k); killer = null; Hud.dead(''); lens = P.fov; look = [0, 0]; K.fire = false; pads.aim = pads.duck = false; paintPads(); } break;
+      case 'spawn': s.reset(); s.hold(gun(p).k); s.root.visible = true; if (mine) { hands.take(gun(p).k); killer = null; Hud.dead(''); lens = P.fov; look = [0, 0]; K.fire = K.aim = K.duck = false; pads.aim = pads.duck = false; paintPads(); } break;
       case 'round': if (M.rules === 'rounds') Hud.say(`Round ${e.n}`, M.world.small ? 'One against one. The barred gates stay closed.' : 'Stay alive. One life each.', 2.2); else Hud.say(M.rule.name, M.rules === 'dm' ? `First side to ${M.limit} wins${M.world.small ? '. The barred gates stay closed.' : ''}` : `Stand at the ${MAPS[P.map].hold} to score`, 2.4); break;
       case 'go': if (M.rules !== 'rounds' || M.round === 1) Hud.say('Go', '', .8); Sound.cue('tick', .7); break;
       case 'shot': shotFx(e, p, s, mine); break;

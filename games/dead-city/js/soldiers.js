@@ -88,7 +88,7 @@ export class Soldier {
       if (O) this.blend(this.up, 1, O.name, dt, O.fade, false); else { const u = this.blend(this.up, 1, up, dt, fd, !once || up !== low, once && up === low && this.upNow !== up ? 0 : -1); if (up === low) { u.timeScale = a.timeScale; if (!once) u.time = a.time; } else u.timeScale = 1; if (over) { a.time = u.time = over.u * this.clips[low].duration; a.timeScale = u.timeScale = 0; } } this.upNow = O ? O.name : up;
       this.pitch += (p.pitch - this.pitch) * (1 - exp(-dt * 18));
     }
-    this.legs += (max(-1.35, min(1.35, side)) - this.legs) * (1 - exp(-dt * 8)); root.rotation.y = p.yaw + PI + (over ? atan2(sin(over.yaw - p.yaw), cos(over.yaw - p.yaw)) * turned : 0); for (const [b, k] of this.clean) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.clean) k.copy(b.quaternion); this.feet(); root.updateMatrixWorld(true); const B = this.b;
+    this.legs += max(-dt * 11, min(dt * 11, (max(-1.35, min(1.35, side)) - this.legs) * (1 - exp(-dt * 8)))); root.rotation.y = p.yaw + PI + (over ? atan2(sin(over.yaw - p.yaw), cos(over.yaw - p.yaw)) * turned : 0); for (const [b, k] of this.clean) b.quaternion.copy(k); this.mixer.update(dt); for (const [b, k] of this.clean) k.copy(b.quaternion); this.feet(); root.updateMatrixWorld(true); const B = this.b;
     // after the clip: legs towards the way, chest towards the target
     // The clips for walking sideways turn the hips far round and the spine back again. Legs and upper body play different clips,
     // so the chest takes its direction from the clip of the upper body alone and the spine makes up the difference.

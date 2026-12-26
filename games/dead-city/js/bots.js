@@ -9,7 +9,7 @@ const pick = (M, a) => a[M.rand() * a.length | 0];
 export function think(M, p, dt) {
   const white = glare(p), B = p.bot, W = M.world, L = p.level, I = p.input, G = gun(p), g = GUNS[G.k], ey = p.y + p.eye, live = M.phase === 'live';
   if (!B.ready) { Object.assign(B, { ready: true, know: new Map(), tick: M.rand() * .1, way: null, wi: 0, err: [0, 0], errT: 0, on: 0, burst: 0, rest: 0, side: 0, sideT: 0, mode: 'go', until: 0, goalT: 0, stuck: 0, lx: p.x, lz: p.z, duck: false, scan: M.rand() * 9, ty: p.yaw, tp: 0, seen: null }); }
-  I.f = I.s = 0; I.fire = I.aim = I.sprint = false; I.crouch = false; I.jump = false;
+  B.foot = null; I.f = I.s = 0; I.fire = I.aim = I.sprint = false; I.crouch = false; I.jump = false;
 
   // ---- eyes and ears, ten times a second --------------------------------------------------------
   if ((B.tick -= dt) <= 0) {
@@ -47,6 +47,7 @@ export function think(M, p, dt) {
     }
     // step sideways, come closer, back off
     if ((B.sideT -= dt) <= 0) { B.sideT = .7 + M.rand() * 1.1; B.side = g.scope && dist > 12 ? 0 : pick(M, B.side ? [B.side, -B.side, -B.side, 0] : [-1, 1, 1, -1, 0]); B.duck = M.rand() < (dist > 14 ? .3 : .08) && L.turn > 5; }
+    if (B.side && p.y > 1 && p.ground && W.block(p.x + cos(p.yaw) * B.side * .6, p.y - 1, p.z - sin(p.yaw) * B.side * .6, .2, .98) < 0) B.side = 0;   // not over the edge
     I.s = B.side; I.f = dist > g.like[1] ? 1 : dist < g.like[0] ? -.7 : 0; I.crouch = B.duck && dist > 9; go = false;
     if (hurt && B.mode !== 'cover' && dist > 5 && M.rand() < dt * 1.5) hide(M, p, B, T);
     if (B.mode === 'cover') go = true;
@@ -80,20 +81,23 @@ export function think(M, p, dt) {
   if (go && live) {
     if (!B.way && B.mode !== 'cover' && B.mode !== 'run') plan(M, p, B, fresh);
     if (B.way) {
-      while (B.wi < B.way.length - 1 && hypot(B.way[B.wi][0] - p.x, B.way[B.wi][2] - p.z) < .45) B.wi++;
+      while (B.wi < B.way.length - 1 && hypot(B.way[B.wi][0] - p.x, B.way[B.wi][2] - p.z) < .45 && (abs(B.way[B.wi][1] - p.y) < .6 || (!B.way[B.wi][5] && !B.way[B.wi - 1]?.[5]))) B.wi++;
       let k = B.wi; if (B.way[k][3] == null && (B.cutT = (B.cutT || 0) - dt) <= 0) { B.cutT = .12; let e = k + 1; while (e < B.way.length && e < B.wi + 9 && B.way[e][3] == null) e++; for (let j = e - 1; j > B.wi; j--) if (W.straight(p.x, p.y, p.z, ...B.way[j])) { k = j; break; } B.wi = k; }
-      const n = B.way[B.wi], dx = n[0] - p.x, dz = n[2] - p.z, d = hypot(dx, dz), over = n[3] != null && d < 2.6;
-      if (B.wi >= B.way.length - 1 && d < .5) { B.way = null; if (B.mode === 'go') { B.pause = M.t + M.rand() * (M.rules === 'hold' ? 4 : 1); } }
-      else if (!(B.pause > M.t && !fresh)) {
+      const n = B.way[B.wi], dx = n[0] - p.x, dz = n[2] - p.z, d = hypot(dx, dz), over = n[3] != null && d < 2.6, up = n[4] > 0;
+      if (B.wi >= B.way.length - 1 && d < .5) { B.way = null; if (B.mode === 'go') { B.pause = M.t + (n[5] ? 3 + M.rand() * 4 : M.rand() * (M.rules === 'hold' ? 4 : 1)); } }
+      else if (B.pause > M.t && !fresh) { if (p.y > 1 && !look) { look = [atan2(p.x, p.z) + sin(M.t * .6 + B.scan) * .9, -.1]; I.crouch = L.turn > 5; } }   // up on a roof: a look over the yard
+      else {
         const dir = atan2(-dx, -dz), a = wrap(dir - p.yaw), slow = min(1, d * 3 + .3); I.f = cos(a) * slow; I.s = -sin(a) * slow;
-        if (over) { look = [n[3], 0]; B.gaze = 0; if (abs(wrap(n[3] - p.yaw)) < .3 && !p.act && W.ledge(p.x, p.y, p.z, p.yaw, true)) I.jump = true; }
+        if (over && up && n[1] > p.y + .3) { B.foot = climb(M, p, B, I, n) ? null : B.way[B.wi - 1]; look = [n[3], n[1] - p.y > 1.4 ? .35 : 0]; B.gaze = 0; if ((B.tryT = (B.tryT || 0) + dt) > 1.8 && p.ground && !p.vault) { B.tryT = 0; B.quit = true; } }
+        else B.tryT = 0;
+        if (over && !up) { look = [n[3], 0]; B.gaze = 0; if (abs(wrap(n[3] - p.yaw)) < .3 && !p.act && W.ledge(p.x, p.y, p.z, p.yaw, true)) I.jump = true; }
         const m = B.way[min(B.way.length - 1, B.wi + 5)]; if (!look) look = [atan2(-(m[0] - p.x), -(m[2] - p.z)) + sin(M.t * .9 + B.scan) * .28, atan2((m[1] - p.y) * .8, max(2, hypot(m[0] - p.x, m[2] - p.z)))];
         I.sprint = !T && abs(a) < .6 && d > .8 && !I.aim && (!fresh || hypot(fresh.x - p.x, fresh.z - p.z) > 14 || B.mode === 'cover' || B.mode === 'run');
         // near a corner where someone was heard: slower and ready
         if (fresh && !I.sprint && M.t - fresh.t < 3 && B.mode !== 'cover') I.aim = hypot(fresh.x - p.x, fresh.z - p.z) < 16 && G.k !== 'sniper';
       }
     } else if (B.mode === 'cover') { I.crouch = !T; if (fresh && !look) look = [atan2(-(fresh.x - p.x), -(fresh.z - p.z)), 0]; }
-    B.goalT += dt; if (B.goalT > 14) { B.way = null; B.goalT = 0; }
+    B.goalT += dt; if (B.goalT > 14 || B.quit) { B.quit = false; B.foot = null; B.way = null; B.goalT = 0; }
   }
   // stuck? jump, then look for another way
   if (abs(I.f) + abs(I.s) > .4) { B.stuck += dt; if (p.vault) B.stuck = 0; if (B.stuck > .45) { const m = hypot(p.x - B.lx, p.z - B.lz); if (m < .3 && live) { B.jam = (B.jam || 0) + 1; if (B.jam % 2 === 1) I.jump = true; else { B.way = null; p.bot.taste++; B.side = -B.side; } } else B.jam = 0; B.stuck = 0; B.lx = p.x; B.lz = p.z; } } else { B.stuck = 0; B.lx = p.x; B.lz = p.z; }
@@ -109,11 +113,17 @@ export function think(M, p, dt) {
   } else B.dark = false;
   const dy = wrap(B.ty - I.yaw), dp = B.tp - I.pitch, cap = L.turn * dt * (T ? 1 : .8), k = 1 - exp(-dt * (T ? 7 + L.turn : 7)); I.yaw = wrap(I.yaw + max(-cap, min(cap, dy * k))); I.pitch += max(-cap, min(cap, dp * k));
   // feet follow the way, not the eyes
-  if (go && B.way && live && (I.f || I.s)) { const n = B.way[B.wi], a = wrap(atan2(-(n[0] - p.x), -(n[2] - p.z)) - I.yaw), l = min(1, hypot(I.f, I.s)); I.f = cos(a) * l; I.s = -sin(a) * l; }
+  if (go && B.way && live && (I.f || I.s)) { const n = B.foot || B.way[B.wi], a = wrap(atan2(-(n[0] - p.x), -(n[2] - p.z)) - I.yaw), l = min(1, hypot(I.f, I.s), B.foot ? hypot(n[0] - p.x, n[2] - p.z) * 3 : 1); I.f = cos(a) * l; I.s = -sin(a) * l; }
   // a person does not crouch, aim or change direction ten times a second
   if (I.crouch !== B.low) { if (M.t < (B.lowT || 0)) I.crouch = B.low; else { B.low = I.crouch; B.lowT = M.t + 1; } }
   if (I.aim !== B.sight) { if (M.t < (B.sightT || 0) && !I.sprint) I.aim = B.sight; else { B.sight = I.aim; B.sightT = M.t + .7; } } if (I.aim) I.sprint = false;
   const ease = 1 - exp(-dt * 11); B.mf = (B.mf || 0) + (I.f - (B.mf || 0)) * ease; B.ms = (B.ms || 0) + (I.s - (B.ms || 0)) * ease; I.f = abs(B.mf) < .05 ? 0 : B.mf; I.s = abs(B.ms) < .05 ? 0 : B.ms;
+}
+/** up onto a crate or container: square in front of it, Space, and for the high ones Space again in the air */
+function climb(M, p, B, I, n) {
+  const W = M.world, fx = -sin(n[3]), fz = -cos(n[3]), side = (n[0] - p.x) * -fz + (n[2] - p.z) * fx; if (p.vault || !p.ground && n[4] < 2) return true;
+  if (p.act || abs(side) > .3 || abs(wrap(n[3] - p.yaw)) > .25) return !p.ground; const fits = l => l?.climb && abs(l.top - n[1]) < .1; B.up = M.t + .2;
+  if (p.ground ? fits(n[4] > 1 ? W.ledge(p.x, p.y + .8, p.z, p.yaw, false, true) : W.ledge(p.x, p.y, p.z, p.yaw)) : n[4] > 1 && p.vy < 3 && fits(W.ledge(p.x, p.y, p.z, p.yaw, false, true))) return I.jump = true; return !p.ground;   // not yet: back to where it can be reached from
 }
 function newError(M, B, L, k) { const a = M.rand() * 2 * PI, r = (L.floor + (L.err - L.floor) * max(0, k - .35)) * (.4 + M.rand()); B.err = [cos(a) * r, sin(a) * r * .7]; }
 function hide(M, p, B, T) {
@@ -133,6 +143,7 @@ function plan(M, p, B, fresh) {
   if (M.rules === 'hold' && M.rand() < .78) { const a = M.rand() * 2 * PI, r = 2.8 + M.rand() * 2.6; t = [O.hill.x + cos(a) * r, 0, O.hill.z + sin(a) * r]; }
   else if (fresh) t = [fresh.x, fresh.y, fresh.z];
   else if (M.quiet > (W.small ? 6 : 10)) { const E = M.people.filter(q => q.team !== p.team && q.alive); if (E.length) { const q = pick(M, E); t = [q.x + (M.rand() - .5) * 8, q.y, q.z + (M.rand() - .5) * 8]; } }
+  if (!t && W.tops.length && M.rand() < (p.primary === 'sniper' ? .6 : .42)) for (let i = 0; i < 8 && !t; i++) { const c = pick(M, W.tops); if (c[1] < 1.8 && i < 5) continue; const d = hypot(c[0] - p.x, c[2] - p.z), side = (p.team ^ M.side) ? -1 : 1; if (d > 5 && d < 30 && c[0] * side > -20) t = c; }   // up onto something
   if (!t) { const far = p.primary === 'sniper' ? W.cover.filter(c => c.y > 2 || abs(c.z) > 13) : null; for (let i = 0; i < 6; i++) { t = far?.length && M.rand() < .5 ? (c => [c.x, c.y, c.z])(pick(M, far)) : W.point(M.rand() * W.points | 0); const d = hypot(t[0] - p.x, t[2] - p.z), side = (p.team ^ M.side) ? -1 : 1; if (d > 9 && t[0] * side > -14 + i * -2) break; } }
   p.bot.taste += .37; B.way = W.path(p.x, p.y, p.z, ...t, p.bot.taste); B.wi = 0; if (!B.way) B.pause = M.t + .3;
 }

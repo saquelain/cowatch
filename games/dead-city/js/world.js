@@ -46,18 +46,18 @@ export function makeWorld(town, mode) {
   const sees = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, l = Math.hypot(x, y, z); return l < .01 || cast(ax, ay, az, x / l, y / l, z / l, l) >= l - .001; };
 
   // ---- walking grid -----------------------------------------------------------------------------
-  const P = town.nav.nodes, count = P.length / 3, S = town.nav.cell, key = (x, z) => (Math.round(x / S) + 200) * 1000 + Math.round(z / S) + 200, at = new Map(), adj = Array.from({ length: count }, () => []), r = town.player.radius;
+  const P = town.nav.nodes.slice(), count = P.length / 3, S = town.nav.cell, key = (x, z) => (Math.round(x / S) + 200) * 1000 + Math.round(z / S) + 200, at = new Map(), adj = Array.from({ length: count }, () => []), r = town.player.radius;
   const open = i => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (const g of town.gates) if (closed.has(g.name) && x > g.min[0] - r && x < g.max[0] + r && z > g.min[2] - r && z < g.max[2] + r && y < g.max[1] && y + 1.8 > g.min[1]) return false; return true; };
   const ok = Uint8Array.from({ length: count }, (_, i) => open(i) ? 1 : 0);
   const link = (a, b) => { if (ok[a] && ok[b]) adj[a].push(b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])); };
   for (let i = 0; i < town.nav.links.length; i += 2) { link(town.nav.links[i], town.nav.links[i + 1]); link(town.nav.links[i + 1], town.nav.links[i]); }
   for (let i = 0; i < town.nav.drops.length; i += 2) link(town.nav.drops[i], town.nav.drops[i + 1]);
   // only the part you can walk to from the starting points (in 1v1 the yards are shut)
-  const reach = new Uint8Array(count);
+  const reach = new Array(count).fill(0);
   for (let i = 0; i < count; i++) if (ok[i]) { const k = key(P[i * 3], P[i * 3 + 2]); (at.get(k) || at.set(k, []).get(k)).push(i); }
   function near(x, y, z) {
     let b = -1, d = 1e9;
-    for (let q = 0; q <= 4 && b < 0; q++) for (let i = -q; i <= q; i++) for (let j = -q; j <= q; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== q) continue; const c = at.get(key(x + i * S, z + j * S)); if (c) for (const k of c) { const e = (P[k * 3] - x) ** 2 + 6 * (P[k * 3 + 1] - y) ** 2 + (P[k * 3 + 2] - z) ** 2; if (e < d && Math.abs(P[k * 3 + 1] - y) < 1.4 && (!any || reach[k])) { d = e; b = k; } } }
+    for (let q = 0; q <= 4 && b < 0; q++) for (let i = -q; i <= q; i++) for (let j = -q; j <= q; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== q) continue; const c = at.get(key(x + i * S, z + j * S)); if (c) for (const k of c) { const e = (P[k * 3] - x) ** 2 + 6 * (P[k * 3 + 1] - y) ** 2 + (P[k * 3 + 2] - z) ** 2; if (e < d && Math.abs(P[k * 3 + 1] - y) < (k < count ? 1.4 : .6) && (!any || reach[k])) { d = e; b = k; } } }
     return b;
   }
   let any = false;
@@ -106,12 +106,31 @@ export function makeWorld(town, mode) {
     return { climb: true, tall: h > 1.45, x: q[0], y: t, z: q[1], floor: t, node: -1, top: t, h, nx, nz, face, thick: wide, len: k, hand: [x + nx * (face + .1) + nz * .29, t, z + nz * (face + .1) - nx * .29], surface: b.surface };
   }
   const leaps = new Map();
-  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2, true); if (l && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
+  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2, true); if (l && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * 1e6 + l.node, [k * Math.PI / 2, 0]); } }
 
-  const G = new Float32Array(count), from = new Int32Array(count), seen = new Uint32Array(count), hf = [], hi = []; let turn = 0;
+  // tops of crates, wagons, containers and huts: more walking grid that is only reached by climbing (the bots use it)
+  const tops = [], stand = (x, y, z) => block(x, y - .1, z, .05, .09) >= 0 && block(x, y + .01, z, r, 1.8) < 0, find = (x, y, z) => { for (const m of at.get(key(x, z)) || []) if (Math.abs(P[m * 3 + 1] - y) < .25) return m; return -1; };
+  function lay(x, y, z) { // the whole top around x, z
+    const n0 = P.length / 3, add = (x, z) => { const i = P.length / 3, k = key(x, z); P.push(x, y, z); adj.push([]); reach.push(1); (at.get(k) || at.set(k, []).get(k)).push(i); return i; }, q = [add(x, z)];
+    while (q.length) { const i = q.pop(), a = P[i * 3], b = P[i * 3 + 2]; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { if (!u && !v) continue; const c = a + u * S, d = b + v * S, m = (a + c) / 2, n = (b + d) / 2; if (!stand(c, y, d) || block(m, y - .1, n, .05, .09) < 0 || block(m, y + .01, n, r, 1.8) >= 0) continue; let j = find(c, y, d); if (j < 0) q.push(j = add(c, d)); adj[i].push(j, S * Math.hypot(u, v)); if (j < count) adj[j].push(i, S * Math.hypot(u, v)); } }
+    return n0;
+  }
+  for (let i = 0; i < P.length / 3; i++) if (reach[i]) for (let k = 0; k < 4; k++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], yaw = k * Math.PI / 2; let l = ledge(x, y, z, yaw), hop = 1; if (!l) { l = ledge(x, y + .8, z, yaw, false, true); hop = 2; } if (!l || !l.climb || l.face > .75) continue;
+    let j = -1; for (let e = 1; e < 5 && j < 0; e++) { const a = x + l.nx * e * S, b = z + l.nz * e * S; if ((a - x) * l.nx + (b - z) * l.nz < l.face + .1) continue; if (!stand(a, l.top, b)) { if (e > 2) break; continue; } j = find(a, l.top, b); if (j < 0) j = lay(a, l.top, b); }
+    if (j >= 0 && j !== i && !leaps.has(i * 1e6 + j)) { adj[i].push(j, hop > 1 ? 9 : l.tall ? 7 : 5); leaps.set(i * 1e6 + j, [yaw, hop]); }
+  }
+  for (let i = count; i < P.length / 3; i++) { // and down again over the edge
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; tops.push(i);
+    for (let k = 0; k < 4; k++) { const nx = [0, -1, 0, 1][k], nz = [-1, 0, 1, 0][k]; for (let e = 1; e < 4; e++) {
+      const a = x + nx * e * S, b = z + nz * e * S; if (block(a, y + .01, b, r, 1.8) >= 0) break; if (block(a, y - .1, b, r, .09) >= 0) continue;
+      let q = y; while (q > 0 && block(a, q - .1, b, r, 1.8) < 0) q -= .1; const j = find(a, Math.max(0, q), b); if (j >= 0 && reach[j]) adj[i].push(j, e * S + (y - q) * .8); break; } }
+  }
+
+  const all = P.length / 3, G = new Float32Array(all), from = new Int32Array(all), seen = new Uint32Array(all), hf = [], hi = []; let turn = 0;
   const push = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k) { const p = k - 1 >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hi[k] = hi[p]; k = p; } hf[k] = f; hi[k] = i; };
   const pop = () => { const r = hi[0], f = hf.pop(), i = hi.pop(), n = hf.length; if (n) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && hf[c + 1] < hf[c]) c++; if (f <= hf[c]) break; hf[k] = hf[c]; hi[k] = hi[c]; k = c; } hf[k] = f; hi[k] = i; } return r; };
-  /** Way from a to b as a list of points. `taste` makes different walkers like different streets. */
+  /** Way from a to b as a list of points: x, y, z, then which way to face and how to get up there (0 over, 1 Space, 2 Space twice), and if it is a roof. `taste` makes different walkers like different streets. */
   function path(ax, ay, az, bx, by, bz, taste = 0) {
     const low = (x, y, z) => { let n = -1; for (let d = 0; d < 6 && n < 0; d += 1.3) n = near(x, y - d, z); return n; }, s = low(ax, ay, az), t = low(bx, by, bz); // someone on top of a container: the street below
  if (s < 0 || t < 0) return null; turn++; hf.length = hi.length = 0;
@@ -122,7 +141,7 @@ export function makeWorld(town, mode) {
       const i = pop(); if (i === t) { found = true; break; } const a = adj[i], g = G[i], c = w(i);
       for (let k = 0; k < a.length; k += 2) { const j = a[k], e = g + a[k + 1] * c; if (seen[j] !== turn || e < G[j] - 1e-5) { seen[j] = turn; G[j] = e; from[j] = i; push(e + H(j), j); } }
     }
-    if (!found) return null; const out = []; for (let i = t; i >= 0; i = from[i]) out.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], leaps.get(from[i] * count + i)]); return out.reverse();
+    if (!found) return null; const out = []; for (let i = t; i >= 0; i = from[i]) out.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], ...(leaps.get(from[i] * 1e6 + i) || [null, 0]), i >= count]); return out.reverse();
   }
   /** Can you walk straight from a to b without leaving the grid? */
   function straight(ax, ay, az, bx, by, bz) {
@@ -132,5 +151,5 @@ export function makeWorld(town, mode) {
   }
   const zone = (x, y, z) => town.zones.find(q => x >= q.min[0] && x <= q.max[0] && y >= q.min[1] - .3 && y <= q.max[1] && z >= q.min[2] && z <= q.max[2]) || null;
   const cover = town.cover.filter(c => { const k = near(c.x, c.y, c.z); return k >= 0 && Math.hypot(P[k * 3] - c.x, P[k * 3 + 2] - c.z) < 1; }), spots = []; for (let i = 0; i < count; i++) if (reach[i]) spots.push(i);
-  return { town, reach: town.bounds.max[0] * 1.38, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
+  return { town, reach: town.bounds.max[0] * 1.38, mode: M, small: !!M.small, list, block, top, bottom, cast, ray, sees, ledge, leaps: leaps.size, tops: tops.map(i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), path, straight, zone, cover, player: town.player, surface: i => i === -2 ? (Math.abs(ray.d) >= 0 ? 'ground' : '') : list[i]?.surface || 'stone', point: i => [P[spots[i] * 3], P[spots[i] * 3 + 1], P[spots[i] * 3 + 2]], points: spots.length, near, nodes: P };
 }
