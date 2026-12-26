@@ -34,9 +34,9 @@ export function hear(name, x, y, z, { g = 1, near = 3, far = 45, rate = 1, wet =
 const LOUD = { ar: .62, smg: .5, pistol: .5, shotgun: .85, sniper: .95 };
 export const shot = (gun, mine, x, y, z) => mine ? play(gun + '-shot', LOUD[gun] * .8, { rate: rnd(.97, 1.03), wet: .3 + ear.indoor * .2 }) : hear(gun + '-shot', x, y, z, { g: LOUD[gun] * 1.25, near: 5, far: 95, wet: .5 });
 export function stepAt(x, y, z, wood, loud, mine, friend) { const n = (wood ? 'wood' : 'step') + (random() * 4 | 0); mine ? play(n, .16 * loud, { rate: rnd(.9, 1.1), pan: rnd(-.12, .12) }) : hear(n, x, y, z, { g: (friend ? .3 : .85) * loud, near: 3, far: 22, wet: .08, spread: .1 }); }
-/** the effort of someone who swings over a ledge: only the voice, each soldier has his own */
+/** the short grunt of someone who swings over a ledge: only the voice, each soldier has his own */
 const DEEP = { ghost: .95, spectre: 1.04, wraith: .99, vex: 1.09, brick: .85, zero: .92 }; let lastHuh = 0;
-export function effort(who, mine, x, y, z) { lastHuh = (lastHuh + 1 + (random() * 3 | 0)) % 4; const n = 'huh' + lastHuh, rate = (DEEP[who] || 1) * rnd(.97, 1.03); mine ? play(n, .34, { rate, wet: .05 + ear.indoor * .12, when: .05 }) : hear(n, x, y, z, { g: .75, near: 3, far: 24, rate, spread: .01, wet: .15 }); }
+export function effort(who, mine, x, y, z) { lastHuh = (lastHuh + 1 + (random() * 3 | 0)) % 4; const n = 'huh' + lastHuh, rate = (DEEP[who] || 1) * rnd(.97, 1.03); mine ? play(n, .4, { rate, wet: .04 + ear.indoor * .1, when: .04 }) : hear(n, x, y, z, { g: .75, near: 3, far: 24, rate, spread: .01, wet: .15 }); }
 /** an explosion close by: everything sounds dull for a moment */
 export function stun(k) { if (!ac) return; const t = ac.currentTime; deaf.frequency.cancelScheduledValues(t); deaf.frequency.setValueAtTime(20000, t); deaf.frequency.exponentialRampToValueAtTime(900 - 500 * k, t + .16); deaf.frequency.exponentialRampToValueAtTime(20000, t + .7 + 1.7 * k); play('ring', .3 * k, { to: out }); }
 export function flash(k) { if (!ac) return; const t = ac.currentTime; deaf.frequency.cancelScheduledValues(t); deaf.frequency.setValueAtTime(420, t); deaf.frequency.exponentialRampToValueAtTime(20000, t + .6 + 2.6 * k); play('ring', .7 * k, { to: out }); }
