@@ -20,8 +20,8 @@ Build it: `python3 tools/build.py dead-city`.
 | `js/fx.js`, `js/sound.js` | flashes, tracers, dust, holes, shells; sounds placed in the town |
 | `js/hud.js`, `js/main.js` | everything flat on the screen; menu, controls, settings, saves, the loop |
 
-Vaulting (`ledge` in `js/world.js`, `vault` in `js/sim.js`): Space in front of a window sill, railing or low wall (0.4 to 1.4 m high,
-free above and behind) carries you over it; everywhere else Space jumps. The bots' paths use the same places. The soldiers' move is
+Vaulting (`ledge` in `js/world.js`, `vault` in `js/sim.js`): Space in front of a window sill, railing or wall from waist height up (`WAIST`,
+0.95 to 1.4 m high, free above and behind) carries you over it in 0.3 to 0.5 s; everywhere else, lower things included, Space jumps. The bots' paths use the same places. The soldiers' move is
 `assets/soldiers/moves.glb`, made by `tools/anim/vault.py`. `node tools/test/vault.mjs` tries every such place; `vault.js` and `hop.js` show it.
 
 Maps (`MAPS` in `js/data.js`): the old town (`assets/map/`) and the harbour (`assets/map-harbor/`, made by `tools/map-harbor/`). Only the chosen map is

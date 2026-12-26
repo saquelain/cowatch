@@ -86,7 +86,7 @@ export function think(M, p, dt) {
       if (B.wi >= B.way.length - 1 && d < .5) { B.way = null; if (B.mode === 'go') { B.pause = M.t + M.rand() * (M.rules === 'hold' ? 4 : 1); } }
       else if (!(B.pause > M.t && !fresh)) {
         const dir = atan2(-dx, -dz), a = wrap(dir - p.yaw), slow = min(1, d * 3 + .3); I.f = cos(a) * slow; I.s = -sin(a) * slow;
-        if (over) { look = [n[3], 0]; B.gaze = 0; if (abs(wrap(n[3] - p.yaw)) < .3 && !p.act) I.jump = true; }
+        if (over) { look = [n[3], 0]; B.gaze = 0; if (abs(wrap(n[3] - p.yaw)) < .3 && !p.act && W.ledge(p.x, p.y, p.z, p.yaw, true)) I.jump = true; }
         const m = B.way[min(B.way.length - 1, B.wi + 5)]; if (!look) look = [atan2(-(m[0] - p.x), -(m[2] - p.z)) + sin(M.t * .9 + B.scan) * .28, atan2((m[1] - p.y) * .8, max(2, hypot(m[0] - p.x, m[2] - p.z)))];
         I.sprint = !T && abs(a) < .6 && d > .8 && !I.aim && (!fresh || hypot(fresh.x - p.x, fresh.z - p.z) > 14 || B.mode === 'cover' || B.mode === 'run');
         // near a corner where someone was heard: slower and ready

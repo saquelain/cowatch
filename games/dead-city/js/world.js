@@ -1,5 +1,5 @@
 /* The town as numbers: boxes that stop people and bullets, lines of sight, and the walking grid. No graphics in here. */
-const CELL = 2;
+const CELL = 2, WAIST = .95;
 const clampi = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
 
 export function makeWorld(town, mode) {
@@ -63,13 +63,15 @@ export function makeWorld(town, mode) {
   { const s = M.spawns.A[0], q = [near(s.x, s.y, s.z)]; reach[q[0]] = 1; while (q.length) { const i = q.pop(); for (let k = 0; k < adj[i].length; k += 2) if (!reach[adj[i][k]]) { reach[adj[i][k]] = 1; q.push(adj[i][k]); } } any = true; }
 
   // ---- vaulting: window sills, railings, low walls ------------------------------------------------
-  /** What is in front of someone at x, y, z looking along yaw, if it can be vaulted: how high, where the hand goes, where the feet land. */
-  function ledge(x, y, z, yaw) {
+  /** What is in front of someone at x, y, z looking along yaw, if it can be vaulted: how high, where the hand goes, where the feet land.
+   *  Only what reaches the waist, and window sills a little lower: the rest is jumped over (`low` finds those places too, for the bots). */
+  function ledge(x, y, z, yaw, low = false) {
     const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let c = -1, s = .3; for (; s < 1.06; s += .05) if ((c = block(x + dx * s, y + .42, z + dz * s, .03, .9)) >= 0) break; if (c < 0) return null;
-    const b = list[c], t = b.max[1], h = t - y; if (h < .42 || h > 1.4 || b.kind === 'gate' || b.kind === 'clip') return null;
+    const b = list[c], t = b.max[1], h = t - y; if (h < (low ? .42 : .8) || h > 1.4 || b.kind === 'gate' || b.kind === 'clip') return null;
     // straight across, not at a slant: over the side that was met first
     const px = x + dx * (s - .05), pz = z + dz * (s - .05), ox = px + .03 <= b.min[0] || px - .03 >= b.max[0], oz = pz + .03 <= b.min[2] || pz - .03 >= b.max[2], alongX = ox && oz ? Math.abs(dx) > Math.abs(dz) : ox, d = alongX ? dx : dz; if (Math.abs(d) < .6) return null;
     const nx = alongX ? Math.sign(d) : 0, nz = alongX ? 0 : Math.sign(d), face = Math.max(0, alongX ? (nx > 0 ? b.min[0] - x : x - b.max[0]) : (nz > 0 ? b.min[2] - z : z - b.max[2]));
+    if (!low && h < WAIST - .005 && block(x + nx * (face + .06), t + 1.1, z + nz * (face + .06), .04, .75) < 0) return null; // a window has a frame above, there is no jumping through it
     for (const side of [0, .1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5]) { // a narrow window: shift to its middle
       const sx = x + Math.abs(nz) * side, sz = z + Math.abs(nx) * side; let thick = 0, ok = true;
       for (let k = face - .28; ok && k < face + 1.3; k += .05) {
@@ -85,7 +87,7 @@ export function makeWorld(town, mode) {
     return null;
   }
   const leaps = new Map();
-  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2); if (l && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
+  for (let i = 0; i < count; i++) if (reach[i]) for (let k = 0; k < 4; k++) { const l = ledge(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], k * Math.PI / 2, true); if (l && l.node !== i && l.face < .75) { adj[i].push(l.node, 2 + Math.hypot(P[i * 3] - P[l.node * 3], P[i * 3 + 2] - P[l.node * 3 + 2]) * 1.4); leaps.set(i * count + l.node, k * Math.PI / 2); } }
 
   const G = new Float32Array(count), from = new Int32Array(count), seen = new Uint32Array(count), hf = [], hi = []; let turn = 0;
   const push = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k) { const p = k - 1 >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hi[k] = hi[p]; k = p; } hf[k] = f; hi[k] = i; };
