@@ -33,7 +33,7 @@ export function open(code = '') {
   if (code) (P.nick ? $('#lo-go') : $('#lo-name')).focus();
 }
 const waiting = text => { S.state = 'wait'; $('#lo-body').innerHTML = `<p class="lo-text lo-wait"><i></i>${text}</p>`; };
-const WHY = { server: 'The meeting point cannot be reached. Check your connection and try again.', code: 'There is no open game with this code. Check the letters. Whoever created the game needs to have it open on the screen.', line: 'Your two networks do not let a direct line through. Try another network, for example a phone hotspot.', lost: 'The line to the host is gone. The game is over.', old: 'You two have different versions of the game. Reload the page on both sides.', full: 'This game is full.' };
+const WHY = { server: 'The meeting point cannot be reached. Check your connection and try again.', code: 'There is no open game with this code. Check the letters. Whoever created the game needs to have it open on the screen.', line: 'The game was found, but no connection came about. Try once more. If it fails again, one of you should change the network: home Wi-Fi works best, office networks often block games.', lost: 'The line to the host is gone. The game is over.', old: 'You two have different versions of the game. Reload the page on both sides.', full: 'This game is full.' };
 function failed(why, code = '') { if (!S.link) return; const played = S.state === 'room'; leave(); if (played) { G.menu(); Kit.toast(icon('users'), 'The game has ended', WHY[why]); } else { open(code); $('#lo-note').textContent = WHY[why]; } }
 
 function make() {
@@ -42,7 +42,7 @@ function make() {
 }
 function enter(code) {
   waiting('Looking for your friend'); S.host = false; const P = G.P; S.me = { name: P.nick, team: -1, who: P.who, gun: P.gun };
-  S.link = Link.join(code, { open: () => { waiting('Coming in'); wish(); }, fail: why => failed(why, code), message: (from, m) => hear('host', m) });
+  S.link = Link.join(code, { found: () => waiting('Found the game. Connecting'), away: () => waiting('Nobody answers yet. Is the code right, and does your friend have the game open on the screen? Still trying'), open: () => { waiting('Coming in'); wish(); }, fail: why => failed(why, code), message: (from, m) => hear('host', m) });
 }
 /** out of the game, whatever is going on */
 export function leave() { const l = S.link; S.link = null; Object.assign(S, { state: 'off', list: [], me: null, set: null, cfg: null, busy: false }); S.ready.clear(); S.kept.clear(); if (l) { if (!S.host) l.sure({ k: 'bye' }); setTimeout(() => l.close(), 60); } if (/^#join-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }

@@ -66,8 +66,8 @@ That is the starting point for real online matches; today every other player is 
 "With friends" in the menu opens a game with a code of five letters and a link (`#join-abcde`). Up to six people, bots take the empty places,
 and somebody who comes in the middle takes the place of a bot. No server of our own:
 
-- `js/link.js` is the line: WebRTC from browser to browser. The free public PeerJS server only introduces the browsers to each other, and its relay
-  helps where two networks let no direct line through.
+- `js/link.js` is the line: WebRTC from browser to browser. The free public PeerJS server only introduces the browsers to each other. Where two
+  networks let no direct line through, the free relay turn.evan-brass.net passes everything on (slower). PeerJS's own relays are gone.
 - `js/lobby.js` is the lobby and says who sits where. `js/net.js` is the match over the line.
 - The browser of whoever created the game runs the match (bots, damage, score). Everybody moves and shoots on their own computer without delay and
   reports hits. The others are shown about 60 ms late, so that they move smoothly.
