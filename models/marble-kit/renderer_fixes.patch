@@ -1,0 +1,70 @@
+--- blender_render.py
++++ blender_render.py
+@@ -86,7 +86,10 @@
+     tex.inputs["Brick Width"].default_value = 1.0
+     tex.inputs["Row Height"].default_value = 1.0
+     tc = nt.nodes.new("ShaderNodeTexCoord")
+-    nt.links.new(tc.outputs["Object"], tex.inputs["Vector"])
++    mp = nt.nodes.new("ShaderNodeMapping")              # the plane is 1 x 1 scaled up: tiles in metres again
++    mp.inputs["Scale"].default_value = (60, max(f[2] for f in plan["frames"]) - min(f[2] for f in plan["frames"]) + 40, 1)
++    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
++    nt.links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+     nt.links.new(tex.outputs["Color"], bs.inputs["Base Color"])
+ else:
+     bs.inputs["Base Color"].default_value = (*wall_col, 1)
+@@ -134,11 +137,17 @@
+             c2.parent = root
+         root.location = loc
+         root.rotation_euler = (math.pi / 2, -b["angle"], 0)
++        root.scale.x = b["len"]                         # kit instruments are 1 m long
+         for o in [root] + list(root.children_recursive):
+             for slot in getattr(o, "material_slots", []):
+                 if slot.material and slot.material.use_nodes:
+                     m = slot.material.copy()
+                     slot.material = m
++                    if m.name.startswith("TONE"):       # the one material that takes the song colour
++                        bsdf = m.node_tree.nodes["Principled BSDF"]
++                        top = max(col)
++                        bsdf.inputs["Base Color"].default_value = (*col, 1)
++                        bsdf.inputs["Emission Color"].default_value = (*[0.9 * (v / top) ** 1.7 for v in col], 1)
+                     for n in m.node_tree.nodes:
+                         if n.type == "BSDF_PRINCIPLED":
+                             sockets.append(n.inputs["Emission Strength"])
+@@ -256,26 +265,18 @@
+ sc.render.image_settings.quality = 93
+ 
+ # bloom on the lit tubes (compositor glare)
+-try:
+-    sc.use_nodes = True
+-    ct = sc.node_tree
+-    rl = ct.nodes.get("Render Layers") or ct.nodes.new("CompositorNodeRLayers")
+-    comp = ct.nodes.get("Composite") or ct.nodes.new("CompositorNodeComposite")
++if bpy.app.version >= (5, 0, 0):                        # Blender 5: the compositor is a node group with an output
++    ct = bpy.data.node_groups.new("bloom", "CompositorNodeTree")
++    ct.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
++    sc.compositing_node_group = ct
++    rl = ct.nodes.new("CompositorNodeRLayers")
+     gl = ct.nodes.new("CompositorNodeGlare")
+-    try:
+-        gl.glare_type = "BLOOM"
+-    except Exception:
+-        gl.glare_type = "FOG_GLOW"
+-    try:
+-        gl.threshold = 1.2
+-        gl.mix = -0.55
+-        gl.size = 7
+-    except Exception:
+-        pass
+-    ct.links.new(rl.outputs["Image"], gl.inputs[0])
+-    ct.links.new(gl.outputs[0], comp.inputs[0])
+-except Exception as e:                                  # compositor API differs between versions
+-    print("no bloom:", e)
++    gl.inputs["Type"].default_value = "Bloom"
++    gl.inputs["Threshold"].default_value = 1.0
++    gl.inputs["Strength"].default_value = 0.5
++    gl.inputs["Size"].default_value = 0.5
++    ct.links.new(rl.outputs["Image"], gl.inputs["Image"])
++    ct.links.new(gl.outputs["Image"], ct.nodes.new("NodeGroupOutput").inputs["Image"])
+ 
+ idle, lit, flash = plan["idle"], plan["lit"] * 0.7, plan["flash"] * 1.6
+ for i in range(first, last + 1):
