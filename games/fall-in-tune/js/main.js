@@ -76,7 +76,7 @@ function showTag(s, cls, p) { const t = $('#tag'); document.body.classList.toggl
 function take(p, e, fresh) { if (!fresh) snapshot(); drag = { p, fresh, keep: !fresh, from: { ...p }, lift: fresh && e.pointerType !== 'mouse' ? 58 : 0, ox: 0, oy: 0 }; drag.base = plan(p); select(null); unmark(p); follow(e.clientX, e.clientY - drag.lift); if (!fresh) { const w = Stage.toWall(hold?.x0 ?? e.clientX, hold?.y0 ?? e.clientY); drag.ox = p.x - w.x; drag.oy = p.y - w.y; } }
 function fresh(c, e) { if (left(c) <= 0) return; snapshot(); const p = { x: 0, y: 0, a: 0, midi: c.midi, kind: c.kind }; P.push(p); Stage.add(p); take(p, e, true); }
 function drop() {
-  const d = drag; if (d) { carry(0); if (d.a != null && !d.keep) { const a = d.p.a; d.p.a = d.a; if (!fits(d.p, d.base.L)) d.p.a = a; } } drag = null; showTag(''); if (!d) return; const it = itemOf(d.p); it.bad = 0;
+  if (drag?.turn) return endTurn(); const d = drag; if (d) { carry(0); if (d.a != null && !d.keep) { const a = d.p.a; d.p.a = d.a; if (!fits(d.p, d.base.L)) d.p.a = a; } } drag = null; showTag(''); if (!d) return; const it = itemOf(d.p); it.bad = 0;
   if (!d.good) { if (d.fresh) { P.splice(P.indexOf(d.p), 1); Stage.remove(it); hist.pop(); } else Object.assign(d.p, d.from); Sound.thud(.3, 0, 110); } else { Sound.thud(.22, 0, 190); Sound.note(d.p.kind, d.p.midi, { vol: .45, pan: d.p.x / 5 }); it.e = .6; if (d.fresh) spot = false; armed = null; }
   store(); refresh(); if (d.good) select(d.p);
 }
@@ -114,8 +114,10 @@ V.addEventListener('wheel', e => { if (mode !== 'build') return; e.preventDefaul
 for (const [n, s] of [['#knob', 1], ['#knob2', -1]]) {
   const k = $(n); k.addEventListener('pointerdown', e => { if (!sel) return; e.preventDefault(); e.stopPropagation(); k.setPointerCapture(e.pointerId); snapshot(); const p = sel; drag = { p, turn: true, good: p.a, a: p.a, was: handAngle(p, e, s) }; });
   k.addEventListener('pointermove', e => { if (!drag?.turn) return; const n = handAngle(drag.p, e, s), d = n - drag.was; drag.was = n; drag.a += d - 2 * Math.PI * Math.round(d / 2 / Math.PI); drag.to = drag.a; });
-  const up = () => { if (!drag?.turn) return; const d = drag; turning(); drag = null; turnTo(d.p, upright(d.good)); itemOf(d.p).bad = 0; Sound.thud(.12, 0, 210); save.knows.turn = 1; store(); refresh(); }; k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up);
+  k.addEventListener('pointerup', endTurn); k.addEventListener('pointercancel', endTurn); k.addEventListener('lostpointercapture', endTurn);
 }
+/** Ends a turn of the handle, also when the pointer was lost on the way, so that nothing stays held. */
+function endTurn() { if (!drag?.turn) return; const d = drag; if (!P.includes(d.p)) { drag = null; refresh(); return; } turning(); drag = null; turnTo(d.p, upright(d.good)); itemOf(d.p).bad = 0; Sound.thud(.12, 0, 210); save.knows.turn = 1; store(); refresh(); }
 function handAngle(p, e, s) { const c = Stage.toScreen(p.x, p.y); return -Math.atan2((e.clientY - c.y) * s, (e.clientX - c.x) * s); }
 function turning() { if (drag.to == null) return; if (turnTo(drag.p, drag.to)) drag.good = drag.p.a; drag.to = null; refresh(); }
 addEventListener('keydown', e => {
@@ -135,7 +137,7 @@ function toggleListen() { if (listen) return stopListen(); if (!T.length) return
 function stopListen() { if (!listen) return; const l = listen; listen = null; Sound.hush(); l.head(null); l.over(); }
 /** Lets the marble go: as a test, as often as one likes, or for points. */
 function go(final = false) {
-  if (mode !== 'build' || drag && !drag.float) return; if (drag) { drag.good = false; drop(); } armed = null; stopListen(); select(null); clearMarks(); const low = Math.min(-1, ...P.map(p => p.y)), r = run(P, { until: 40, floor: low - 5 }), H = heard(r.hits), J = song.free ? null : judge(song, r.hits, P), t0 = H[0]?.t ?? 0; let end = H.length ? H[H.length - 1].t + (final ? 1.1 : .9) : Math.min(r.end, 1.3); if (J && H.length) end = Math.min(end, t0 + T[T.length - 1].t + 1.2); end = Math.min(end, r.end + .2);
+  if (mode === 'build' && drag?.turn) endTurn(); if (mode !== 'build' || drag && !drag.float) return; if (drag) { drag.good = false; drop(); } armed = null; stopListen(); select(null); clearMarks(); const low = Math.min(-1, ...P.map(p => p.y)), r = run(P, { until: 40, floor: low - 5 }), H = heard(r.hits), J = song.free ? null : judge(song, r.hits, P), t0 = H[0]?.t ?? 0; let end = H.length ? H[H.length - 1].t + (final ? 1.1 : .9) : Math.min(r.end, 1.3); if (J && H.length) end = Math.min(end, t0 + T[T.length - 1].t + 1.2); end = Math.min(end, r.end + .2);
   const hits = r.hits.filter(h => h.t <= end && (h.v >= .9 || h.i < 0 && h.v > .5)); for (const h of hits) { const when = .3 + h.t; if (h.i >= 0) Sound.note(P[h.i].kind, P[h.i].midi, { when, vol: .5 + .5 * Math.min(1, h.v / 7), pan: h.x / 5 }); else if (h.i === -2) Sound.thud(.3, when); }
   play = { r, hits, J, t0, end, final, k: 0, at: performance.now() + 300 + Sound.late * 1000 }; Stage.noPath(); setMode('run'); const b = $('#b-drop'); b.classList.add('stop'); b.innerHTML = icon('stop') + '<span>Stop</span>';
 }
