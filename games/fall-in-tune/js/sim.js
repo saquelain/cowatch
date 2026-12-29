@@ -1,6 +1,6 @@
 /* The rules, without any picture: how the marble flies and bounces, and how close a run came to the song.
    Everything is exact and repeatable: the line you see while building, the run you hear and the points use the same function. */
-export const G = 14, R = 0.14, WIDE = 3.2;          // gravity, marble radius, half the width between the side rails
+export const G = 14, R = 0.14, WIDE = 4.6;          // gravity, marble radius, half the width between the side rails
 export const E = 0.8;
 const SLIP = 0.985, RAIL = 0.72, STEP = 1 / 240;
 export const START = { x: 0, y: 0 };

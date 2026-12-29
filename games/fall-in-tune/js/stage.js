@@ -80,11 +80,11 @@ export const Stage = {
   add(p, grey) {
     const c = new THREE.Color(colorOf(p.midi)), tone = new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, ...TONE[p.kind] }); tone.emissive = c.clone(); tone.emissiveIntensity = 0; const o = build(p.kind, p.midi, tone), len = sizeOf(p.midi);
     const h = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: Stage.soft, color: colorOf(p.midi, .7, .2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); h.scale.set(len * 3.6, len * 2.5, 1); h.position.z = -BACK + .02; h.renderOrder = 1; o.add(h);
-    const f = new THREE.Mesh(h.geometry, h.material.clone()); f.scale.set(len * 2, len * .95, 1); f.position.z = .2; f.renderOrder = 8; o.add(f); o.traverse(q => { q.piece = p; }); const it = { p, o, tone, h, f, e: 0, base: 0, push: 0, bad: 0, len }; pieces.push(it); scene.add(o); return it;
+    const f = new THREE.Mesh(h.geometry, h.material.clone()); f.scale.set(len * 2, len * .95, 1); f.position.z = .2; f.renderOrder = 8; o.add(f); o.traverse(q => { q.piece = p; }); const it = { p, o, tone, h, f, e: 0, base: 0, va: p.a, push: 0, bad: 0, len }; pieces.push(it); scene.add(o); return it;
   },
   remove(it) { scene.remove(it.o); it.tone.dispose(); it.h.material.dispose(); it.f.material.dispose(); it.h.geometry.dispose(); pieces.splice(pieces.indexOf(it), 1); },
   clear() { while (pieces.length) Stage.remove(pieces[0]); }, get pieces() { return pieces; },
-  strike(it, x, y, v) { it.e = 1; it.push = Math.min(1, v / 7); spot.color.set(colorOf(it.p.midi, .75, .17)); spot.intensity = 5; spot.position.set(x, y, .55); const r = ripple.reduce((a, b) => b.t > a.t ? b : a); r.t = 0; r.visible = true; r.position.set(x, y, .02); r.material.color.set(colorOf(it.p.midi, .8, .14)); },
+  strike(it, x, y, v, mark) { it.h.material.color.set(mark || colorOf(it.p.midi, .7, .2)); const lit = mark || colorOf(it.p.midi, .75, .17); it.e = 1; it.push = Math.min(1, v / 7); spot.color.set(lit); spot.intensity = 5; spot.position.set(x, y, .55); const r = ripple.reduce((a, b) => b.t > a.t ? b : a); r.t = 0; r.visible = true; r.position.set(x, y, .02); r.material.color.set(mark || colorOf(it.p.midi, .8, .14)); },
   dim() { for (const it of pieces) { it.e = 0; it.base = 0; } },
   // ---- the line of flight ----
   path(legs, t0, t1, goal, col, beat) {
@@ -96,6 +96,7 @@ export const Stage = {
   noPath() { dots.visible = beats.visible = ring.visible = false; },
   marble(q, dt, show = true) { marble.visible = show; if (!show) return; marble.position.set(q.x, q.y, 0); if (dt) { marble.rotateOnWorldAxis(Stage.X ||= new V(1, 0, 0), dt * 2.2); marble.rotateOnWorldAxis(Stage.Z ||= new V(0, 0, 1), -(q.vx || 0) * dt / R * .5); } },
   // ---- camera ----
+  room() { return { w: Math.max(80, W - pad.left - pad.right), h: Math.max(80, H - pad.top - pad.bottom) }; },
   /** Show a place: x, y, and how much must fit (half width, half height); side view amounts ox, oy. */
   look(x, y, hw, hh, ox = .1, oy = .12, k = 5) {
     const t = Math.tan(cam.fov * Math.PI / 360), w = Math.max(80, W - pad.left - pad.right), h = Math.max(80, H - pad.top - pad.bottom); const d = Math.max(hh / (t * h / H), hw / (t * cam.aspect * w / W));
@@ -112,7 +113,7 @@ export const Stage = {
     spot.intensity *= Math.exp(-dt * 6);
     for (const it of pieces) {
       it.e *= Math.exp(-dt * 4.2); it.push *= Math.exp(-dt * 9); const e = it.e + it.base * .3; it.tone.emissiveIntensity = e * 1.25 + (it.bad ? .1 : 0); it.h.material.opacity = Math.min(1, e * .62); it.f.material.opacity = it.e * .3; const s = Math.sin(time * 46) * it.push * .016;
-      it.o.position.set(it.p.x + Math.sin(it.p.a) * s, it.p.y - Math.cos(it.p.a) * s, 0); it.o.rotation.z = it.p.a; it.tone.color.set(it.bad ? '#8b3038' : colorOf(it.p.midi));
+      it.o.position.set(it.p.x + Math.sin(it.p.a) * s, it.p.y - Math.cos(it.p.a) * s, 0); it.va += (it.p.a - it.va) * (1 - Math.exp(-dt * 40)); it.o.rotation.z = it.va; it.tone.color.set(it.bad ? '#8b3038' : colorOf(it.p.midi));
     }
     for (const r of ripple) { r.t += dt; if (r.t > .6) { r.visible = false; continue; } const q = r.t / .6; r.scale.setScalar(.12 + .5 * (1 - (1 - q) ** 3)); r.material.opacity = (1 - q) ** 2 * .8; }
     if (ring.visible) ring.scale.setScalar(1 + .09 * Math.sin(time * 5)); renderer.render(scene, cam);
