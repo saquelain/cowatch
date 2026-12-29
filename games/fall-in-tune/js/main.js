@@ -1,8 +1,8 @@
 /* Fall in Tune: menus, building the wall, the run and the points. */
 import { run, where, under, fits, times, judge, stars, sizeOf, heard, WIDE, CLEAN } from './sim.js';
-import { SONGS, KINDS, noteName } from './songs.js'; import { DEMO } from './demo.js'; import { Stage, colorOf } from './stage.js'; import { Sound } from './sound.js'; import { Staff, compare } from './staff.js'; import { icon } from './icons.js'; import { finish } from './solver.js';
+import { SONGS, KINDS, noteName } from './songs.js'; import { DEMO } from './demo.js'; import { Stage, colorOf } from './stage.js'; import { Sound } from './sound.js'; import { Staff, compare } from './staff.js'; import { icon } from './icons.js'; import { finish } from './solver.js'; import { Board, leftOf } from './board.js';
 const { $, $$ } = Kit, FREE = { id: 'free', name: 'Free wall', by: 'your own music', kind: 'glass', unit: .25, wall: 0, notes: [], free: true }, FIRST = .45;
-let save = { songs: {}, sound: true, knows: {}, last: 0, free: [], freeKind: 'glass' }, mode = 'load', song = SONGS[0], T = [], P = [], items = [], sel = null, armed = null, drag = null, hist = [], path = null, pan = -1.3, panX = 0, marks = new Map(), play = null, clock = 0, listen = null, spot = false, last = null, gap = 1, demo = null, chips = [], menuPics = {};
+let save = { songs: {}, sound: true, knows: {}, last: 0, free: [], freeKind: 'glass', board: {} }, mode = 'load', song = SONGS[0], T = [], P = [], items = [], sel = null, armed = null, drag = null, hist = [], path = null, pan = -1.3, panX = 0, marks = new Map(), play = null, clock = 0, listen = null, spot = false, last = null, gap = 1, demo = null, chips = [], menuPics = {};
 const rec = id => save.songs[id] || {}, open = i => i < 2 || rec(SONGS[i - 1].id).stars > 0 || rec(SONGS[i].id).stars > 0, say = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 const setMode = m => { mode = document.body.dataset.mode = m; if (m !== 'menu') layout(); };
 
@@ -25,9 +25,9 @@ function frameBuild(k = 14) {
 function arrows() { // is there more of the line above or below what one sees?
   const on = mode === 'build' && path && !drag, H = innerHeight, a = $('#top').getBoundingClientRect().bottom, b = $('#bottom').getBoundingClientRect().top, y = on ? Stage.toScreen(0, Math.min(where(path.r.legs, path.lastT).y - .35, ...P.map(p => p.y))).y : 0, g = on && spot && path.next >= 0 ? Stage.toScreen(0, where(path.r.legs, path.goalT).y).y : 0; $('#b-down').classList.toggle('hidden', !on || Math.max(y, g) < b - 6); $('#b-up').classList.toggle('hidden', !on || pan > -1.6);
 }
-const snapshot = () => { hist.push(P.map(p => ({ ...p }))); if (hist.length > 60) hist.shift(); $('#b-undo').disabled = false; };
+const snapshot = () => { hist.push(Object.assign(P.map(p => ({ ...p })), { hints: rec(song.id).hints, sent: rec(song.id).sent })); if (hist.length > 60) hist.shift(); $('#b-undo').disabled = false; };
 function put(list) { for (const it of [...Stage.pieces]) Stage.remove(it); P = list.map(p => ({ ...p })); items = P.map(p => Stage.add(p)); select(null); spot = false; store(); refresh(); }
-const itemOf = p => Stage.pieces.find(i => i.p === p); const store = () => { const c = P.map(p => [+p.x.toFixed(9), +p.y.toFixed(9), +p.a.toFixed(9), p.midi, p.kind]); if (song.free) save.free = c; else (save.songs[song.id] ||= {}).wall = c; };
+const itemOf = p => Stage.pieces.find(i => i.p === p); const store = () => { const c = P.map(p => [+p.x.toFixed(9), +p.y.toFixed(9), +p.a.toFixed(9), p.midi, p.kind]); if (song.free) save.free = c; else { const r = save.songs[song.id] ||= {}; r.wall = c; if (!c.length) delete r.sent; } };
 
 // ---------- songs ----------
 async function start(s) {
@@ -121,10 +121,11 @@ function endTurn() { if (!drag?.turn) return; const d = drag; if (!P.includes(d.
 function handAngle(p, e, s) { const c = Stage.toScreen(p.x, p.y); return -Math.atan2((e.clientY - c.y) * s, (e.clientX - c.x) * s); }
 function turning() { if (drag.to == null) return; if (turnTo(drag.p, drag.to)) drag.good = drag.p.a; drag.to = null; refresh(); }
 addEventListener('keydown', e => {
+  if (!$('#board').classList.contains('hidden')) { if (e.code === 'Escape') closeBoard(); return; }
   if (e.repeat && !/Arrow|Key[QE]/.test(e.code) || Kit.modalOpen) return; const c = e.code; if (mode === 'run') { if (c === 'Space' || c === 'Escape') { e.preventDefault(); halt(); } return; } if (mode === 'end') { if (c === 'Escape' || c === 'Space') { e.preventDefault(); again(); } return; } if (mode !== 'build') return;
   const d = e.shiftKey ? .1 : .02, f = { Space: () => go(), Enter: () => { if (chipCounts()) go(true); }, KeyL: toggleListen, KeyZ: undo, Delete: removeSel, Backspace: removeSel, KeyQ: () => nudge(e.shiftKey ? .1 : .025), KeyE: () => nudge(e.shiftKey ? -.1 : -.025), ArrowLeft: () => nudge(0, -d), ArrowRight: () => nudge(0, d), ArrowUp: () => nudge(0, 0, d), ArrowDown: () => nudge(0, 0, -d), Escape: () => { if (drag?.float) { drag.good = false; drop(); } armed = null; select(null); chipCounts(); } }[c]; if (f) { e.preventDefault(); f(); }
 });
-function undo() { if (!hist.length || drag) return; const h = hist.pop(); const k = hist.length; put(h); $('#b-undo').disabled = !k; }
+function undo() { if (!hist.length || drag) return; const h = hist.pop(); const k = hist.length; put(h); if (!song.free) { const r = rec(song.id); r.hints = Math.max(r.hints || 0, h.hints || 0); if (h.sent) r.sent = h.sent; } $('#b-undo').disabled = !k; }
 function hint() { // shows a ring where the next note belongs, once
   if (drag || !path) return; if (chipCounts() || path.next < 0) return tip(path.next < 0 ? 'Every note so far is right.' : 'All instruments are up. Drop the marble and look for yellow instruments.');
   if (!spot) { spot = true; (save.songs[song.id] ||= {}).hints = (rec(song.id).hints || 0) + 1; store(); } select(null); refresh(); { const y = where(path.r.legs, path.goalT); if (y.y < pan - 1.7 || y.y > pan + 1.3) pan = y.y + .3; if (Math.abs(y.x - panX) > 2.6) panX = y.x; frameBuild(6); } tip(`The ring shows where the ${noteName(T[path.next].midi)} belongs. It costs 25 points.`);
@@ -167,7 +168,7 @@ function chase(m, t) {
 /** After a test the marks stay under the notes, and building goes on. */
 function tested() { play = null; Staff.head(null); dropFace(); Stage.dim(); if (P.length) save.knows.drop = (save.knows.drop || 0) + 1; setMode('build'); refresh(); }
 function results() {
-  const q = play; play = null; Staff.head(null); dropFace(); setMode('end'); const J = q.J, r = save.songs[song.id] ||= {}, cost = (r.hints || 0) * 25, pts = Math.max(0, J.points - cost), st = stars(pts), i = SONGS.indexOf(song), was = r.best || 0, wasOpen = open(Math.min(SONGS.length - 1, i + 1)); r.best = Math.max(was, pts); r.stars = Math.max(r.stars || 0, st); save.knows.all = 1; Kit.save(); last = played(q, q.hits.length);
+  const q = play; play = null; Staff.head(null); dropFace(); setMode('end'); const J = q.J, r = save.songs[song.id] ||= {}, cost = (r.hints || 0) * 25, pts = Math.max(0, J.points - cost), st = stars(pts), i = SONGS.indexOf(song), was = r.best || 0, wasOpen = open(Math.min(SONGS.length - 1, i + 1)); r.best = Math.max(was, pts); r.stars = Math.max(r.stars || 0, st); save.knows.all = 1; r.sent ||= Date.now(); boardLine(P.length ? Board.add(song.id, pts, r.sent) : {}, pts); Kit.save(); last = played(q, q.hits.length);
   say($('#e-song'), song.name); say($('#s-best'), `best ${r.best}`); $('#e-stars').innerHTML = [0, 1, 2].map(k => icon('star').replace('class="ic', `style="animation-delay:${.5 + k * .22}s" class="ic${k < st ? ' on' : ''}`)).join('');
   say($('#e-say'), cost && J.points >= 940 && st < 3 ? 'Every note is right. Now empty the wall and try it without hints.' : st === 3 ? (pts === 1000 ? 'Exactly the song.' : 'That is the song.') : st === 2 ? 'Very close. Everybody would know this one.' : st === 1 ? 'You can hear the song in it.' : J.hit ? 'Not the song yet. Fix the first wrong note, then the next.' : 'The marble did not reach a single instrument.');
   $('#e-rows').innerHTML = [['Right notes', `${J.right} of ${T.length}`], ['Off the beat', J.hit ? `${J.off.toFixed(2)} s on average` : '–'], J.extra ? ['Notes too many', J.extra] : null, cost ? ['Hints', `−${cost}`] : null, pts > was && was ? ['New best', `+${pts - was}`] : null].filter(Boolean).map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('');
@@ -176,6 +177,37 @@ function results() {
   const t0 = performance.now(), up = () => { const k = Math.min(1, (performance.now() - t0) / 900); say($('#e-pts'), String(Math.round(pts * (1 - (1 - k) ** 3)))); if (k < 1 && mode === 'end') requestAnimationFrame(up); }; up(); if (st === 3) { Platform.happytime(); [0, 4, 7, 12].forEach((n, k) => Sound.note('glass', 72 + n, { when: .5 + k * .11, vol: .35 })); }
 }
 function again() { stopListen(); $('#end').classList.add('hidden'); Stage.dim(); setMode('build'); refresh(); }
+
+// ---------- leaderboard ----------
+let kind = 'day', unwatch = null, ask = false; const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'), many = n => n.toLocaleString('en');
+/** On the result card: what this run did for the board. */
+async function boardLine(won, pts) {
+  const b = $('#e-board'), put = s => { b.innerHTML = icon('trophy') + '<span></span>'; b.lastChild.textContent = s; }; b.classList.toggle('hidden', !Board.here || !pts); if (!Board.here || !pts) return;
+  if (!won.day) put('This wall is from an earlier day. Clear it and build the song again to count today.'); else put(!Board.name ? 'Put your points on the leaderboard' : 'Leaderboard'); if (!Board.name || Board.state !== 'on' || !Board.may) return;
+  try { await Board.send(); Kit.save(); const [d, w] = await Promise.all([won.day && Board.place('day'), won.week && Board.place('week')]); if (d) put(`${nth(d.rank)} today` + (w ? `, ${nth(w.rank)} this week` : '')); } catch (e) { put('Points kept. The leaderboard can’t be reached now'); }
+}
+function openBoard() { $('#board').classList.remove('hidden'); ask = false; pickBoard(kind); $('#l-close').focus({ preventScroll: true }); }
+function closeBoard() { unwatch?.(); unwatch = null; $('#board').classList.add('hidden'); if (mode === 'end' && last) boardLine({ day: rec(song.id).sent && leftOf('day', rec(song.id).sent) + rec(song.id).sent > Date.now(), week: true }, rec(song.id).best); }
+function pickBoard(k) {
+  kind = k; unwatch?.(); unwatch = null; $$('#l-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === k))); const t = leftOf(k), h = Math.floor(t / 36e5), min = Math.max(1, Math.floor(t / 6e4) % 60);
+  say($('#l-when'), 'Your best run of every song, added up. ' + (k === 'all' ? '' : `Starts again in ${h > 47 ? Math.floor(h / 24) + ' days' : h ? `${h} h ${min} min` : min + ' min'}.`)); ownFace();
+  const note = s => { const l = $('#l-rows'); l.innerHTML = ''; l.appendChild(Kit.el('li', 'note')).textContent = s; }; if (Board.state === 'wait') return note('Connecting'); if (Board.state === 'off') return note('The leaderboard can’t be reached. If you are signed out, sign in and load the page again.');
+  note('Loading'); unwatch = Board.watch(k, (L, own) => rows(L, own, note), () => note('The leaderboard can’t be reached now. Try again in a moment.'));
+}
+function rows(L, own, note) { if (!L.length) return note(kind === 'day' ? 'Nobody has points today yet. Submit a song and be the first.' : kind === 'week' ? 'Nobody has points this week yet. Submit a song and be the first.' : 'Nobody is on the board yet. Submit a song and be the first.');
+  const l = $('#l-rows'), keep = l.scrollTop; l.innerHTML = ''; for (const r of own ? [...L, own] : L) { const e = Kit.el('li', (r.me ? 'me' : '') + (r === own ? ' own' : '') + (r.rank < 4 ? ' top' : ''), '<i></i><b></b><span></span><em></em>'), c = e.children; c[0].textContent = r.rank; c[1].textContent = r.name + (r.me ? ' (you)' : ''); c[2].textContent = r.songs + (r.songs === 1 ? ' song' : ' songs'); c[3].textContent = many(r.points); l.appendChild(e); } l.scrollTop = keep; }
+/** Below the list: the name one plays under, or the field to choose one. */
+function ownFace() {
+  const on = Board.state === 'on', form = on && Board.may && (ask || !Board.name); $('#l-form').classList.toggle('hidden', !form); $('#l-own').classList.toggle('hidden', !on || form); if (!on) return; $('#l-leave').classList.toggle('hidden', !Board.name); say($('#l-label'), Board.name ? 'Your name on the board' : 'Choose a name to take part. Everyone who can open this game sees it.'); say($('#l-go'), Board.name ? 'Save' : 'Join');
+  if (form && document.activeElement !== $('#l-name')) $('#l-name').value = Board.name; const p = Board.points(kind); say($('#l-who'), !Board.may ? 'You can see the board here, but not take part.' : Board.name + (p ? '' : ', no points here yet')); $('#l-edit').classList.toggle('hidden', !Board.may);
+}
+async function ownDo(f) { const b = $$('#l-form button'), er = $('#l-err'); say(er, ''); b.forEach(x => { x.disabled = true; }); try { await f(); ask = false; Kit.save(); pickBoard(kind); } catch (e) { say(er, e.code === 'quota_exceeded' ? 'The board is full.' : 'That did not work. Try again in a moment.'); } b.forEach(x => { x.disabled = false; }); }
+function boardInit() {
+  $('#m-board').classList.toggle('hidden', !Board.here); $('#m-board').innerHTML = icon('trophy') + '<span>Leaderboard</span>'; $('#l-close').innerHTML = icon('close'); $('#l-edit').innerHTML = icon('pencil') + 'Change'; $('#m-board').onclick = $('#e-board').onclick = openBoard; $('#l-close').onclick = closeBoard; $('#board').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeBoard(); });
+  $$('#l-tabs button').forEach(b => { b.onclick = () => pickBoard(b.dataset.k); }); $('#l-edit').onclick = () => { ask = true; ownFace(); $('#l-name').focus(); }; $('#l-leave').onclick = () => ownDo(() => Board.leave());
+  $('#l-form').addEventListener('submit', e => { e.preventDefault(); const n = $('#l-name').value.trim(); if ([...n].length < 2) return say($('#l-err'), 'At least 2 letters, please.'); ownDo(() => Board.join(n)); });
+  Board.init(save.board, Object.fromEntries(SONGS.map(s => [s.id, rec(s.id).best || 0])), () => { Kit.save(); if (unwatch || !$('#board').classList.contains('hidden')) pickBoard(kind); });
+}
 
 // ---------- words that help the first time ----------
 let tipT = 0; function tip(s) { const t = $('#tip'); say(t, s); t.classList.toggle('hidden', !s); clearTimeout(tipT); if (s) tipT = setTimeout(tips, 4500); }
@@ -216,8 +248,8 @@ Kit.boot({
     const set = (id, i, f, t = '') => { const b = $(id); b.innerHTML = icon(i) + t; b.onclick = f; }; set('#b-back', 'back', menu); set('#b-listen', 'listen', toggleListen, 'Listen'); set('#b-undo', 'undo', undo); set('#b-clear', 'trash', () => { if (P.length && !drag) { snapshot(); if (!song.free) rec(song.id).hints = 0; put([]); } }); set('#b-hint', 'hint', hint); set('#b-del', 'trash', removeSel);
     const flip = on => { save.sound = on; Synth.setEnabled(on); if (!on) Sound.hush(); snd(); }, snd = () => { set('#b-sound', save.sound ? 'sound' : 'mute', () => flip(!save.sound)); $('#b-sound').classList.toggle('off', !save.sound); }; snd(); $('#m-sound').onclick = () => { if ($('#m-sound').on) return flip(false); if (!save.sound) { heardOnce = true; flip(true); wake(); if (demo) show(SONGS[demo.i]); } }; $('#b-submit').innerHTML = 'Submit'; $('#b-submit').onclick = () => go(true);
     set('#b-up', 'down', () => { pan += 2.4; frameBuild(6); }); set('#b-down', 'down', () => { pan -= 2.4; frameBuild(6); });
-    $('#b-drop').onclick = () => mode === 'run' ? halt() : go(); $('#e-again').onclick = again; $('#e-next').onclick = () => { stopListen(); start(SONGS[SONGS.indexOf(song) + 1]); }; addEventListener('resize', () => { layout(); if (mode === 'build') refresh(); }); wake(); menu();
-    if (/^(localhost|127)/.test(location.hostname)) window.GAME = { Stage, Sound, Staff, SONGS, FREE, DEMO, start, go, menu, put, plan, carry, get drag() { return drag; }, aim, ahead, clean, where, under, fits, run, judge, heard, beat, hint, awake, demo: n => put(DEMO[song.id].slice(0, n).map(([x, y, a, midi, kind]) => ({ x, y, a, midi, kind }))), refresh, select, get mode() { return mode; }, get P() { return P; }, get path() { return path; }, get save() { return save; }, get play() { return play; }, get song() { return song; } };
+    $('#b-drop').onclick = () => mode === 'run' ? halt() : go(); $('#e-again').onclick = again; $('#e-next').onclick = () => { stopListen(); start(SONGS[SONGS.indexOf(song) + 1]); }; addEventListener('resize', () => { layout(); if (mode === 'build') refresh(); }); wake(); boardInit(); menu();
+    if (/^(localhost|127)/.test(location.hostname)) window.GAME = { Board, Stage, Sound, Staff, SONGS, FREE, DEMO, start, go, menu, put, plan, carry, get drag() { return drag; }, aim, ahead, clean, where, under, fits, run, judge, heard, beat, hint, awake, demo: n => put(DEMO[song.id].slice(0, n).map(([x, y, a, midi, kind]) => ({ x, y, a, midi, kind }))), refresh, select, get mode() { return mode; }, get P() { return P; }, get path() { return path; }, get save() { return save; }, get play() { return play; }, get song() { return song; } };
   },
 });
 function ball() { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="g" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#dfe9ff"/><stop offset="1" stop-color="#8fa4d8"/></radialGradient></defs><circle cx="24" cy="24" r="21" fill="url(#g)"/><path d="M8 31C18 33 20 18 29 13c5-3 10-1 13 3-1-3-4-7-8-9-9 0-17 8-20 15-2 4-5 6-9 5 0 1 1 3 3 4z" fill="#0d3dff"/><path d="M14 40c10 1 11-14 19-18 5-2 9 0 11 4 1 5-1 9-3 12-4-6-9-6-13-1-3 4-7 6-10 6-2-1-3-2-4-3z" fill="#00a864"/><ellipse cx="17" cy="13" rx="6" ry="3.6" transform="rotate(-32 17 13)" fill="#fff" opacity=".9"/></svg>'); }
