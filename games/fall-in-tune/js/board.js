@@ -1,16 +1,10 @@
 /* Leaderboard: today, this week, all time. Every player has one row of their own; the three boards are three ways to read those rows.
  * Points of a board = the best run of every song in that time, added up. Days and weeks (from Monday) change at 00:00 UTC, the same for everyone.
  * The rows live in the page's own shared store (`claude.use('db')`), where a player can write only the row under their own id.
- * Without that store (another website, a computer without the net) `Board.here` is false and the game shows no leaderboard. */
-import { SONGS } from './songs.js';
-const DAY = 864e5, TOP = 100, MAX = SONGS.length * 1000, KINDS = ['day', 'week', 'all'], ids = new Set(SONGS.map(s => s.id));
-const iso = t => new Date(t).toISOString().slice(0, 10), monday = t => t - (Math.floor(t / DAY) + 3) % 7 * DAY;
-/** The name of the present day, week, or of all time. */
-export const key = (kind, t = Date.now()) => kind === 'day' ? iso(t) : kind === 'week' ? 'w' + iso(monday(t)) : 'all';
-/** Milliseconds until the next day or week begins. */
-export const leftOf = (kind, t = Date.now()) => kind === 'day' ? DAY - t % DAY : 7 * DAY - (t - Math.floor(monday(t) / DAY) * DAY);
-export const cleanName = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
-const num = v => typeof v === 'number' && Number.isFinite(v) ? v : 0, songsOf = o => { const r = {}; for (const k in o || {}) if (ids.has(k)) { const v = Math.round(num(o[k])); if (v > 0) r[k] = Math.min(1000, v); } return r; }, sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+ * On other websites the same three boards come from a small server (online.js). Without either, `Board.here` is false and the game shows none. */
+import { SONGS } from './songs.js'; import { key, leftOf, cleanName, sum, count, BOARDS as KINDS } from './period.js'; import { Online } from './online.js'; export { leftOf };
+const TOP = 100, MAX = SONGS.length * 1000, ids = new Set(SONGS.map(s => s.id));
+const num = v => typeof v === 'number' && Number.isFinite(v) ? v : 0, songsOf = o => { const r = {}; for (const k in o || {}) if (ids.has(k)) { const v = Math.round(num(o[k])); if (v > 0) r[k] = Math.min(1000, v); } return r; };
 const within = (p, ms = 10000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);
 
 let db = null, id = null, me = null, state = 'wait', may = true, busy = Promise.resolve(), told = () => {};
@@ -30,7 +24,7 @@ const query = kind => db.collection('board').where(kind + 'Key', '==', key(kind)
 /** The own place when it is further down than the list goes. */
 async function below(kind, L) { if (L.length < TOP || L.some(r => r.me) || !me?.name) return null; const p = sum(me[kind].s); if (!p || me[kind].key !== key(kind)) return null; const n = (await within(query(kind).where(kind + 'Points', '>', p).limit(1000).get())).size; return { id, me: true, name: me.name, points: p, songs: Object.keys(me[kind].s).length, rank: Math.max(n, TOP) + 1 }; }
 
-export const Board = {
+const Shared = {
   here: typeof window !== 'undefined' && typeof window.claude?.use === 'function',
   get state() { return state; }, get name() { return me?.name || ''; }, get may() { return may; }, get points() { return kind => me && me[kind].key === key(kind) ? sum(me[kind].s) : 0; },
   /** `kept` is the part of the save that belongs to the board; `best` the best points of every song so far. */
@@ -39,7 +33,7 @@ export const Board = {
     try { const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); id = d && u ? await u.id() : null; if (!d) { state = 'off'; return told(); } db = d; if (!id) may = false; else if (await u.can('data.write') === false) may = false; if (id) await queue(sync); state = 'on'; } catch (e) { console.info('[Board]', e.code || e.message); state = db ? 'on' : 'off'; } told();
   },
   /** A run for points. `first` is when this wall was handed in for the first time: it counts for the day and the week of that moment. Says for which boards it counted. */
-  add(songId, pts, first) { const now = Date.now(), won = {}; for (const k of KINDS) { const c = key(k, now); if (me[k].key !== c) me[k] = { key: c, at: 0, s: {} }; won[k] = key(k, first) === c; const q = me[k]; if (won[k] && pts > (q.s[songId] || 0)) { q.s[songId] = pts; q.at = now; } } return won; },
+  add(songId, pts, first) { return count(me, songId, pts, first); },
   send() { return ready() && id && me.name && may ? queue(sync) : Promise.resolve(); },
   /** Takes part under this name, or changes the name. Nothing is sent before a player has chosen one. */
   async join(name) { const old = me.name; me.name = cleanName(name); try { await queue(sync); } catch (e) { me.name = old; throw e; } },
@@ -53,3 +47,4 @@ export const Board = {
   /** The own place on a board now, and how many are on it (up to 100). */
   async place(kind) { const L = tidy((await within(query(kind).orderBy(kind + 'Points', 'desc').limit(TOP).get())).docs, kind), m = L.find(r => r.me) || await below(kind, L); return m && { rank: m.rank, of: L.length, points: m.points }; },
 };
+export const Board = Shared.here ? Shared : Online;

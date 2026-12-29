@@ -16,6 +16,7 @@ const Platform = (() => {
   const ADS = document.documentElement.dataset.ads !== 'off';
 
   let sdk = null;
+  let username = '';
   let env = 'none';
   let adBusy = false;
   let lastMidgame = Date.now();
@@ -57,6 +58,8 @@ const Platform = (() => {
         sdk.game.addSettingsChangeListener(ns => emit('mute', !!(ns && ns.muteAudio)));
       });
     }
+    // A signed-in CrazyGames player's name, to suggest it where a game asks for one. Never waited for.
+    if (onCrazyGames() && sdk.user) safe(() => sdk.user.getUser().then(u => { username = (u && u.username) || ''; }).catch(() => {}));
     console.info('[Platform] environment:', env);
   }
 
@@ -173,6 +176,7 @@ const Platform = (() => {
     init, on, loadingStart, loadingStop, gameplayStart, gameplayStop, happytime,
     rewarded, midgame, save, load, remove,
     ads: ADS,
+    get username() { return username; },
     get environment() { return env; },
     get adBusy() { return adBusy; },
   };
