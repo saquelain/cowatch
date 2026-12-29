@@ -82,9 +82,10 @@ function drop() {
 }
 function select(p) { sel = p; $('#giz').classList.toggle('on', !!p); $('#b-del').classList.toggle('hidden', !p); }
 function removeSel() { if (!sel) return; snapshot(); const p = sel; select(null); Stage.remove(itemOf(p)); P.splice(P.indexOf(p), 1); store(); refresh(); Sound.thud(.2, 0, 130); }
-function pivot(p) { const h = plan().r.hits.find(h => h.i === P.indexOf(p)); return h ? { x: h.x, y: h.y, on: true } : { x: p.x, y: p.y }; }
-function turnTo(p, a, c) { while (a > Math.PI / 2) a -= Math.PI; while (a < -Math.PI / 2) a += Math.PI; const o = { ...p }; Object.assign(p, c.on ? under(c.x, c.y, a, p.midi) : { a }); const ok = fits(p, P.filter(q => q !== p)); itemOf(p).bad = !ok; return ok || o && false; }
-function nudge(da, dx = 0, dy = 0) { if (!sel) return; snapshot(); const p = sel, o = { ...p }; if (da) turnTo(p, p.a + da, pivot(p)); else { p.x += dx; p.y += dy; } if (!fits(p, P.filter(q => q !== p))) { Object.assign(p, o); hist.pop(); } itemOf(p).bad = 0; store(); refresh(); }
+/** Turns a piece on the spot: its middle stays exactly where the player put it. */
+function turnTo(p, a) { p.a = a; const ok = fits(p, P.filter(q => q !== p)); itemOf(p).bad = !ok; return ok; }
+const upright = a => a - Math.PI * Math.round(a / Math.PI);
+function nudge(da, dx = 0, dy = 0) { if (!sel) return; snapshot(); const p = sel, o = { ...p }; if (da) turnTo(p, upright(p.a + da)); else { p.x += dx; p.y += dy; } if (!fits(p, P.filter(q => q !== p))) { Object.assign(p, o); hist.pop(); } itemOf(p).bad = 0; store(); refresh(); }
 function gizmo() {
   if (!sel || mode !== 'build') return; const c = Stage.toScreen(sel.x, sel.y), e = Stage.toScreen(sel.x + Math.cos(sel.a) * sizeOf(sel.midi) / 2, sel.y + Math.sin(sel.a) * sizeOf(sel.midi) / 2), r = Math.max(56, Math.hypot(e.x - c.x, e.y - c.y) + 26), a = -sel.a;
   $$('#giz > circle').forEach(o => { o.setAttribute('cx', c.x); o.setAttribute('cy', c.y); o.setAttribute('r', r); }); const g = (n, s) => $(n).setAttribute('transform', `translate(${c.x + s * Math.cos(a) * r} ${c.y + s * Math.sin(a) * r}) rotate(${a * 180 / Math.PI})`); g('#knob', 1); g('#knob2', -1);
@@ -111,11 +112,12 @@ V.addEventListener('pointermove', e => {
 const lift = e => { if (!hold || hold.id !== e.pointerId) return; const h = hold; hold = null; if (h.place || drag) { drop(); armed = null; chipCounts(); } else if (!h.p && !h.go) select(null); tips(); }; V.addEventListener('pointerup', lift); V.addEventListener('pointercancel', lift);
 V.addEventListener('wheel', e => { if (mode !== 'build') return; e.preventDefault(); if (sel && e.altKey) return nudge(Math.sign(e.deltaY) * -.03); pan -= Math.max(-1.2, Math.min(1.2, e.deltaY * (e.deltaMode ? .1 : .006))); frameBuild(); }, { passive: false });
 for (const [n, s] of [['#knob', 1], ['#knob2', -1]]) {
-  const k = $(n); k.addEventListener('pointerdown', e => { if (!sel) return; e.preventDefault(); e.stopPropagation(); k.setPointerCapture(e.pointerId); snapshot(); const p = sel; drag = { p, turn: true, c: pivot(p), good: p.a, s }; });
-  k.addEventListener('pointermove', e => { if (!drag?.turn) return; const p = drag.p, c = Stage.toScreen(p.x, p.y), a = -Math.atan2((e.clientY - c.y) * s, (e.clientX - c.x) * s); drag.to = a; });
-  const up = () => { if (!drag?.turn) return; const d = drag; turning(); drag = null; turnTo(d.p, d.good, d.c); itemOf(d.p).bad = 0; Sound.thud(.12, 0, 210); save.knows.turn = 1; store(); refresh(); }; k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up);
+  const k = $(n); k.addEventListener('pointerdown', e => { if (!sel) return; e.preventDefault(); e.stopPropagation(); k.setPointerCapture(e.pointerId); snapshot(); const p = sel; drag = { p, turn: true, good: p.a, a: p.a, was: handAngle(p, e, s) }; });
+  k.addEventListener('pointermove', e => { if (!drag?.turn) return; const n = handAngle(drag.p, e, s), d = n - drag.was; drag.was = n; drag.a += d - 2 * Math.PI * Math.round(d / 2 / Math.PI); drag.to = drag.a; });
+  const up = () => { if (!drag?.turn) return; const d = drag; turning(); drag = null; turnTo(d.p, upright(d.good)); itemOf(d.p).bad = 0; Sound.thud(.12, 0, 210); save.knows.turn = 1; store(); refresh(); }; k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up);
 }
-function turning() { if (drag.to == null) return; if (turnTo(drag.p, drag.to, drag.c)) drag.good = drag.p.a; drag.to = null; refresh(); }
+function handAngle(p, e, s) { const c = Stage.toScreen(p.x, p.y); return -Math.atan2((e.clientY - c.y) * s, (e.clientX - c.x) * s); }
+function turning() { if (drag.to == null) return; if (turnTo(drag.p, drag.to)) drag.good = drag.p.a; drag.to = null; refresh(); }
 addEventListener('keydown', e => {
   if (e.repeat && !/Arrow|Key[QE]/.test(e.code) || Kit.modalOpen) return; const c = e.code; if (mode === 'run') { if (c === 'Space' || c === 'Escape') { e.preventDefault(); halt(); } return; } if (mode === 'end') { if (c === 'Escape' || c === 'Space') { e.preventDefault(); again(); } return; } if (mode !== 'build') return;
   const d = e.shiftKey ? .1 : .02, f = { Space: () => go(), Enter: () => { if (chipCounts()) go(true); }, KeyL: toggleListen, KeyZ: undo, Delete: removeSel, Backspace: removeSel, KeyQ: () => nudge(e.shiftKey ? .1 : .025), KeyE: () => nudge(e.shiftKey ? -.1 : -.025), ArrowLeft: () => nudge(0, -d), ArrowRight: () => nudge(0, d), ArrowUp: () => nudge(0, 0, d), ArrowDown: () => nudge(0, 0, -d), Escape: () => { if (drag?.float) { drag.good = false; drop(); } armed = null; select(null); chipCounts(); } }[c]; if (f) { e.preventDefault(); f(); }

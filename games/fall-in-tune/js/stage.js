@@ -113,7 +113,7 @@ export const Stage = {
     spot.intensity *= Math.exp(-dt * 6);
     for (const it of pieces) {
       it.e *= Math.exp(-dt * 4.2); it.push *= Math.exp(-dt * 9); const e = it.e + it.base * .3; it.tone.emissiveIntensity = e * 1.25 + (it.bad ? .1 : 0); it.h.material.opacity = Math.min(1, e * .62); it.f.material.opacity = it.e * .3; const s = Math.sin(time * 46) * it.push * .016;
-      it.o.position.set(it.p.x + Math.sin(it.p.a) * s, it.p.y - Math.cos(it.p.a) * s, 0); it.va += (it.p.a - it.va) * (1 - Math.exp(-dt * 40)); it.o.rotation.z = it.va; it.tone.color.set(it.bad ? '#8b3038' : colorOf(it.p.midi));
+      it.o.position.set(it.p.x + Math.sin(it.p.a) * s, it.p.y - Math.cos(it.p.a) * s, 0); it.va += Math.PI * Math.round((it.p.a - it.va) / Math.PI); it.va += (it.p.a - it.va) * (1 - Math.exp(-dt * 40)); it.o.rotation.z = it.va; it.tone.color.set(it.bad ? '#8b3038' : colorOf(it.p.midi));
     }
     for (const r of ripple) { r.t += dt; if (r.t > .6) { r.visible = false; continue; } const q = r.t / .6; r.scale.setScalar(.12 + .5 * (1 - (1 - q) ** 3)); r.material.opacity = (1 - q) ** 2 * .8; }
     if (ring.visible) ring.scale.setScalar(1 + .09 * Math.sin(time * 5)); renderer.render(scene, cam);
