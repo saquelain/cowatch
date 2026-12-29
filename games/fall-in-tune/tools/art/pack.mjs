@@ -1,0 +1,7 @@
+// node pack.mjs <folder with node_modules> raw.glb out.glb : joins what can be joined and packs it small (needs @gltf-transform 4 and meshoptimizer)
+import { createRequire } from 'module'; import { pathToFileURL } from 'url'; const [, , mods, src, out] = process.argv, req = createRequire(mods + '/x.js'), im = async n => { const p = req.resolve(n), m = await import(pathToFileURL(p)); return m.default && Object.keys(m).length < 3 ? m.default : m; };
+const { NodeIO } = await im('@gltf-transform/core'), { ALL_EXTENSIONS } = await im('@gltf-transform/extensions'), F = await im('@gltf-transform/functions'), M = await im('meshoptimizer');
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': M.MeshoptEncoder, 'meshopt.decoder': M.MeshoptDecoder }); await M.MeshoptEncoder.ready;
+const d = await io.read(src); for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) for (const s of p.listSemantics()) if (/^TEXCOORD|^COLOR_[1-9]/.test(s)) p.setAttribute(s, null);
+await d.transform(F.dedup(), F.weld(), F.prune(), F.meshopt({ encoder: M.MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 9 })); await io.write(out, d);
+for (const n of d.getRoot().listNodes()) console.log(n.getName(), n.getMesh()?.listPrimitives().map(p => p.getMaterial()?.getName() + ':' + p.getIndices().getCount() / 3 + ':' + p.listSemantics().join('+')).join('  '));
