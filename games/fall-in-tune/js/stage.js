@@ -16,7 +16,7 @@ export const colorOf = (m, l = .64, c = .185) => { // oklch to #rrggbb
   return '#' + [4.0767 * L - 3.3077 * M + .2310 * S, -1.2684 * L + 2.6098 * M - .3413 * S, -.0042 * L - .7034 * M + 1.7076 * S].map(v => { v = Math.max(0, Math.min(1, v)); v = v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055; return Math.round(v * 255).toString(16).padStart(2, '0'); }).join('');
 };
 
-let renderer, scene, cam, sun, env, wall, marble, chute, spot, dots, ring, ripple, W = 1, H = 1; const kinds = {}, geos = new Map(), wallTex = {}, mats = {}, pieces = [];
+let renderer, scene, cam, sun, env, wall, marble, chute, spot, dots, beats, ring, ripple, W = 1, H = 1; const kinds = {}, geos = new Map(), wallTex = {}, mats = {}, pieces = [];
 const eye = { x: 0, y: 0, d: 14, ox: .1, oy: .12, tx: 0, ty: 0, td: 14, tox: .1, toy: .12, k: 5 }, pad = { top: 0, bottom: 0, left: 0, right: 0 };
 
 /** Clear glass: see-through in the middle, bright at the edge, reflections at full strength. */
@@ -66,6 +66,7 @@ export const Stage = {
     spot = new THREE.PointLight('#fff', 0, 5, 1.6); spot.position.z = .7; scene.add(spot);
     const N = 900, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 4), 4)); g.setDrawRange(0, 0);
     dots = new THREE.Points(g, new THREE.PointsMaterial({ size: .42, map: dot([[0, '#fff'], [.42, '#fff'], [.5, 'rgba(20,24,44,.62)'], [.62, 'rgba(20,24,44,.3)'], [1, 'rgba(20,24,44,0)']], 64), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false })); dots.frustumCulled = false; dots.renderOrder = 5; scene.add(dots);
+    beats = new THREE.Points(new THREE.BufferGeometry(), dots.material.clone()); beats.material.size = .8; beats.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(300 * 3), 3)); beats.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(300 * 4), 4)); beats.frustumCulled = false; beats.renderOrder = 5; scene.add(beats);
     ring = new THREE.Group(); for (const [a, b, c, o] of [[R * 1.55, .034, '#ffffff', 1], [R * 1.55, .058, '#141a30', .55]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(a, b / 1, 10, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false, depthWrite: false })); m.scale.z = .2; m.renderOrder = o === 1 ? 7 : 6; ring.add(m); } ring.visible = false; scene.add(ring);
     ripple = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 56), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.renderOrder = 6; m.visible = false; m.t = 9; scene.add(m); return m; });
   },
@@ -86,12 +87,13 @@ export const Stage = {
   strike(it, x, y, v) { it.e = 1; it.push = Math.min(1, v / 7); spot.color.set(colorOf(it.p.midi, .75, .17)); spot.intensity = 5; spot.position.set(x, y, .55); const r = ripple.reduce((a, b) => b.t > a.t ? b : a); r.t = 0; r.visible = true; r.position.set(x, y, .02); r.material.color.set(colorOf(it.p.midi, .8, .14)); },
   dim() { for (const it of pieces) { it.e = 0; it.base = 0; } },
   // ---- the line of flight ----
-  path(legs, t0, t1, goal, col) {
+  path(legs, t0, t1, goal, col, beat) {
+    { const P = beats.geometry.attributes.position, C = beats.geometry.attributes.color; let n = 0; if (beat) for (let k = 0; n < 300; k++) { const t = beat.t0 + k * beat.unit; if (t > t1) break; const q = where(legs, t), f = (t1 - t) / .3; P.setXYZ(n, q.x, q.y, .01); C.setXYZW(n++, 1, 1, 1, Math.min(1, f)); } beats.geometry.setDrawRange(0, n); P.needsUpdate = C.needsUpdate = true; beats.visible = n > 0; }
     const P = dots.geometry.attributes.position, C = dots.geometry.attributes.color; let n = 0; const dt = .03;
     for (let t = t0; t < t1 && n < 899; t += dt) { const q = where(legs, t), k = (t - t0) / (t1 - t0); P.setXYZ(n, q.x, q.y, 0); C.setXYZW(n++, 1, 1, 1, k > .75 ? (1 - k) * 4 : .95); }
     dots.geometry.setDrawRange(0, n); P.needsUpdate = C.needsUpdate = true; dots.visible = n > 0; ring.visible = !!goal; if (goal) { ring.position.set(goal.x, goal.y, 0); ring.children[0].material.color.set(col); }
   },
-  noPath() { dots.visible = ring.visible = false; },
+  noPath() { dots.visible = beats.visible = ring.visible = false; },
   marble(q, dt, show = true) { marble.visible = show; if (!show) return; marble.position.set(q.x, q.y, 0); if (dt) { marble.rotateOnWorldAxis(Stage.X ||= new V(1, 0, 0), dt * 2.2); marble.rotateOnWorldAxis(Stage.Z ||= new V(0, 0, 1), -(q.vx || 0) * dt / R * .5); } },
   // ---- camera ----
   /** Show a place: x, y, and how much must fit (half width, half height); side view amounts ox, oy. */

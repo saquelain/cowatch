@@ -21,11 +21,11 @@
   <section id="strip"><div id="s-head"><b id="s-name"></b><span id="s-by"></span><em id="s-best"></em></div><svg id="staff" aria-label="The melody"></svg></section>
   <button id="b-listen" class="pill"></button>
 </header>
-<div id="side"><button id="b-undo" class="sq" aria-label="Undo"></button><button id="b-clear" class="sq" aria-label="Empty the wall"></button><button id="b-hint" class="sq" aria-label="Place the next piece for me"></button><button id="b-guide" class="sq" aria-label="Help line"></button><button id="b-sound" class="sq" aria-label="Sound"></button></div>
-<footer id="bottom"><p id="tip" class="hidden"></p><div id="tray"></div><button id="b-drop"><img id="drop-pic" alt=""><span>Drop</span></button></footer>
+<div id="side"><button id="b-undo" class="sq" aria-label="Undo"></button><button id="b-clear" class="sq" aria-label="Empty the wall"></button><button id="b-hint" class="sq" aria-label="Hint: show where the next note belongs"></button><button id="b-sound" class="sq" aria-label="Sound"></button></div>
+<footer id="bottom"><p id="tip" class="hidden"></p><div id="tray"></div><div id="ready"><span>All instruments are up</span><button id="b-submit" class="big"></button></div><button id="b-drop"><img id="drop-pic" alt=""><span>Drop</span></button></footer>
 
-<main id="menu"><div id="m-title"><h1>Fall in Tune</h1><p>Hang the instruments. Drop the marble. Play the song.</p><button id="m-play" class="big"></button></div><div id="m-list" role="list"></div></main>
-<section id="end" class="hidden"><div class="card"><small id="e-song"></small><div id="e-pts">0</div><div id="e-stars"></div><p id="e-say"></p><ul id="e-rows"></ul><div class="row"><button id="e-again" class="big light">Keep building</button><button id="e-next" class="big">Next song</button></div><button id="e-hear" class="link">Hear the original</button></div></section>
+<main id="menu"><div id="m-title"><h1>Fall in Tune</h1><p>Hang the instruments. Drop the marble. Play the song.</p><div class="row"><button id="m-play" class="big"></button><button id="m-sound"></button></div></div><div id="m-list" role="list"></div></main>
+<section id="end" class="hidden"><div class="card"><small id="e-song"></small><div id="e-pts">0</div><div id="e-stars"></div><p id="e-say"></p><div id="e-two"><div><button id="e-song-play"></button><button id="e-mine-play"></button></div><svg id="e-cmp" aria-label="The song above, your marble below"></svg></div><ul id="e-rows"></ul><div class="row"><button id="e-again" class="big light">Keep building</button><button id="e-next" class="big">Next song</button></div></div></section>
 <div id="loading"><div class="load-title">Fall in Tune</div><div class="load-sub">Tuning the instruments</div></div>
 <script src="../shared/format.js"></script>
 <script src="../shared/synth.js"></script>
