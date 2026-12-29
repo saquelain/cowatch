@@ -1,10 +1,10 @@
 /* The leaderboard on ordinary websites such as CrazyGames: asks the game's own small server (tools/server).
  * The server plays every wall again by the same rules (sim.js) and counts the points itself, so the wall is sent, not the points.
  * Same functions as the board of a claude.ai page in board.js. */
-import { SONGS } from './songs.js'; import { key, cleanName, sum, count, BOARDS } from './period.js';
+import { SONGS } from './songs.js'; import { ON, key, cleanName, sum, count, BOARDS } from './period.js';
 /** Address of the server, without a slash at the end. Empty: no leaderboard. */
 const SERVER = '';
-const test = typeof location !== 'undefined' && /^(localhost|127)/.test(location.hostname) && new URLSearchParams(location.search).get('server'), base = test || SERVER;
+const test = typeof location !== 'undefined' && /^(localhost|127)/.test(location.hostname) && new URLSearchParams(location.search).get('server'), base = test || (ON ? SERVER : '');
 let me = null, told = () => {}, busy = Promise.resolve(); const ids = new Set(SONGS.map(s => s.id));
 /** Plain text on purpose: browsers then send one request instead of two. */
 async function ask(path, body) {

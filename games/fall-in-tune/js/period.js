@@ -1,5 +1,7 @@
 /* Days, weeks and names of the leaderboard: used by the game and by its server. */
 const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), monday = t => t - (Math.floor(t / DAY) + 3) % 7 * DAY;
+/** The leaderboard is switched off for now: no button, no line on the result card, nothing sent. true brings it back. */
+export const ON = false;
 export const BOARDS = ['day', 'week', 'all'];
 /** The name of the present day, week, or of all time. Days change at 00:00 UTC, weeks on Monday. */
 export const key = (kind, t = Date.now()) => kind === 'day' ? iso(t) : kind === 'week' ? 'w' + iso(monday(t)) : 'all';

@@ -2,7 +2,7 @@
  * Points of a board = the best run of every song in that time, added up. Days and weeks (from Monday) change at 00:00 UTC, the same for everyone.
  * The rows live in the page's own shared store (`claude.use('db')`), where a player can write only the row under their own id.
  * On other websites the same three boards come from a small server (online.js). Without either, `Board.here` is false and the game shows none. */
-import { SONGS } from './songs.js'; import { key, leftOf, cleanName, sum, count, BOARDS as KINDS } from './period.js'; import { Online } from './online.js'; export { leftOf };
+import { SONGS } from './songs.js'; import { ON, key, leftOf, cleanName, sum, count, BOARDS as KINDS } from './period.js'; import { Online } from './online.js'; export { leftOf };
 const TOP = 100, MAX = SONGS.length * 1000, ids = new Set(SONGS.map(s => s.id));
 const num = v => typeof v === 'number' && Number.isFinite(v) ? v : 0, songsOf = o => { const r = {}; for (const k in o || {}) if (ids.has(k)) { const v = Math.round(num(o[k])); if (v > 0) r[k] = Math.min(1000, v); } return r; };
 const within = (p, ms = 10000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);
@@ -25,7 +25,7 @@ const query = kind => db.collection('board').where(kind + 'Key', '==', key(kind)
 async function below(kind, L) { if (L.length < TOP || L.some(r => r.me) || !me?.name) return null; const p = sum(me[kind].s); if (!p || me[kind].key !== key(kind)) return null; const n = (await within(query(kind).where(kind + 'Points', '>', p).limit(1000).get())).size; return { id, me: true, name: me.name, points: p, songs: Object.keys(me[kind].s).length, rank: Math.max(n, TOP) + 1 }; }
 
 const Shared = {
-  here: typeof window !== 'undefined' && typeof window.claude?.use === 'function',
+  here: ON && typeof window !== 'undefined' && typeof window.claude?.use === 'function',
   get state() { return state; }, get name() { return me?.name || ''; }, get may() { return may; }, get points() { return kind => me && me[kind].key === key(kind) ? sum(me[kind].s) : 0; },
   /** `kept` is the part of the save that belongs to the board; `best` the best points of every song so far. */
   async init(kept, best, changed) {
