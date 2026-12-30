@@ -125,5 +125,13 @@ export const Stage = {
     for (const [kind, midi] of list) { const tone = new THREE.MeshPhysicalMaterial({ color: colorOf(midi), vertexColors: true, ...TONE[kind] }), o = build(kind, midi, tone); s.add(o); c.position.set(.62, 1.15, 4.1); c.lookAt(0, .0, -.05); c.fov = 7.6; c.updateProjectionMatrix(); renderer.render(s, c); x.clearRect(0, 0, w, h); x.drawImage(renderer.domElement, 0, 0); out.push(cv.toDataURL()); s.remove(o); tone.dispose(); }
     renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); return out;
   },
+  /** Puts these colours into the marble. */
+  skin(c) { ['blue', 'white', 'green'].forEach((n, i) => { const m = mats['Marble ribbon ' + n]; m.color.set(c[i]); m.emissive.set(c[i]); }); },
+  /** Pictures of marbles with other colours; the marble keeps its own. */
+  marbles(list, w = 176) {
+    const was = ['blue', 'white', 'green'].map(n => '#' + mats['Marble ribbon ' + n].color.getHexString()), s = new THREE.Scene(); s.environment = env; s.environmentIntensity = .8; const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(-2, 4, 5); s.add(l); const c = new THREE.PerspectiveCamera(7.4, 1, .1, 30), out = [], dpr = renderer.getPixelRatio(); c.position.set(0, .5, 3.7); c.lookAt(0, 0, 0); renderer.setPixelRatio(1); renderer.setSize(w, w, false);
+    const cv = document.createElement('canvas'); cv.width = cv.height = w; const x = cv.getContext('2d'), o = build('marble', 0); o.rotation.set(.5, .6, .3); s.add(o); for (const k of list) { Stage.skin(k); renderer.render(s, c); x.clearRect(0, 0, w, w); x.drawImage(renderer.domElement, 0, 0); out.push(cv.toDataURL()); }
+    Stage.skin(was); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); return out;
+  },
   get info() { return renderer.info.render; }, get cam() { return cam; }, eye,
 };
