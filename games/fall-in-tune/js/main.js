@@ -2,8 +2,11 @@
 import { run, where, under, fits, times, judge, stars, sizeOf, heard, WIDE, CLEAN } from './sim.js';
 import { SONGS, KINDS, noteName } from './songs.js'; import { DEMO } from './demo.js'; import { Stage, colorOf } from './stage.js'; import { Sound } from './sound.js'; import { Staff, compare } from './staff.js'; import { icon } from './icons.js'; import { finish } from './solver.js'; import { Board, leftOf } from './board.js';
 const { $, $$ } = Kit, FREE = { id: 'free', name: 'Free wall', by: 'your own music', kind: 'glass', unit: .25, wall: 0, notes: [], free: true }, FIRST = .45;
-let save = { songs: {}, sound: true, knows: {}, last: 0, free: [], freeKind: 'glass', board: {} }, mode = 'load', song = SONGS[0], T = [], P = [], items = [], sel = null, armed = null, drag = null, hist = [], path = null, pan = -1.3, panX = 0, marks = new Map(), play = null, clock = 0, listen = null, spot = false, last = null, gap = 1, demo = null, chips = [], menuPics = {};
-const rec = id => save.songs[id] || {}, open = i => i < 2 || rec(SONGS[i - 1].id).stars > 0 || rec(SONGS[i].id).stars > 0, say = (e, s) => { if (e.textContent !== s) e.textContent = s; };
+let save = { songs: {}, sound: true, knows: {}, last: 0, free: [], freeKind: 'glass', board: {}, level: 'easy', medium: {}, hard: {} }, mode = 'load', song = SONGS[0], T = [], P = [], items = [], sel = null, armed = null, drag = null, hist = [], path = null, pan = -1.3, panX = 0, marks = new Map(), play = null, clock = 0, listen = null, spot = false, last = null, gap = 1, demo = null, chips = [], menuPics = {};
+/** Easy says how many seconds a note is off. Medium says only that it is off. Hard also hides the notes on the paper: they have to be found by ear.
+ * Every level has its own walls, points and stars; a song that is open in one is open in all. */
+const LEVELS = { easy: ['Easy', 'Shows how many seconds a note is early or late.'], medium: ['Medium', 'Yellow shows that a note is off, but not by how much.'], hard: ['Hard', 'The paper hides the notes. Find them by ear.'] }, level = () => LEVELS[save.level] ? save.level : 'easy', book = (l = level()) => save[l === 'easy' ? 'songs' : l];
+const rec = id => book()[id] || {}, won = i => Object.keys(LEVELS).some(l => book(l)[SONGS[i].id]?.stars > 0), open = i => i < 2 || won(i - 1) || won(i), say = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 const setMode = m => { mode = document.body.dataset.mode = m; if (m !== 'menu') layout(); };
 
 // ---------- what the marble would do now ----------
@@ -27,13 +30,17 @@ function arrows() { // is there more of the line above or below what one sees?
 }
 const snapshot = () => { hist.push(Object.assign(P.map(p => ({ ...p })), { hints: rec(song.id).hints, sent: rec(song.id).sent })); if (hist.length > 60) hist.shift(); $('#b-undo').disabled = false; };
 function put(list) { for (const it of [...Stage.pieces]) Stage.remove(it); P = list.map(p => ({ ...p })); items = P.map(p => Stage.add(p)); select(null); spot = false; store(); refresh(); }
-const itemOf = p => Stage.pieces.find(i => i.p === p); const store = () => { const c = P.map(p => [+p.x.toFixed(9), +p.y.toFixed(9), +p.a.toFixed(9), p.midi, p.kind]); if (song.free) save.free = c; else { const r = save.songs[song.id] ||= {}; r.wall = c; if (!c.length) delete r.sent; } };
+const itemOf = p => Stage.pieces.find(i => i.p === p); const store = () => { const c = P.map(p => [+p.x.toFixed(9), +p.y.toFixed(9), +p.a.toFixed(9), p.midi, p.kind]); if (song.free) save.free = c; else { const r = book()[song.id] ||= {}; r.wall = c; if (!c.length) delete r.sent; } };
 
 // ---------- songs ----------
+const bestLine = b => LEVELS[level()][0] + (b ? `, best ${b}` : '');
+/** On hard the paper shows a note only once the marble has played it right, or after a hint for it. */
+const known = () => level() === 'hard' && !song.free ? new Set(rec(song.id).known || []) : null;
+function learn(i) { if (level() !== 'hard') return; const r = book()[song.id] ||= {}; if (!(r.known ||= []).includes(i)) { r.known.push(i); Staff.show(known()); } }
 async function start(s) {
   stopListen(); song = s; T = times(s); gap = s.free ? 1.15 : .25 + Math.max(.8, ...T.slice(1).map((n, i) => n.t - T[i].t)); hist = []; spot = false; last = null; pan = -1.3; panX = 0; clearMarks(); armed = null; demo = null; drag = null; if (s.free) s.kind = save.freeKind; else save.last = SONGS.indexOf(s); setMode('build'); $('#end').classList.add('hidden');
-  say($('#s-name'), s.name); say($('#s-by'), s.by); const b = rec(s.id).best; say($('#s-best'), b ? `best ${b}` : ''); $('#b-listen').classList.toggle('hidden', !!s.free); $('#b-hint').classList.toggle('hidden', !!s.free); $('#b-undo').disabled = true;
-  await Stage.wall(s.wall); makeTray(); Staff.set(s, { cue: null }); layout(); put((s.free ? save.free : rec(s.id).wall || []).map(([x, y, a, midi, kind]) => ({ x, y, a, midi, kind }))); Stage.snap(); Platform.gameplayStart(); setTimeout(() => Sound.warm(chips.map(c => [c.kind, c.midi])), 60);
+  say($('#s-name'), s.name); say($('#s-by'), s.by); const b = rec(s.id).best; say($('#s-best'), s.free ? '' : bestLine(b)); $('#b-listen').classList.toggle('hidden', !!s.free); $('#b-hint').classList.toggle('hidden', !!s.free); $('#b-undo').disabled = true;
+  await Stage.wall(s.wall); makeTray(); Staff.set(s, { cue: null, known: known() }); layout(); put((s.free ? save.free : rec(s.id).wall || []).map(([x, y, a, midi, kind]) => ({ x, y, a, midi, kind }))); Stage.snap(); Platform.gameplayStart(); if (!s.free && level() !== 'easy' && !save.knows[level()]) { save.knows[level()] = 1; tip(level() === 'hard' ? 'The paper hides the notes. Press Listen, then tap the instruments below to hear them.' : 'From now on yellow means: not quite on the beat. Early or late, you find out yourself.', 9000); } setTimeout(() => Sound.warm(chips.map(c => [c.kind, c.midi])), 60);
 }
 function makeTray() {
   const m = new Map(); if (song.free) for (const n of [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84]) m.set(n, { kind: song.kind, midi: n, all: 99 }); else for (const n of T) { const k = n.kind + n.midi; if (!m.has(k)) m.set(k, { kind: n.kind, midi: n.midi, all: 0 }); m.get(k).all++; }
@@ -68,7 +75,7 @@ function carry(dt) {
     const to = d.a ?? 0; p.a += (to - p.a) * (1 - Math.exp(-dt * 15));
   }
   d.good = fits(p, q.L); it.bad = !d.good; const r = run([...q.L, p], { until: 30, floor: Math.min(p.y, ...q.L.map(o => o.y)) - 3 }), H = heard(r.hits), k = H.findIndex(h => h.i === q.L.length), at = k >= 0 ? H[k].t : 0;
-  let tag = '', cls = ''; if (!d.good) { tag = 'no room here'; cls = 'bad'; } else if (d.fresh && k >= 0 && k < q.H.length) { tag = 'in the marble’s way'; cls = 'bad'; } else if (help && k >= 0) [tag, cls] = beat(at - q.goalT); showTag(tag, cls, p);
+  let tag = '', cls = ''; if (!d.good) { tag = 'no room here'; cls = 'bad'; } else if (d.fresh && k >= 0 && k < q.H.length) { tag = 'in the marble’s way'; cls = 'bad'; } else if (help && k >= 0 && (level() === 'easy' || Math.abs(at - q.goalT) <= CLEAN)) [tag, cls] = beat(at - q.goalT); showTag(tag, cls, p);
   line(r.legs, k >= 0 ? Math.max(at + .75, d.keep ? q.end : 0) : q.end, q);
 }
 const beat = d => Math.abs(d) <= .035 ? ['on the beat', 'good'] : [`${Math.abs(d).toFixed(2)} s ${d < 0 ? 'early' : 'late'}`, ''];
@@ -128,7 +135,7 @@ addEventListener('keydown', e => {
 function undo() { if (!hist.length || drag) return; const h = hist.pop(); const k = hist.length; put(h); if (!song.free) { const r = rec(song.id); r.hints = Math.max(r.hints || 0, h.hints || 0); if (h.sent) r.sent = h.sent; } $('#b-undo').disabled = !k; }
 function hint() { // shows a ring where the next note belongs, once
   if (drag || !path) return; if (chipCounts() || path.next < 0) return tip(path.next < 0 ? 'Every note so far is right.' : 'All instruments are up. Drop the marble and look for yellow instruments.');
-  if (!spot) { spot = true; (save.songs[song.id] ||= {}).hints = (rec(song.id).hints || 0) + 1; store(); } select(null); refresh(); { const y = where(path.r.legs, path.goalT); if (y.y < pan - 1.7 || y.y > pan + 1.3) pan = y.y + .3; if (Math.abs(y.x - panX) > 2.6) panX = y.x; frameBuild(6); } tip(`The ring shows where the ${noteName(T[path.next].midi)} belongs. It costs 25 points.`);
+  if (!spot) { spot = true; (book()[song.id] ||= {}).hints = (rec(song.id).hints || 0) + 1; store(); } learn(path.next); select(null); refresh(); { const y = where(path.r.legs, path.goalT); if (y.y < pan - 1.7 || y.y > pan + 1.3) pan = y.y + .3; if (Math.abs(y.x - panX) > 2.6) panX = y.x; frameBuild(6); } tip(`The ring shows where the ${noteName(T[path.next].midi)} belongs. It costs 25 points.`);
 }
 
 // ---------- listening and running ----------
@@ -144,10 +151,16 @@ function go(final = false) {
 }
 const dropFace = () => { const b = $('#b-drop'); b.classList.remove('stop'); b.innerHTML = `<img src="${Stage.ball}" alt=""><span>Drop</span>`; };
 function halt() { Sound.hush(); play = null; Stage.dim(); Staff.head(null); dropFace(); setMode('build'); refresh(); }
-/** While the song plays, every instrument shows by itself how well it sounded: a tick, or in yellow how much too early or late. */
+/** Why a hit does not belong to the song, in words that say what to do about it. */
+function why(h, q) {
+  if (q.hits.some(x => x.i === h.i && x.v >= .9 && x.t < h.t)) return 'bounced twice'; const L = q.J.list, p = P[h.i], t = i => q.J.t0 + T[i].t; let near = -1; L.forEach((n, i) => { if (!n.ok && T[i].midi === p.midi && T[i].kind === p.kind && (near < 0 || Math.abs(t(i) - h.t) < Math.abs(t(near) - h.t))) near = i; });
+  if (near >= 0) return level() === 'easy' ? delay(h.t - t(near)) : 'wrong moment'; const a = L.findLastIndex(n => n.ok && n.t < h.t), b = L.findIndex(n => n.ok && n.t > h.t); return L.slice(a + 1, b < 0 ? L.length : b).some(n => !n.ok) ? 'wrong note' : 'extra hit';
+}
+const delay = d => `${Math.max(.04, Math.abs(d)).toFixed(2)} s ${d < 0 ? 'early' : 'late'}`;
+/** While the song plays, every instrument shows by itself how well it sounded: a tick; yellow when a little off; red with the reason. */
 function mark(h, q) {
-  const p = P[h.i], j = q.J.list.find(x => x.ok && Math.abs(x.t - h.t) < 1e-6), old = marks.get(p); let c = 'good', s = ''; if (!j) { c = 'bad'; s = old ? 'hit twice' : 'one too many'; } else if (!j.pitch || !j.kind) { c = 'bad'; s = 'wrong note'; } else if (Math.abs(j.off) > CLEAN) { c = 'off'; s = `${Math.max(.04, Math.abs(j.off)).toFixed(2)} s ${j.off < 0 ? 'early' : 'late'}`; }
-  if (old) old.e.remove(); const e = Kit.el('span', 'mark ' + c, s || icon('check')); $('#marks').appendChild(e); marks.set(p, { e, t: h.t }); return c;
+  const p = P[h.i], j = q.J.list.find(x => x.ok && Math.abs(x.t - h.t) < 1e-6), old = marks.get(p); let c = 'good', s = ''; if (!j) { c = 'bad'; s = why(h, q); } else if (!j.pitch || !j.kind) { c = 'bad'; s = 'wrong note'; } else { learn(q.J.list.indexOf(j)); if (Math.abs(j.off) > CLEAN) { c = 'off'; s = level() === 'easy' ? delay(j.off) : 'almost'; } }
+  if (old) old.e.remove(); const e = Kit.el('span', 'mark ' + c, s || icon('check')); $('#marks').appendChild(e); marks.set(p, { e, t: h.t, s }); return c;
 }
 function unmark(p) { marks.get(p)?.e.remove(); marks.delete(p); } function clearMarks() { for (const p of [...marks.keys()]) unmark(p); }
 /** A mark goes away as soon as the marble no longer comes to that instrument at that moment. */
@@ -166,13 +179,13 @@ function chase(m, t) {
   if (!play.final) { const hh = innerHeight < 480 ? 1.6 : 2.2, hw = Math.min(WIDE + .28, Stage.room().w / 2 / 54), keep = (v, c, a, b) => v > c + a ? v - a : v < c - b ? v + b : c; return Stage.look(keep(m.x, panX, hw - .5, hw - .5), keep(m.y, pan, hh * .7, hh * .5), hw, hh, .1, .13, 9); }
   const tall = innerHeight > innerWidth; Stage.look(m.x * (tall ? .62 : .5), Math.min(-.9, m.y - .35 + Math.max(-1.1, m.vy * .1)), tall ? 2.75 : 2.9, tall ? 2.6 : 2.05, .2, .27, t < .2 ? 3 : 6.5); }
 /** After a test the marks stay under the notes, and building goes on. */
-function tested() { play = null; Staff.head(null); dropFace(); Stage.dim(); if (P.length) save.knows.drop = (save.knows.drop || 0) + 1; setMode('build'); refresh(); }
+function tested() { play = null; Staff.head(null); dropFace(); Stage.dim(); if (P.length) save.knows.drop = (save.knows.drop || 0) + 1; for (const s in REDS) if ([...marks.values()].some(m => m.s === s)) save.knows[s] = (save.knows[s] || 0) + 1; setMode('build'); refresh(); }
 function results() {
-  const q = play; play = null; Staff.head(null); dropFace(); setMode('end'); const J = q.J, r = save.songs[song.id] ||= {}, cost = (r.hints || 0) * 25, pts = Math.max(0, J.points - cost), st = stars(pts), i = SONGS.indexOf(song), was = r.best || 0, wasOpen = open(Math.min(SONGS.length - 1, i + 1)); r.best = Math.max(was, pts); r.stars = Math.max(r.stars || 0, st); save.knows.all = 1; r.sent ||= Date.now(); boardLine(P.length ? Board.add(song.id, pts, r.sent, r.wall, r.hints) : {}, pts); Kit.save(); last = played(q, q.hits.length);
-  say($('#e-song'), song.name); say($('#s-best'), `best ${r.best}`); $('#e-stars').innerHTML = [0, 1, 2].map(k => icon('star').replace('class="ic', `style="animation-delay:${.5 + k * .22}s" class="ic${k < st ? ' on' : ''}`)).join('');
+  const q = play; play = null; Staff.head(null); dropFace(); setMode('end'); const J = q.J, r = book()[song.id] ||= {}, cost = (r.hints || 0) * 25, pts = Math.max(0, J.points - cost), st = stars(pts), i = SONGS.indexOf(song), was = r.best || 0, wasOpen = open(Math.min(SONGS.length - 1, i + 1)); r.best = Math.max(was, pts); r.stars = Math.max(r.stars || 0, st); save.knows.all = 1; r.sent ||= Date.now(); boardLine(P.length ? Board.add(song.id, pts, r.sent, r.wall, r.hints) : {}, pts); Kit.save(); last = played(q, q.hits.length);
+  say($('#e-song'), `${song.name}, ${LEVELS[level()][0].toLowerCase()}`); say($('#s-best'), bestLine(r.best)); $('#e-stars').innerHTML = [0, 1, 2].map(k => icon('star').replace('class="ic', `style="animation-delay:${.5 + k * .22}s" class="ic${k < st ? ' on' : ''}`)).join('');
   say($('#e-say'), cost && J.points >= 940 && st < 3 ? 'Every note is right. Now empty the wall and try it without hints.' : st === 3 ? (pts === 1000 ? 'Exactly the song.' : 'That is the song.') : st === 2 ? 'Very close. Everybody would know this one.' : st === 1 ? 'You can hear the song in it.' : J.hit ? 'Not the song yet. Fix the first wrong note, then the next.' : 'The marble did not reach a single instrument.');
-  $('#e-rows').innerHTML = [['Right notes', `${J.right} of ${T.length}`], ['Off the beat', J.hit ? `${J.off.toFixed(2)} s on average` : '–'], J.extra ? ['Notes too many', J.extra] : null, cost ? ['Hints', `−${cost}`] : null, pts > was && was ? ['New best', `+${pts - was}`] : null].filter(Boolean).map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('');
-  const nx = $('#e-next'), can = i + 1 < SONGS.length && open(i + 1) && st > 0; nx.classList.toggle('hidden', !can); say(nx, !wasOpen && can ? 'Next song, new' : 'Next song'); $('#e-again').classList.toggle('light', can); $('#end').classList.remove('hidden'); const bar = compare($('#e-cmp'), T, last);
+  $('#e-rows').innerHTML = [['Right notes', `${J.right} of ${T.length}`], level() === 'easy' ? ['Off the beat', J.hit ? `${J.off.toFixed(2)} s on average` : '–'] : null, J.extra ? ['Hits that don’t fit the song', J.extra] : null, cost ? ['Hints', `−${cost}`] : null, pts > was && was ? ['New best', `+${pts - was}`] : null].filter(Boolean).map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('');
+  const nx = $('#e-next'), can = i + 1 < SONGS.length && open(i + 1) && st > 0; nx.classList.toggle('hidden', !can); say(nx, !wasOpen && can ? 'Next song, new' : 'Next song'); $('#e-again').classList.toggle('light', can); $('#end').classList.remove('hidden'); const bar = compare($('#e-cmp'), T, last, known());
   const hear = (b, L, w) => { const e = $(b), face = on => { e.innerHTML = icon(on ? 'stop' : 'play') + w; }; face(false); e.onclick = () => { const on = listen?.b === b; stopListen(); if (on) return; playList(L, bar, () => face(false)); listen.b = b; face(true); }; }; hear('#e-song-play', T, 'The song'); hear('#e-mine-play', last, 'Yours');
   const t0 = performance.now(), up = () => { const k = Math.min(1, (performance.now() - t0) / 900); say($('#e-pts'), String(Math.round(pts * (1 - (1 - k) ** 3)))); if (k < 1 && mode === 'end') requestAnimationFrame(up); }; up(); if (st === 3) { Platform.happytime(); [0, 4, 7, 12].forEach((n, k) => Sound.note('glass', 72 + n, { when: .5 + k * .11, vol: .35 })); }
 }
@@ -210,17 +223,22 @@ function boardInit() {
 }
 
 // ---------- words that help the first time ----------
-let tipT = 0; function tip(s) { const t = $('#tip'); say(t, s); t.classList.toggle('hidden', !s); clearTimeout(tipT); if (s) tipT = setTimeout(tips, 4500); }
+let tipT = 0; function tip(s, ms = 4500) { const t = $('#tip'); say(t, s); t.classList.toggle('hidden', !s); clearTimeout(tipT); if (s) tipT = setTimeout(tips, ms); }
+const REDS = { 'bounced twice': 'Bounced twice: the marble came back to the same instrument. Turn it a little, so that the marble flies away.', 'extra hit': 'Extra hit: the song has no note at that moment. Move that instrument out of the marble’s way.' };
 function tips() {
-  clearTimeout(tipT); const t = $('#tip'), n = P.length, k = save.knows; let s = ''; if (mode === 'build' && !song.free && !k.all) s = !k.listen && !n ? 'Press Listen to hear the song.' : !n ? 'Drag the first note onto the dotted line. The colours are the same as on the paper.' : n === 1 && !k.turn ? 'Pull a round handle to turn it. The line shows where the marble will fly.' : !k.drop ? 'Press Drop to hear what you have so far, as often as you like.' : n < 4 && k.drop < 3 ? 'The big dots on the line are the beats, like the thin lines on the paper. Count them.' : n < T.length && k.drop < 6 && [...marks.values()].some(m => m.e.classList.contains('off')) ? 'Yellow means a little off. Early: move it further along the line. Late: move it back.' : '';
+  clearTimeout(tipT); const t = $('#tip'), n = P.length, k = save.knows; let s = ''; if (mode === 'build' && !song.free && !k.all) s = !k.listen && !n ? 'Press Listen to hear the song.' : !n ? 'Drag the first note onto the dotted line. ' + (level() === 'hard' ? 'Tap one to hear it.' : 'The colours are the same as on the paper.') : n === 1 && !k.turn ? 'Pull a round handle to turn it. The line shows where the marble will fly.' : !k.drop ? 'Press Drop to hear what you have so far, as often as you like.' : n < 4 && k.drop < 3 ? 'The big dots on the line are the beats, like the thin lines on the paper. Count them.' : n < T.length && k.drop < 6 && [...marks.values()].some(m => m.e.classList.contains('off')) ? level() === 'easy' ? 'Yellow means a little off. Early: move it further along the line. Late: move it back.' : 'Almost: the note is a little early or late. Move it a little along the line and drop again.' : '';
+  if (mode === 'build' && !s) for (const w in REDS) if (k[w] <= 4 && [...marks.values()].some(m => m.s === w)) s = REDS[w];
   if (armed) s = 'Now tap the wall where it should hang.'; say(t, s); t.classList.toggle('hidden', !s);
 }
 
 // ---------- menu ----------
 function menu() {
-  stopListen(); Sound.hush(); play = null; drag = null; armed = null; select(null); Stage.noPath(); clearMarks(); $('#end').classList.add('hidden'); setMode('menu'); const l = $('#m-list'); l.innerHTML = '';
+  stopListen(); Sound.hush(); play = null; drag = null; armed = null; select(null); Stage.noPath(); clearMarks(); $('#end').classList.add('hidden'); setMode('menu'); const n = songList(); layout(); show(SONGS[n]);
+}
+function songList() {
+  const l = $('#m-list'); l.innerHTML = ''; const h = l.appendChild(Kit.el('div', '', `<div role="group" aria-label="Difficulty">${Object.entries(LEVELS).map(([k, v]) => `<button data-l="${k}" aria-pressed="${k === level()}">${v[0]}</button>`).join('')}</div><p>${LEVELS[level()][1]}</p>`)); h.id = 'm-level'; h.querySelectorAll('button').forEach(b => { b.onclick = () => { if (b.dataset.l === level()) return; save.level = b.dataset.l; Kit.save(); songList(); $(`#m-level [data-l=${save.level}]`).focus({ preventScroll: true }); }; });
   const row = (s, i, on) => { const r = rec(s.id), b = Kit.el('button', 'song', `<img src="${menuPics[s.id]}" alt=""><div><b>${s.name}</b><span>${s.by}${s.free ? '' : ', ' + s.notes.length + ' notes'}</span></div><div class="pt">${s.free ? '' : !on ? icon('lock') : r.best ? r.best + `<div class="st">${[0, 1, 2].map(k => icon('star').replace('class="ic', `class="ic${k < r.stars ? ' on' : ''}`)).join('')}</div>` : ''}</div>`); b.disabled = !on; b.onclick = () => { Sound.note(s.kind, s.notes[0]?.[0] || 72, { vol: .4 }); start(s); }; l.appendChild(b); return b; };
-  SONGS.forEach((s, i) => row(s, i, open(i))); row(FREE, 0, true); let n = SONGS.findIndex((s, i) => open(i) && !rec(s.id).stars); if (n < 0) n = save.last; $('#m-play').innerHTML = `Play ${SONGS[n].name}`; $('#m-play').onclick = () => start(SONGS[n]); layout(); show(SONGS[n]);
+  SONGS.forEach((s, i) => row(s, i, open(i))); row(FREE, 0, true); let n = SONGS.findIndex((s, i) => open(i) && !rec(s.id).stars); if (n < 0) n = save.last; $('#m-play').innerHTML = `Play ${SONGS[n].name}`; $('#m-play').onclick = () => start(SONGS[n]); return n;
 }
 async function show(s) { // the marble plays the songs behind the menu
   await Stage.wall(s.wall); if (mode !== 'menu') return; Stage.clear(); const L = DEMO[s.id].map(([x, y, a, midi, kind]) => ({ x, y, a, midi, kind })); L.forEach(p => Stage.add(p)); const r = run(L, { until: 40, floor: Math.min(...L.map(p => p.y)) - 6 }); demo = { L, r, hits: heard(r.hits), k: 0, at: performance.now() + 700, i: SONGS.indexOf(s) }; chaseMenu(where(r.legs, 0)); Stage.snap(); if (awake()) Sound.warm(L.map(p => [p.kind, p.midi]));
@@ -245,7 +263,7 @@ Kit.boot({
   async init() {
     save = Kit.loadSave('fall-in-tune-1', save); Synth.setEnabled(save.sound); await Stage.init(V); await document.fonts?.load('700 16px "Bricolage Grotesque"'); layout();
     const all = [...SONGS, FREE], pics = Stage.pictures(all.map(s => [s.kind, s.free ? 72 : s.notes[0][0]])); all.forEach((s, i) => { menuPics[s.id] = pics[i]; }); Stage.ball = ball(); Staff.init($('#staff')); dropFace();
-    const set = (id, i, f, t = '') => { const b = $(id); b.innerHTML = icon(i) + t; b.onclick = f; }; set('#b-back', 'back', menu); set('#b-listen', 'listen', toggleListen, 'Listen'); set('#b-undo', 'undo', undo); set('#b-clear', 'trash', () => { if (P.length && !drag) { snapshot(); if (!song.free) rec(song.id).hints = 0; put([]); } }); set('#b-hint', 'hint', hint); set('#b-del', 'trash', removeSel);
+    const set = (id, i, f, t = '') => { const b = $(id); b.innerHTML = icon(i) + t; b.onclick = f; }; set('#b-back', 'back', menu); set('#b-listen', 'listen', toggleListen, 'Listen'); set('#b-undo', 'undo', undo); set('#b-clear', 'trash', () => { if (P.length && !drag) { snapshot(); if (!song.free) Object.assign(rec(song.id), { hints: 0, known: [] }); Staff.show(known()); put([]); } }); set('#b-hint', 'hint', hint); set('#b-del', 'trash', removeSel);
     const flip = on => { save.sound = on; Synth.setEnabled(on); if (!on) Sound.hush(); snd(); }, snd = () => { set('#b-sound', save.sound ? 'sound' : 'mute', () => flip(!save.sound)); $('#b-sound').classList.toggle('off', !save.sound); }; snd(); $('#m-sound').onclick = () => { if ($('#m-sound').on) return flip(false); if (!save.sound) { heardOnce = true; flip(true); wake(); if (demo) show(SONGS[demo.i]); } }; $('#b-submit').innerHTML = 'Submit'; $('#b-submit').onclick = () => go(true);
     set('#b-up', 'down', () => { pan += 2.4; frameBuild(6); }); set('#b-down', 'down', () => { pan -= 2.4; frameBuild(6); });
     $('#b-drop').onclick = () => mode === 'run' ? halt() : go(); $('#e-again').onclick = again; $('#e-next').onclick = () => { stopListen(); start(SONGS[SONGS.indexOf(song) + 1]); }; addEventListener('resize', () => { layout(); if (mode === 'build') refresh(); }); wake(); boardInit(); menu();
