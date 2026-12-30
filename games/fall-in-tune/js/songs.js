@@ -29,6 +29,8 @@ const MORE = {
   nacht: [4, [[72, 3], [69, 1], [72, 3], [69, 1], [72, 1], [69, 1], [66, 1], [69, 1], [62, 4]]],
   march: [4, [[81, 2], [84, 2], [83, 2], [81, 2], [79, 2], [81, 2], [83, 2], [81, 2], [79, 2], [78, 2], [76, 4]], .3],
 };
-export const LONG = SONGS.map(s => { const [d, more, unit = s.unit] = MORE[s.id], n = s.notes, z = n[n.length - 1]; return { ...s, id: s.id + '2', unit, notes: [...n.slice(0, -1), [z[0], d, ...z.slice(2)], ...more] }; });
+/** A song with more notes after it: more = [length of the note that was last, notes, unit]. */
+export const extend = (s, [d, more, unit = s.unit]) => { const n = s.notes, z = n[n.length - 1]; return { ...s, id: s.id + '2', unit, notes: [...n.slice(0, -1), [z[0], d, ...z.slice(2)], ...more] }; };
+export const LONG = SONGS.map(s => extend(s, MORE[s.id]));
 export const KINDS = { glass: 'Glass tube', xylo: 'Xylophone bar', bell: 'Bell plate', drum: 'Drum pad', tongue: 'Tongue drum', crystal: 'Crystal bar' };
 export const noteName = m => ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'][m % 12];
